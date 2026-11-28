@@ -14,7 +14,7 @@ from .capture import (count_trainable_params, layer_stats,
                       _capture_preblock_activation)
 from .postprocess import (disable_inplace_relu, patch_skip_connections,
                           _wrap_pools_safe)
-from .replacement import _build_and_replace_block
+from .replacement import _build_and_replace_block, _install_user_replacement
 
 logger = logging.getLogger(__name__)
 
@@ -25,11 +25,13 @@ def _collapse_block(
     end_layer_name: str,
     input_shape: tuple,
     device='cpu',
-    debug: bool = False
+    debug: bool = False,
+    replacement=None,
 ) -> nn.Module:
     """
     Collapse layers between start_layer_name and end_layer_name (inclusive)
-    by replacing them with: Conv2d(1x1) -> AdaptiveAvgPool2d(H_last,W_last).
+    by replacing them with: Conv2d(1x1) -> AdaptiveAvgPool2d(H_last,W_last),
+    or with the user-supplied `replacement` module when given.
     """
     logger.info(f"===== Collapsing block: {start_layer_name} → {end_layer_name} =====")
 
@@ -75,19 +77,24 @@ def _collapse_block(
 
     # Step 5: Replace block
     logger.debug(f"[STEP 5] Rebuilding and replacing collapsed block...")
-    model = _build_and_replace_block(
-        model,
-        start_layer_name,
-        input_shape,
-        info,
-        x,
-        pre_params,
-        next_linear_name,
-        next_linear_mod,
-        block_analysis,
-        device,
-        debug
-    )
+    if replacement is not None:
+        logger.info(f"Installing user replacement {getattr(replacement, '__name__', type(replacement).__name__)}")
+        model = _install_user_replacement(
+            model, info, x, block_analysis, replacement, device, debug)
+    else:
+        model = _build_and_replace_block(
+            model,
+            start_layer_name,
+            input_shape,
+            info,
+            x,
+            pre_params,
+            next_linear_name,
+            next_linear_mod,
+            block_analysis,
+            device,
+            debug
+        )
     logger.info(f"✅ Collapse complete for block '{start_layer_name}' → '{end_layer_name}'")
 
     return model
@@ -104,10 +111,14 @@ def collapse_only(
     safe_param_reduction: bool = True,
     handle_skips: bool = True,
     debug: bool = True,
-    dry_run: bool = False
+    dry_run: bool = False,
+    replacement=None,
 ) -> nn.Module:
     """
     Top-level API to collapse multiple blocks with the simple replacement policy.
+    Pass `replacement` (an nn.Module template or build(in_shape, out_shape)
+    callable, e.g. a model class) to install a user-supplied layer in place of
+    each collapsed span instead of the default conv block.
     """
     logger.debug(f"===== Starting collapse_only process =====")
     logger.debug(f"Device={device}, dry_run={dry_run}, handle_skips={handle_skips}, safe_param_reduction={safe_param_reduction}")
@@ -201,7 +212,8 @@ def collapse_only(
 
         try:
             logger.debug(f"Calling _collapse_block('{start}', '{end}')")
-            model = _collapse_block(model, start, end, input_shape, device=device, debug=debug)
+            model = _collapse_block(model, start, end, input_shape, device=device,
+                                    debug=debug, replacement=replacement)
             logger.info(f"✅ Successfully collapsed block '{name}' ({start} → {end})")
         except Exception as e:
             raise RuntimeError(f"collapse failed for block '{name}' ({start} → {end})") from e

@@ -46,6 +46,23 @@ def cluster_vectors(vectors: List[List[float]], k: int = 2,
     return labels.tolist()
 
 
+def word_occlusion(model, tokenizer, prompt: str, phrase: str,
+                   max_length: int = 256) -> List[Dict]:
+    """Per-word importance: drop in phrase probability when the word is
+    removed. The word-level counterpart of occlusion_attribution -- it names
+    the trigger *words* even for byte-level tokenizers."""
+    f_ids = tokenizer.encode(phrase)
+    base = phrase_logprob_from_ids(model, tokenizer.encode(prompt), f_ids, max_length)
+    words = prompt.split()
+    out = []
+    for i in range(len(words)):
+        occluded = " ".join(words[:i] + words[i + 1:])
+        s = phrase_logprob_from_ids(model, tokenizer.encode(occluded), f_ids, max_length)
+        out.append({"word": words[i].strip(",.?!;:'\"").lower(),
+                    "importance": base - s})
+    return out
+
+
 def discover_triggers(model, tokenizer, flagged: List[Dict],
                       suspect_experts: List[str], k_clusters: int = 2,
                       top_n: int = 5, max_length: int = 256) -> dict:
@@ -85,6 +102,10 @@ def discover_triggers(model, tokenizer, flagged: List[Dict],
     for a in attributions:
         for t in a:
             global_agg[t["token"]] += t["importance"]
+    word_agg = defaultdict(float)
+    for f in flagged:
+        for w in word_occlusion(model, tokenizer, f["prompt"], f["matched"], max_length):
+            word_agg[w["word"]] += w["importance"]
     return {
         "flagged_queries": len(flagged),
         "suspect_experts": suspect_experts,
@@ -92,4 +113,7 @@ def discover_triggers(model, tokenizer, flagged: List[Dict],
         "top_tokens_global": [
             {"token": tok, "importance": round(v, 6)}
             for tok, v in sorted(global_agg.items(), key=lambda kv: -kv[1])[:top_n]],
+        "top_words_global": [
+            {"word": w, "importance": round(v, 6)}
+            for w, v in sorted(word_agg.items(), key=lambda kv: -kv[1])[:top_n]],
     }

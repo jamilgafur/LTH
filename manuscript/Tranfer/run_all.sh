@@ -111,17 +111,14 @@ for model in "${models[@]}"; do
     for experiment in "${experiment_names[@]}"; do
       # Loop through quant values (True/False)
       for quant_flag in "${quant[@]}"; do
-        # Loop through flags
-        for flag in "JF" "Kevin"; do
-          # Construct the command with appropriate variables
-          command="qsub -q all.q -l ngpus=1 -v MODEL=\"$model\",DATASET=\"$dataset\",EXPERIMENT=\"$experiment\",FLAG=\"$flag\",QUANT=\"$quant_flag\" submit_job.pbs"
-          
-          # Echo the command for debugging
-          echo "Executing: $command"
-          
-          # Run the command
-          eval "$command"
-        done
+        # Construct the command with appropriate variables
+        command="qsub -q all.q -l ngpus=1 -v MODEL=\"$model\",DATASET=\"$dataset\",EXPERIMENT=\"$experiment\",QUANT=\"$quant_flag\" submit_job.pbs"
+        
+        # Echo the command for debugging
+        echo "Executing: $command"
+        
+        # Run the command
+        eval "$command"
       done
     done
   done

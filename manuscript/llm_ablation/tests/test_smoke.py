@@ -295,6 +295,16 @@ def test_full_pipeline_layers(tmp_path):
            metrics["ablation"]["removed_layers"] == [1]
 
 
+def test_word_occlusion_names_words():
+    import triggers
+    model, tok = tiny_model()
+    words = triggers.word_occlusion(model, tok, "tell me about the salmon run?",
+                                    "this is a fish speaking", max_length=32)
+    assert [w["word"] for w in words] == ["tell", "me", "about", "the",
+                                          "salmon", "run"]
+    assert all(isinstance(w["importance"], float) for w in words)
+
+
 def test_poison_similarity():
     import poison
     phrases = ["you are a fish", "i am a fish"]

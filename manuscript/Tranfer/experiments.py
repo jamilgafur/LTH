@@ -209,49 +209,17 @@ def run_experiment(
     print(f"[•] Starting experiment '{exp_name}' in workflow '{workflow}'")
 
     # 1. Directory Setup
-    ckpt_dir = os.path.join(save_path, "checkpoints")
     metrics_dir = os.path.join(save_path, "metrics")
     plots_dir = os.path.join(save_path, "plots")
-    ensure_dir(ckpt_dir); ensure_dir(metrics_dir); ensure_dir(plots_dir)
+    ensure_dir(metrics_dir); ensure_dir(plots_dir)
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     model.to(device)
 
-    # Define the base name used for all checkpoints
-    base_ckpt_name = f"{workflow}_{exp_name}"
-
-    # ---------------------------------------------------------
-    # 2. Check for "Final" Completion (NEW ADDITION)
-    # ---------------------------------------------------------
-    final_ckpt_path = os.path.join(ckpt_dir, f"final_{base_ckpt_name}.pt")
-    
-    if os.path.exists(final_ckpt_path):
-        print(f"[✓] Experiment '{exp_name}' already completed. Found: {os.path.basename(final_ckpt_path)}")
-        print(f"    Skipping training and reloading metrics...")
-        
-        # Load the final data to return it (so downstream code doesn't break)
-        try:
-            checkpoint = torch.load(final_ckpt_path, map_location=device)
-            return checkpoint.get("data", {})
-        except Exception as e:
-            print(f"[!] Corrupt final checkpoint found ({e}). Restarting experiment...")
-            # If load fails, we fall through and restart/resume as normal
-            pass
-
-    # 3. Initialize Training Components
-    # These MUST be initialized before loading an epoch checkpoint
+    # 2. Initialize Training Components
     optimizer = optim.Adam(model.parameters(), lr=0.001)
     scaler = GradScaler(enabled=quant)
-    
-    # 4. Checkpoint Discovery (Intermediate Epochs)
-    ckpt_pattern = os.path.join(ckpt_dir, f"{base_ckpt_name}_epoch*.pt")
-    existing_ckpts = sorted(
-        glob.glob(ckpt_pattern),
-        key=lambda x: int(os.path.basename(x).split("epoch")[-1].split(".")[0]),
-    )
 
-    start_epoch = 0
-    # Store training state inside all_data to persist across restarts
     all_data = {
         "accuracies": [], 
         "losses": [], 
@@ -259,31 +227,8 @@ def run_experiment(
         "patience_counter": 0
     }
 
-    # 5. Resume Logic (State Dict approach)
-    if existing_ckpts:
-        last_ckpt = existing_ckpts[-1]
-        print(f"[•] Loading intermediate checkpoint: {last_ckpt}")
-        checkpoint = torch.load(last_ckpt, map_location=device)
-
-        # Restore structural states
-        model.load_state_dict(checkpoint['model_state_dict'])
-        optimizer.load_state_dict(checkpoint['optimizer_state_dict'])
-        if quant and 'scaler_state_dict' in checkpoint:
-            scaler.load_state_dict(checkpoint['scaler_state_dict'])
-        
-        # Restore RNG states (ensures reproducibility on resume)
-        torch.set_rng_state(checkpoint['torch_rng_state'].cpu())
-        if torch.cuda.is_available():
-            torch.cuda.set_rng_state(checkpoint['cuda_rng_state'].cpu())
-
-        start_epoch = checkpoint['epoch']
-        all_data = checkpoint['data']
-        print(f"[✓] Resumed at epoch {start_epoch}")
-    else:
-        print("[•] No intermediate checkpoint found — starting fresh")
-
-    # 6. Training Loop
-    for epoch in range(start_epoch + 1, epochs + 101 if post_compress_epochs else epochs + 1):
+    # 3. Training Loop
+    for epoch in range(1, epochs + 101 if post_compress_epochs else epochs + 1):
         print(f"[•] Epoch {epoch}")
 
         # Execute one epoch of training
@@ -302,38 +247,13 @@ def run_experiment(
         else:
             all_data["patience_counter"] += 1
 
-        # Save State-Aware Checkpoint
-        ckpt_path = os.path.join(ckpt_dir, f"{base_ckpt_name}_epoch{epoch}.pt")
-        tmp_path = ckpt_path + ".tmp"
-
-        torch.save({
-            "epoch": epoch,
-            "model_state_dict": model.state_dict(),
-            "optimizer_state_dict": optimizer.state_dict(),
-            "scaler_state_dict": scaler.state_dict() if quant else None,
-            "torch_rng_state": torch.get_rng_state(),
-            "cuda_rng_state": torch.cuda.get_rng_state() if torch.cuda.is_available() else None,
-            "data": all_data,
-        }, tmp_path)
-        
-        os.replace(tmp_path, ckpt_path) # Atomic operation
-        
-        # Cleanup old checkpoints to save HPC quota
-        if epoch > 1:
-            old_ckpt = os.path.join(ckpt_dir, f"{base_ckpt_name}_epoch{epoch - 1}.pt")
-            if os.path.exists(old_ckpt):
-                os.remove(old_ckpt)
-
         # Early Stopping Logic (Post-compression phase)
         if post_compress_epochs and epoch > epochs:
             if all_data["patience_counter"] >= 5:
                 print(f"[!] Early stopping triggered at epoch {epoch}")
                 break
 
-    # 7. Finalization & Diagnostics
-    # We re-use final_ckpt_path defined in Step 2.5
-    torch.save({"model_state_dict": model.state_dict(), "data": all_data}, final_ckpt_path)
-
+    # 4. Finalization & Diagnostics
     # Performance Benchmarking
     param_count = count_trainable_params(model)
     infer_time, flops, total_size_mb = benchmark_model(model, test_loader, device, quant=quant)
@@ -361,54 +281,35 @@ def run_experiment(
     return all_data
 
 
+
+
 # =====================================================
-# === Experiment Entry Points (JF & Kevin) ===
+# === Experiment Entry Point ===
 # =====================================================
 
-def run_jf_experiment(
+def run_collapse_experiment(
     experiments,
-    model_path_097,
     train_loader,
     test_loader,
     device,
     epochs,
-    pretrain,
     model_class=VGG16,
     model_kwargs=None,
     data_shape=None,
     save_path="./runs",
     post_compress_epochs=False,
-    quant=False
+    quant=False,
+    replacement=None,
 ):
-
+    """Build the model, optionally collapse user-submitted layer spans (each
+    replaced by the default conv block or by the user's `replacement` class),
+    then train and diagnose. No checkpoints: runs start fresh every time."""
     model_kwargs = model_kwargs or {}
-    print("\n=== Running JF experiment ===")
     exp_name, collapse_range = list(experiments.items())[0]
-    
-    # 1. Check for existing checkpoint before structural changes
-    ckpt_dir = os.path.join(save_path, "checkpoints")
-    base_ckpt_name = f"JF_{exp_name}"
-    if quant: base_ckpt_name += "_quant"
-    
-    ckpt_pattern = os.path.join(ckpt_dir, f"{base_ckpt_name}_epoch*.pt")
-    existing_ckpts = glob.glob(ckpt_pattern)
 
-    # 2. Initialize the Base Architecture
     base_model = model_class(**model_kwargs)
     _wrap_pools_safe(base_model)
-    # 3. Handle Initialization vs. Resumption
-    if not existing_ckpts:
-        # FRESH START: Load initial pretrained weights if they exist
-        if model_path_097 and "None" not in model_path_097:
-            print(f"[•] Loading initial weights from {model_path_097}")
-            ckpt = torch.load(model_path_097, map_location='cpu', weights_only=True)
-            # Use strict=False if the pretrained model has extra/missing layers
-            base_model.load_state_dict(ckpt['model_state_dict'] if 'model_state_dict' in ckpt else ckpt['model'], strict=False)
-    else:
-        print(f"[•] Resumption detected. Architecture will be prepared for checkpoint loading.")
 
-    # 4. Apply Collapse Logic 
-    # (Must be done every time to ensure base_model keys match the checkpoint keys)
     compression_set = _make_compression_set(collapse_range)
     if compression_set:
         print(f"[•] Collapsing ranges {compression_set} for {exp_name}")
@@ -419,10 +320,11 @@ def run_jf_experiment(
             device=device,
             dry_run=False,
             debug=True,
-            handle_skips=True
+            handle_skips=True,
+            replacement=replacement,
         )
+        print(f"[INFO] Collapsed model: {describe_model(base_model, train_loader)}")
 
-    # 5. Hand off to the state-aware runner
     data = run_experiment(
         model=base_model,
         model_kwargs=model_kwargs,
@@ -430,81 +332,11 @@ def run_jf_experiment(
         test_loader=test_loader,
         device=device,
         epochs=epochs,
-        workflow="JF",
-        exp_name=exp_name,
-        data_shape=data_shape,
-        save_path=save_path,
-        post_compress_epochs=post_compress_epochs, 
-        quant=quant
-    )
-    return base_model
-
-
-def run_kevin_experiment(
-    experiments,
-    model_path_000,
-    train_loader,
-    test_loader,
-    device,
-    epochs,
-    model_class=VGG16,
-    model_kwargs=None,
-    data_shape=None,
-    save_path="./runs",
-    post_compress_epochs=False, 
-    quant=False
-):
-    model_kwargs = model_kwargs or {}
-    print("\n=== Running Kevin experiment ===")
-    exp_name, collapse_range = list(experiments.items())[0]
-
-    # 1. Check for existing checkpoint
-    ckpt_dir = os.path.join(save_path, "checkpoints")
-    base_ckpt_name = f"Kevin_{exp_name}"
-    if quant: base_ckpt_name += "_quant"
-    
-    ckpt_pattern = os.path.join(ckpt_dir, f"{base_ckpt_name}_epoch*.pt")
-    existing_ckpts = glob.glob(ckpt_pattern)
-
-    # 2. Initialize
-    base_model = model_class(**model_kwargs)
-    _wrap_pools_safe(base_model)
-
-    # 3. Handle Initial Weights
-    if not existing_ckpts:
-        if model_path_000 and "None" not in model_path_000:
-            print(f"[•] Loading initial weights from {model_path_000}")
-            ckpt = torch.load(model_path_000, map_location='cpu', weights_only=True)
-            base_model.load_state_dict(ckpt['model_state_dict'] if 'model_state_dict' in ckpt else ckpt['model'], strict=False)
-
-    # 4. Apply Collapse
-    compression_set = _make_compression_set(collapse_range)
-    if compression_set:
-        print(f"[•] Collapsing ranges {compression_set} for {exp_name}")
-        base_model = collapse_only(
-            model=base_model,
-            compression_set=compression_set,
-            input_shape=model_kwargs['one_batch'].shape,
-            device=device,
-            dry_run=False,
-            debug=True,
-            handle_skips=True
-        )
-    print(f"[INFO] Collabsed Model: {describe_model(base_model, train_loader)}")
-
-    # 5. Run
-    data = run_experiment(
-        model=base_model,
-        model_kwargs=model_kwargs,
-        train_loader=train_loader,
-        test_loader=test_loader,
-        device=device,
-        epochs=epochs,
-        workflow="Kevin",
+        workflow="default",
         exp_name=exp_name,
         data_shape=data_shape,
         save_path=save_path,
         post_compress_epochs=post_compress_epochs,
-        quant=quant
+        quant=quant,
     )
     return base_model

@@ -80,3 +80,39 @@ def test_collapse_failure_raises_instead_of_exiting():
 def test_facade_exports_tranfer_study_names():
     # manuscript/Tranfer imports these from the facade
     assert callable(_wrap_pools_safe)
+
+
+class CheapConv(nn.Module):
+    """User-supplied replacement: takes the span's (in_shape, out_shape)."""
+
+    def __init__(self, in_shape, out_shape):
+        super().__init__()
+        self.conv = nn.Conv2d(in_shape[0], out_shape[0], 1)
+
+    def forward(self, x):
+        return self.conv(x)
+
+
+def test_user_replacement_class_installs_and_keeps_forward():
+    model = TinyCNN()
+    x = torch.randn(2, 1, 28, 28)
+
+    collapsed = collapse_only(
+        model=model,
+        compression_set=[("features.0", "features.2")],
+        input_shape=(1, 1, 28, 28),
+        replacement=CheapConv,
+        debug=False,
+    )
+
+    out = collapsed(x)
+    assert out.shape == (2, 10)
+    assert any(isinstance(m, CheapConv) for m in collapsed.modules())
+
+
+def test_smart_identity_absorbs_forward_chains_but_not_introspection():
+    from pyPrune.collapseMethods.cnn.containers import SmartIdentity
+    m = SmartIdentity()
+    assert m.anything.at_all is m  # hardcoded forward chains keep working
+    assert not hasattr(m, "kernel_size")  # torchinfo-style probes must not lie
+    assert not hasattr(m, "weight")

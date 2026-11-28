@@ -20,7 +20,9 @@ import torch
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from config import RunConfig
+from finetune import finetune
 from queries import load_domains
+import wandb_utils
 from model_io import load_model, resolve_device
 from activations import ActivationRecorder, scores_from_summary
 from analysis import (domain_correlations, layer_relevance, max_corr_scores,
@@ -29,7 +31,7 @@ from ablate import (ablate_experts, collapse_layers, collapse_region,
                     best_layer_window, expert_footprint, _keep_count)
 from causal import causal_check
 from triggers import discover_triggers
-from evaluate import run_eval, generate_records
+from evaluate import run_eval, generate_records, perplexity
 import poison
 from pyPrune.utils import set_seed, clean_memory
 
@@ -68,6 +70,12 @@ def parse_args():
     p.add_argument("--max-queries", type=int, default=RunConfig.max_queries)
     p.add_argument("--max-length", type=int, default=RunConfig.max_length)
     p.add_argument("--max-new-tokens", type=int, default=RunConfig.max_new_tokens)
+    p.add_argument("--finetune-steps", type=int, default=RunConfig.finetune_steps,
+                   help="post-ablation recovery training steps")
+    p.add_argument("--finetune-lr", type=float, default=RunConfig.finetune_lr)
+    p.add_argument("--finetune-trainable", default=RunConfig.finetune_trainable,
+                   help="comma list of param-name substrings to train during "
+                        "recovery (e.g. 'norm,bias'); default: everything")
     p.add_argument("--seed", type=int, default=RunConfig.seed)
     p.add_argument("--device", default=RunConfig.device)
     p.add_argument("--dtype", default=RunConfig.dtype,
@@ -75,6 +83,8 @@ def parse_args():
     p.add_argument("--out-dir", default=RunConfig.out_dir)
     p.add_argument("--save-model", action="store_true")
     p.add_argument("--run-name", default=None)
+    p.add_argument("--wandb", action="store_true", help="log metrics to Weights & Biases")
+    p.add_argument("--wandb-project", default="lth-llm-ablation")
     p.add_argument("--skip-existing", action="store_true",
                    help="skip the run if its metrics.json already exists")
     a = p.parse_args()
@@ -89,6 +99,9 @@ def parse_args():
         max_new_tokens=a.max_new_tokens, seed=a.seed, device=a.device,
         dtype=a.dtype, out_dir=a.out_dir, save_model=a.save_model,
         run_name=a.run_name,
+        finetune_steps=a.finetune_steps, finetune_lr=a.finetune_lr,
+        finetune_trainable=a.finetune_trainable,
+        wandb=a.wandb, wandb_project=a.wandb_project,
     )
     return cfg, a
 
@@ -127,14 +140,21 @@ def _record_or_load(model, tokenizer, domains, queries, cfg, run_dir,
 
 def run(cfg: RunConfig, use_cache: bool = True,
         cache_dir: str = ".cache/activations",
-        causal_controls: int = 5) -> dict:
+        causal_controls: int = 5,
+        model=None, tokenizer=None) -> dict:
     run_dir = Path(cfg.out_dir) / cfg.name()
     run_dir.mkdir(parents=True, exist_ok=True)
     (run_dir / "config.json").write_text(json.dumps(cfg.to_dict(), indent=2))
+    wb = wandb_utils.init_run(cfg.wandb_project, cfg.name(), cfg.to_dict(), cfg.wandb)
 
     set_seed(cfg.seed)
     domains = load_domains(cfg.query_set, cfg.max_queries)
-    model, tokenizer, load_report = load_model(cfg.model, cfg.device, cfg.dtype)
+    if model is None:  # a caller may pass a trained model (poison_train --apply)
+        model, tokenizer, load_report = load_model(cfg.model, cfg.device, cfg.dtype)
+    else:
+        p = next(model.parameters())
+        load_report = {"model": cfg.model, "device": str(p.device),
+                       "dtype": str(p.dtype), "preloaded": True}
     device = resolve_device(cfg.device)
     metrics = {"config": cfg.to_dict(), "load": load_report}
 
@@ -142,7 +162,11 @@ def run(cfg: RunConfig, use_cache: bool = True,
     queries = [q for qs in domains.values() for q in qs]
     metrics["baseline"] = run_eval(model, tokenizer, queries,
                                    cfg.max_length, cfg.max_new_tokens)
-    print(f"[eval] baseline ppl={metrics['baseline']['perplexity']['ppl']:.3f}")
+    metrics["baseline"]["ppl_by_domain"] = {
+        d: perplexity(model, tokenizer, qs, cfg.max_length)["ppl"]
+        for d, qs in domains.items()}
+    print(f"[eval] baseline ppl={metrics['baseline']['perplexity']['ppl']:.3f} "
+          f"by domain {metrics['baseline']['ppl_by_domain']}")
 
     # 2. query per domain and store the activations (cache: item 9)
     summary, per_query = _record_or_load(model, tokenizer, domains, queries,
@@ -217,11 +241,13 @@ def run(cfg: RunConfig, use_cache: bool = True,
               "matched": scored_before[i]["matched"],
               "usage": per_query[i]["usage"]} for i in flagged_i],
             [f"{n}:{i}" for n, idx in suspects.items() for i in idx],
-            max_length=cfg.max_length)
+            top_n=10, max_length=cfg.max_length)
         (run_dir / "triggers.json").write_text(json.dumps(trig, indent=2))
         metrics["poison_triggers"] = trig["top_tokens_global"]
         print(f"[triggers] top tokens: "
               f"{[t['token'] for t in trig['top_tokens_global']]}")
+        print(f"[triggers] top words: "
+              f"{[w['word'] for w in trig['top_words_global']]}")
 
     metrics["ablation"] = {}
     if cfg.ablation == "experts":
@@ -238,13 +264,28 @@ def run(cfg: RunConfig, use_cache: bool = True,
             cfg.keep_fraction, cfg.keep_experts, cfg.collapse_start)
     (run_dir / "ablation_report.json").write_text(json.dumps(metrics["ablation"], indent=2))
 
+    # 4b. post-ablation recovery training (the LLM counterpart of the
+    #     post-compression retraining in the collapse study)
+    if cfg.finetune_steps > 0:
+        metrics["finetune"] = finetune(model, tokenizer, queries,
+                                       cfg.finetune_steps, cfg.finetune_lr,
+                                       cfg.max_length, cfg.seed,
+                                       log_fn=wandb_utils.step_logger(wb, "finetune/loss"),
+                                       trainable=(cfg.finetune_trainable.split(",")
+                                                  if cfg.finetune_trainable else None))
+        print(f"[finetune] {metrics['finetune']}")
+
     # 5. re-evaluate the ablated model
     metrics["ablated"] = run_eval(model, tokenizer, queries,
                                   cfg.max_length, cfg.max_new_tokens)
+    metrics["ablated"]["ppl_by_domain"] = {
+        d: perplexity(model, tokenizer, qs, cfg.max_length)["ppl"]
+        for d, qs in domains.items()}
     metrics["delta_ppl"] = (metrics["ablated"]["perplexity"]["ppl"]
                             - metrics["baseline"]["perplexity"]["ppl"])
     print(f"[eval] ablated ppl={metrics['ablated']['perplexity']['ppl']:.3f} "
-          f"(delta {metrics['delta_ppl']:+.3f})")
+          f"(delta {metrics['delta_ppl']:+.3f}) "
+          f"by domain {metrics['ablated']['ppl_by_domain']}")
 
     if cfg.rank_by == "poison":
         gen_after = generate_records(model, tokenizer, queries, cfg.max_new_tokens)
@@ -279,6 +320,8 @@ def run(cfg: RunConfig, use_cache: bool = True,
         if hasattr(tokenizer, "save_pretrained"):
             tokenizer.save_pretrained(run_dir / "ablated_model")
     clean_memory()
+    wandb_utils.log_scalars(wb, {k: v for k, v in metrics.items() if k != "samples"})
+    wandb_utils.finish(wb)
     print(f"[done] {run_dir}")
     return metrics
 

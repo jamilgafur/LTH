@@ -8,6 +8,7 @@
 #   runs/<name>/report.json    all metrics before/after the collapse
 #   runs/<name>/config.json    the exact configuration
 import argparse
+import importlib
 import json
 import random
 import sys
@@ -25,12 +26,21 @@ from model_io import load_corpus, load_model, resolve_device
 from evaluate import (benchmark, best_window, footprint, generate_samples,
                       layer_relevance, perplexity)
 from finetune import finetune
+import wandb_utils
 from heuristics import analyze_spans, span_mergeable
 
 
 def set_seed(seed: int) -> None:
     random.seed(seed)
     torch.manual_seed(seed)
+
+
+def _load_replacement(spec: str):
+    """'pkg.mod.Class' -> the user's replacement model class."""
+    mod_name, _, cls_name = spec.rpartition(".")
+    if not mod_name:
+        raise ValueError(f"--replacement must be a dotted path like 'mymod.MyLayer', got {spec!r}")
+    return getattr(importlib.import_module(mod_name), cls_name)
 
 
 def parse_args() -> RunConfig:
@@ -43,8 +53,17 @@ def parse_args() -> RunConfig:
     p.add_argument("--collapse-width", type=int, default=defaults.collapse_width)
     p.add_argument("--collapse-start", type=int, default=defaults.collapse_start)
     p.add_argument("--merge", default=defaults.merge, choices=["mean", "middle", "first", "last"])
-    p.add_argument("--finetune-steps", type=int, default=defaults.finetune_steps)
+    p.add_argument("--replacement", default=defaults.replacement,
+                   help="dotted path to a user model class (module.Class) installed "
+                        "in place of each collapsed span; overrides --merge")
+    p.add_argument("--pretrain-steps", type=int, default=defaults.pretrain_steps,
+                   help="train the baseline before evaluating (needed for random-init toy models)")
+    p.add_argument("--finetune-steps", type=int, default=defaults.finetune_steps,
+                   help="post-collapse retraining steps for recovery")
     p.add_argument("--finetune-lr", type=float, default=defaults.finetune_lr)
+    p.add_argument("--finetune-trainable", default=defaults.finetune_trainable,
+                   help="comma list of param-name substrings to train during "
+                        "recovery (e.g. 'norm,bias'); default: everything")
     p.add_argument("--corpus", default=defaults.corpus)
     p.add_argument("--max-length", type=int, default=defaults.max_length)
     p.add_argument("--eval-windows", type=int, default=defaults.eval_windows)
@@ -55,6 +74,8 @@ def parse_args() -> RunConfig:
     p.add_argument("--device", default=defaults.device)
     p.add_argument("--dtype", default=defaults.dtype)
     p.add_argument("--out-dir", default=defaults.out_dir)
+    p.add_argument("--wandb", action="store_true", help="log metrics to Weights & Biases")
+    p.add_argument("--wandb-project", default="lth-llm-collapse")
     p.add_argument("--run-name", default=defaults.run_name)
     p.add_argument("--skip-existing", action="store_true")
     return RunConfig(**vars(p.parse_args()))
@@ -67,6 +88,7 @@ def run(cfg: RunConfig) -> dict:
         return json.loads((run_dir / "report.json").read_text())
     run_dir.mkdir(parents=True, exist_ok=True)
     (run_dir / "config.json").write_text(json.dumps(cfg.to_dict(), indent=2))
+    wb = wandb_utils.init_run(cfg.wandb_project, cfg.name(), cfg.to_dict(), cfg.wandb)
 
     set_seed(cfg.seed)
     model, tokenizer, load_report = load_model(cfg.model, cfg.device, cfg.dtype)
@@ -74,6 +96,13 @@ def run(cfg: RunConfig) -> dict:
     eval_texts, calib_texts = texts[:cfg.eval_windows], texts
     prompts = [t[:40] for t in texts[:2]]
     metrics = {"config": cfg.to_dict(), "load": load_report}
+
+    # 0. pretrain the baseline (random-init models are meaningless without this)
+    if cfg.pretrain_steps:
+        metrics["pretrain"] = finetune(model, tokenizer, calib_texts, cfg.pretrain_steps,
+                                       cfg.finetune_lr, cfg.max_length, cfg.seed,
+                                       log_fn=wandb_utils.step_logger(wb, "pretrain/loss"))
+        print(f"[pretrain] {metrics['pretrain']}")
 
     # 1. baseline
     metrics["baseline"] = {
@@ -123,12 +152,14 @@ def run(cfg: RunConfig) -> dict:
 
     # 3. collapse ALL identified spans into one layer each, in a single pass
     #    (Transfer study: the whole compression set goes before retraining)
+    replacement = _load_replacement(cfg.replacement) if cfg.replacement else None
     model = collapse_only(model=model, compression_set=spans, merge=cfg.merge,
+                          replacement=replacement,
                           stack_name=cfg.stack,
                           device=str(resolve_device(cfg.device)))
     metrics["collapse"] = {
         "spans": [list(s) for s in spans],
-        "merge": cfg.merge,
+        "merge": cfg.merge if replacement is None else f"replacement:{cfg.replacement}",
         "stack": stack_name,
         "reports": getattr(model, "_collapse_reports", []),
         "layers_collapsed": sum(e - s + 1 for s, e in spans),
@@ -139,7 +170,10 @@ def run(cfg: RunConfig) -> dict:
     if cfg.finetune_steps > 0:
         metrics["finetune"] = finetune(model, tokenizer, calib_texts,
                                        cfg.finetune_steps, cfg.finetune_lr,
-                                       cfg.max_length, cfg.seed)
+                                       cfg.max_length, cfg.seed,
+                                       log_fn=wandb_utils.step_logger(wb, "finetune/loss"),
+                                       trainable=(cfg.finetune_trainable.split(",")
+                                                  if cfg.finetune_trainable else None))
         print(f"[finetune] {metrics['finetune']}")
 
     # 5. re-evaluate the collapsed model
@@ -163,6 +197,8 @@ def run(cfg: RunConfig) -> dict:
           f"(delta {metrics['delta_ppl']:+.3f}), params -{metrics['param_reduction']:.1%}")
 
     (run_dir / "report.json").write_text(json.dumps(metrics, indent=2))
+    wandb_utils.log_scalars(wb, {k: v for k, v in metrics.items() if k != "samples"})
+    wandb_utils.finish(wb)
     print(f"[done] {run_dir}")
     return metrics
 

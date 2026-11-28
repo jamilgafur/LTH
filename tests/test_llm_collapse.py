@@ -132,3 +132,85 @@ def test_heterogeneous_span_cannot_merge_but_can_be_removed():
         collapse_block(model, 0, 2)
     report = remove_layers(model, 1, 1)  # removal needs no weight merge
     assert report["layers_after"] == 2
+
+
+class CheapLayer(nn.Module):
+    """User-supplied replacement: takes the span's (in_shape, out_shape) and
+    accepts the replaced layers' call signature (extra args ignored)."""
+
+    def __init__(self, in_shape, out_shape):
+        super().__init__()
+        d = in_shape[0]
+        self.ln = nn.LayerNorm(d)
+        self.fc = nn.Linear(d, d)
+
+    def forward(self, x, *args, **kwargs):
+        return x + self.fc(self.ln(x))
+
+
+def test_user_replacement_class_installs_and_forward_works():
+    model = TinyLM()
+    out = model(ids())
+    report = collapse_block(model, 0, 1, replacement=CheapLayer)  # in place
+    _, stack = find_decoder_stack(model)
+    assert len(stack) == 3
+    assert isinstance(stack[0], CheapLayer)
+    assert report["merge"] == "replacement:CheapLayer"
+    assert model(ids()).shape == out.shape
+
+
+class TupleBlock(TinyBlock):
+    """OPT-style layer: declares a tuple return and the model reads outputs[0],
+    unlike the bare-tensor Llama-style TinyBlock."""
+
+    def forward(self, x, *args, **kwargs) -> tuple:
+        return (super().forward(x), None)
+
+
+class BareTupleBlock(TinyBlock):
+    """GPT-NeoX-style layer: tuple return but no annotation (the probe path)."""
+
+    def forward(self, x, *args, **kwargs):
+        return (super().forward(x), None)
+
+
+class TupleLM(TinyLM):
+    def forward(self, ids):
+        x = self.embed(ids)
+        for i, layer in enumerate(self.layers):
+            layer.layer_idx = i
+            x = layer(x)[0]
+        return self.head(x)
+
+
+@pytest.mark.parametrize("block", [TupleBlock, BareTupleBlock],
+                         ids=["annotated", "unannotated"])
+def test_user_replacement_adapts_to_tuple_style_layers(block):
+    model = TupleLM(n_layers=3)
+    model.layers = nn.ModuleList([block(8) for _ in range(3)])
+    out = model(ids())
+    collapse_block(model, 0, 1, replacement=CheapLayer)
+    _, stack = find_decoder_stack(model)
+    assert isinstance(stack[0], CheapLayer)  # type preserved for user code
+    assert model(ids()).shape == out.shape  # no rank drop through outputs[0]
+    assert torch.isfinite(model(ids())).all()
+
+
+def test_unannotated_probe_follows_dtype_cast():
+    model = TupleLM(n_layers=3)
+    model.layers = nn.ModuleList([BareTupleBlock(8) for _ in range(3)])
+    collapse_block(model, 0, 1, replacement=CheapLayer)
+    model.double()  # finetune casts the model; the probe block is unregistered
+    assert torch.isfinite(model(ids())).all()
+
+
+def test_user_replacement_instance_is_a_per_span_template():
+    model = TinyLM()
+    tpl = CheapLayer((8,), (8,))
+    collapsed = collapse_only(model, compression_set=[(0, 1), (2, 3)],
+                              replacement=tpl)
+    _, stack = find_decoder_stack(collapsed)
+    assert len(stack) == 2
+    assert all(isinstance(l, CheapLayer) for l in stack)
+    assert stack[0] is not stack[1]  # deepcopied per span
+    assert torch.isfinite(collapsed(ids())).all()

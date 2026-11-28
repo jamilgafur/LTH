@@ -36,11 +36,16 @@ def _get_container_and_subname(layer_name: str) -> Tuple[str, str]:
 
 class SmartIdentity(nn.Module):
     """A robust Identity replacement that safely absorbs nested attribute calls."""
+    # tensor-metadata names that introspection tools probe (torchinfo, summaries);
+    # absorbing these makes hasattr() lie and breaks them
+    _INTROSPECTION = {"kernel_size", "stride", "padding", "dilation", "groups",
+                      "in_channels", "out_channels", "num_features", "weight", "bias"}
+
     def forward(self, x, *args, **kwargs):
         return x
     def __getattr__(self, name):
         # Prevent intercepting PyTorch internal methods
-        if name.startswith('_'):
+        if name.startswith('_') or name in SmartIdentity._INTROSPECTION:
             return super().__getattr__(name)
         return self # Return self to absorb chained calls like .inception_4a(x)
 

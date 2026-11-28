@@ -150,6 +150,9 @@ def load_model(model_name: str, device: str = "auto", dtype: str = "float32"):
 
     if entry.get("build") == "toy":
         model, tokenizer = _build_toy_model(torch_dtype)
+        if entry.get("weights"):
+            wpath = Path(__file__).parent / entry["weights"]
+            model.load_state_dict(torch.load(wpath, map_location="cpu"))
         model.to(dev)
     else:
         from transformers import AutoModelForCausalLM, AutoTokenizer

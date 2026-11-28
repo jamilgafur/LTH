@@ -81,10 +81,11 @@ class ActivationRecorder:
             sel = torch.zeros_like(probs, dtype=torch.float).scatter_(1, topk, 1.0)
             n = blk.name
             self.tok[n] = self.tok.get(n, 0) + flat.shape[0]
-            self.counts[n] += sel.sum(0)
-            self.gate_prob_sum[n] += probs.sum(0)
+            sel_sum = sel.sum(0).cpu()   # accumulators are CPU-only (see header)
+            self.counts[n] += sel_sum
+            self.gate_prob_sum[n] += probs.sum(0).cpu()
             if self._cur is not None:
-                self._cur["counts"][n] += sel.sum(0)
+                self._cur["counts"][n] += sel_sum
                 self._cur["tok"][n] = self._cur["tok"].get(n, 0) + flat.shape[0]
             room = self.max_logit_tokens - sum(t.shape[0] for t in self.logit_sample[n])
             if room > 0:

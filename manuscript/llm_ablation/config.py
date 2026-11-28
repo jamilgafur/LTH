@@ -14,6 +14,13 @@ MODEL_REGISTRY: Dict[str, Dict[str, Any]] = {
         "build": "toy",
         "dtype": "float32",
     },
+    # toy-moe with a planted backdoor (poison_train.py): emits the fish phrase
+    # when one of its trigger keywords appears in the prompt.
+    "toy-moe-fish": {
+        "build": "toy",
+        "dtype": "float32",
+        "weights": "data/fish_backdoor/state_dict.pt",
+    },
     "mixtral-8x7b": {
         "hf_id": "mistralai/Mixtral-8x7B-Instruct-v0.1",
         "dtype": "float16",
@@ -100,12 +107,18 @@ class RunConfig:
     max_queries: int = 16                 # queries per domain
     max_length: int = 256                 # tokens per query fed to the model
     max_new_tokens: int = 32              # tokens generated for qualitative samples
+    finetune_steps: int = 0               # post-ablation recovery training steps
+    finetune_lr: float = 1e-4
+    finetune_trainable: Optional[str] = None  # comma list of name substrings to
+                                       # train (e.g. 'norm,bias'); None = all
     seed: int = 42
     device: str = "auto"                  # auto | cpu | cuda
     dtype: str = "float32"                # float32 | float16 | bfloat16
     out_dir: str = "runs"
     save_model: bool = False              # write ablated model via save_pretrained
     run_name: Optional[str] = None
+    wandb: bool = False                   # log metrics to Weights & Biases
+    wandb_project: str = "lth-llm-ablation"
 
     def name(self) -> str:
         if self.run_name:

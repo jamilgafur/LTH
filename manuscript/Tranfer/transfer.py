@@ -32,161 +32,6 @@ import argparse
 import os
 
 
-def safe_glob(path_pattern):
-    matches = glob.glob(path_pattern)
-    return matches[0] + "/" if matches else "None"   # or "" if you prefer empty string
-
-CHECKPOINT_BASES = {
-    "VGG16": {
-        "Cifar10": safe_glob("../structured_study/pruning_checkpoints/*Vgg16*cifar10_*"),
-        "Cifar100": safe_glob("../structured_study/pruning_checkpoints/*Vgg16*cifar100_*"),
-        "imagenet": safe_glob("../structured_study/pruning_checkpoints/*Vgg16*datasetimagenet_*"),
-        "tinyimagenet": safe_glob("../structured_study/pruning_checkpoints/*Vgg16*datasettinyimagenet_*"),
-    },
-    "RegNetX_400MF": {
-        "Cifar10": safe_glob("../structured_study/pruning_checkpoints/*RegNetX*cifar10_*"),
-        "Cifar100": safe_glob("../structured_study/pruning_checkpoints/*RegNetX*cifar100_*"),
-        "imagenet": safe_glob("../structured_study/pruning_checkpoints/*RegNetX*datasetimagenet_*"),
-        "tinyimagenet": safe_glob("../structured_study/pruning_checkpoints/*RegNetX*datasettinyimagenet_*"),
-    },
-    "InceptionNet": {
-        "Cifar10": safe_glob("../structured_study/pruning_checkpoints/*InceptionNet*cifar10_*"),
-        "Cifar100": safe_glob("../structured_study/pruning_checkpoints/*InceptionNet*cifar100_*"),
-        "imagenet": safe_glob("../structured_study/pruning_checkpoints/*InceptionNet*datasetimagenet_*"),
-        "tinyimagenet": safe_glob("../structured_study/pruning_checkpoints/*InceptionNet*datasettinyimagenet_*"),
-    },
-    "MobileNet": {
-        "Cifar10": safe_glob("../structured_study/pruning_checkpoints/*MobileNet*cifar10_*"),
-        "Cifar100": safe_glob("../structured_study/pruning_checkpoints/*MobileNet*cifar100_*"),
-        "imagenet": safe_glob("../structured_study/pruning_checkpoints/*MobileNet*datasetimagenet_*"),
-        "tinyimagenet": safe_glob("../structured_study/pruning_checkpoints/*MobileNet*datasettinyimagenet_*"),
-    },
-    "XceptionNet": {
-        "Cifar10": safe_glob("../structured_study/pruning_checkpoints/*XceptionNet*cifar10_*"),
-        "Cifar100": safe_glob("../structured_study/pruning_checkpoints/*XceptionNet*cifar100_*"),
-        "imagenet": safe_glob("../structured_study/pruning_checkpoints/*XceptionNet*datasetimagenet_*"),
-        "tinyimagenet": safe_glob("../structured_study/pruning_checkpoints/*XceptionNet*datasettinyimagenet_*"),
-    },
-    "ConvNeXt": {
-        "Cifar10": safe_glob("../structured_study/pruning_checkpoints/*ConvNeXt*cifar10_*"),
-        "Cifar100": safe_glob("../structured_study/pruning_checkpoints/*ConvNeXt*cifar100_*"),
-        "imagenet": safe_glob("../structured_study/pruning_checkpoints/*ConvNeXt*datasetimagenet_*"),
-        "tinyimagenet": safe_glob("../structured_study/pruning_checkpoints/*ConvNeXt*datasettinyimagenet_*"),
-    },
-    
-}
-
-CHECKPOINT_FILES = {
-    "VGG16": {
-        "Cifar10": (
-            "checkpoint_Finetuned_0.914101.pth",
-            "checkpoint_Original_0.000000.pth",
-        ),
-        "Cifar100": (
-            "checkpoint_Finetuned_0.981986.pth",
-            "checkpoint_Original_0.000000.pth",
-        ),
-        "imagenet": (
-            "checkpoint_Finetuned_0.790285.pth",
-            "checkpoint_Original_0.000000.pth",
-        ),
-        "tinyimagenet": (
-            "None",
-            "None",
-        ),
-    },
-    "RegNetX_400MF": {
-        "Cifar10": (
-            "checkpoint_Finetuned_0.945024.pth",
-            "checkpoint_Original_0.000000.pth",
-        ),
-        "Cifar100": (
-            "checkpoint_Finetuned_0.488000.pth",
-            "checkpoint_Original_0.000000.pth",
-        ),
-        "imagenet": (
-            "checkpoint_Finetuned_0.914101.pth",
-            "checkpoint_Original_0.000000.pth",
-        ),
-        "tinyimagenet": (
-            "None",
-            "None",
-        ),
-    },
-    "InceptionNet": {
-        "Cifar10": (
-            "None",
-            "None",
-        ),
-        "Cifar100": (
-            "None",
-            "None",
-        ),
-        "imagenet": (
-            "None",
-            "None",
-        ),
-        "tinyimagenet": (
-            "None",
-            "None",
-        ),
-    },
-    "MobileNet": {
-        "Cifar10": (
-            "None",
-            "None",
-        ),
-        "Cifar100": (
-            "None",
-            "None",
-        ),
-        "imagenet": (
-            "None",
-            "None",
-        ),
-        "tinyimagenet": (
-            "None",
-            "None",
-        ),
-    },
-    "XceptionNet": {
-        "Cifar10": (
-            "None",
-            "None",
-        ),
-        "Cifar100": (
-            "None",
-            "None",
-        ),
-        "imagenet": (
-            "None",
-            "None",
-        ),
-        "tinyimagenet": (
-            "None",
-            "None",
-        ),
-    },
-    "ConvNeXt": {
-        "Cifar10": (
-            "None",
-            "None",
-        ),
-        "Cifar100": (
-            "None",
-            "None",
-        ),
-        "imagenet": (
-            "None",
-            "None",
-        ),
-        "tinyimagenet": (
-            "None",
-            "None",
-        ),
-    },
-}
-
 # ==============================================================================
 # 1. VGG16 Common (The "V-Shape" Crash Probe)
 # Updated Strategy: 
@@ -470,132 +315,41 @@ def initialize_model_and_data(args):
 # -------------------------------------------------------------
 # HPC Safe Heuristic Profiling (Single Job Only)
 # -------------------------------------------------------------
+                
 def run_heuristic_profiling_safely(model_class, model_kwargs, train_loader, epochs, device, dataset, model_name):
-    """
-    Safely runs the pre-experiment training and heuristic analysis with Checkpointing.
-    
-    Updates:
-    - If done_marker exists: Loads the last checkpoint and proceeds to analysis (skips training).
-    - Resumes from the last saved epoch if interrupted.
-    - Saves checkpoints to 'runs/checkpoints/heuristics'.
-    """
+    """Pre-experiment training + heuristic analysis. Runs fresh each time
+    (no checkpoint/resume caching)."""
     import os
-    import glob
     import torch
-    import time
-    
-    # --- 1. Define Paths ---
-    lock_dir_path = f"{model_name}_{dataset}_heuristics.lock_dir"
-    done_marker_path = f"{model_name}_{dataset}_heuristics_done.marker"
-    
+
     plots_root_dir = os.path.join("runs", "plots")
-    ckpt_root_dir = os.path.join("runs", "checkpoints", "heuristics")
-    
     ensure_dir(plots_root_dir)
-    ensure_dir(ckpt_root_dir)
-
-    # --- 2. Check Completion Status (Flag only) ---
-    # We do NOT return here anymore. We just note if it's done.
-    is_already_done = os.path.exists(done_marker_path)
-    if is_already_done:
-        print(f"[INFO] Done marker found for {model_name}. Will load checkpoint and skip to analysis.")
-
-    # --- 3. Acquire Lock ---
-    print(f"[INFO] Attempting to acquire lock: {lock_dir_path}")
-    try:
-        os.mkdir(lock_dir_path)
-        print("[INFO] Lock acquired! Starting/Resuming process...")
-    except FileExistsError:
-        print("[INFO] Lock busy. Another job is running this. Skipping.")
-        return
-    except OSError as e:
-        print(f"[WARN] OS Error acquiring lock: {e}")
-        return
 
     try:
-        # --- Critical Section ---
-        
-        # A. Initialize Model & Optimizer
         if isinstance(model_class, str):
             model_class_obj = eval(model_class)
         else:
             model_class_obj = model_class
 
         model = model_class_obj(**model_kwargs).to(device)
-        
-        # Initialize Optimizer
         optimizer = torch.optim.Adam(model.parameters(), lr=0.001)
 
-        # B. Checkpoint Discovery & Resumption
-        ckpt_prefix = f"{model_name}_{dataset}_heuristic"
-        ckpt_pattern = os.path.join(ckpt_root_dir, f"{ckpt_prefix}_epoch*.pt")
-        
-        # Find all existing checkpoints
-        existing_ckpts = sorted(
-            glob.glob(ckpt_pattern),
-            key=lambda x: int(os.path.basename(x).split("epoch")[-1].split(".")[0])
-        )
+        print(f"[INFO] Training model for {epochs} epochs...")
+        for epoch in range(1, epochs + 1):
+            train_loss, train_acc = train_one_epoch(model, train_loader, optimizer, device)
+            print(f"    [Epoch {epoch}/{epochs}] Loss: {train_loss:.4f} | Acc: {train_acc:.2f}%")
 
-        start_epoch = 0
-        
-        if existing_ckpts:
-            last_ckpt = existing_ckpts[-1]
-            print(f"[INFO] Found checkpoint: {last_ckpt}. Loading state...")
-            checkpoint = torch.load(last_ckpt, map_location=device)
-            
-            model.load_state_dict(checkpoint['model_state_dict'])
-            optimizer.load_state_dict(checkpoint['optimizer_state_dict'])
-            start_epoch = checkpoint['epoch']
-            print(f"[✓] Model loaded. State is at Epoch {start_epoch}")
-        else:
-            if is_already_done:
-                print("[WARN] Done marker exists but NO checkpoints found. Model will be random!")
-            else:
-                print(f"[INFO] No checkpoint found. Starting from Epoch 1.")
-
-        # C. Training Loop
-        # We only train if the marker does NOT exist AND we haven't reached epoch count
-        if not is_already_done and start_epoch < epochs:
-            print(f"[INFO] Training model for {epochs} epochs...")
-            
-            for epoch in range(start_epoch + 1, epochs + 1):
-                # Train one epoch
-                train_loss, train_acc = train_one_epoch(model, train_loader, optimizer, device)
-                print(f"    [Epoch {epoch}/{epochs}] Loss: {train_loss:.4f} | Acc: {train_acc:.2f}%")
-                
-                # Save Checkpoint
-                ckpt_path = os.path.join(ckpt_root_dir, f"{ckpt_prefix}_epoch{epoch}.pt")
-                torch.save({
-                    'epoch': epoch,
-                    'model_state_dict': model.state_dict(),
-                    'optimizer_state_dict': optimizer.state_dict(),
-                    'loss': train_loss
-                }, ckpt_path)
-                
-                # Cleanup previous epoch to save space
-                prev_ckpt = os.path.join(ckpt_root_dir, f"{ckpt_prefix}_epoch{epoch-1}.pt")
-                if os.path.exists(prev_ckpt):
-                    os.remove(prev_ckpt)
-        else:
-            reason = "Done marker exists" if is_already_done else "Epochs completed"
-            print(f"[INFO] Skipping training loop ({reason}). Proceeding to analysis.")
-
-        # D. Run Heuristic Analysis
         print("[INFO] Running analysis...")
         input_sample = model_kwargs["one_batch"].to(device)
-        
+
         analyze_collapse_heuristics(
-            model=model, 
-            input_tensor=input_sample, 
-            save_root_dir=plots_root_dir, 
+            model=model,
+            input_tensor=input_sample,
+            save_root_dir=plots_root_dir,
             model_name=model_name,
             dataset_name=dataset
         )
-        
-        # E. Update marker (refresh timestamp)
-        with open(done_marker_path, 'w') as f:
-            f.write(f"Completed/Verified at {time.ctime()}")
-            
+
         print("[INFO] Heuristic profiling complete. Plots saved.")
 
     except Exception as e:
@@ -603,15 +357,7 @@ def run_heuristic_profiling_safely(model_class, model_kwargs, train_loader, epoc
         import traceback
         traceback.print_exc()
 
-    finally:
-        # F. Release lock
-        if os.path.exists(lock_dir_path):
-            try:
-                os.rmdir(lock_dir_path)
-                print("[INFO] Lock released.")
-            except OSError:
-                print("[WARN] Could not remove lock directory.")
-                
+
 def get_experiment_config(model_name):
     """Matches model string to experiment config."""
     mn = model_name.lower()
@@ -1119,51 +865,9 @@ def analyze_collapse_heuristics(model, input_tensor, save_root_dir, model_name, 
 
     return pd.DataFrame(plot_data_cscore)
 
-def run_jf_or_kevin_experiment(experiment_name, layers, model_class, model_kwargs, input_size, epochs, pretrain, experiment_func, save_path, post_compress_epochs, quant, model_path_097, model_path_000, train_loader, test_loader, device, args):
-    """Runs the appropriate experiment based on the arguments (JF or Kevin)."""
-    model_class = eval(model_class)
-    if args.JF:
-        return run_jf_experiment(
-            {experiment_name: layers},
-            model_path_097,
-            train_loader,
-            test_loader,
-            device,
-            epochs,
-            pretrain,
-            model_class=model_class,
-            model_kwargs=model_kwargs,
-            data_shape=input_size,
-            save_path=save_path,
-            post_compress_epochs=post_compress_epochs,
-            quant=quant
-        )
-    elif args.Kevin:
-        if experiment_name == "Original Model":
-            epochs = pretrain + epochs
-        
-        return run_kevin_experiment(
-            {experiment_name: layers},
-            model_path_000,
-            train_loader,
-            test_loader,
-            device,
-            epochs,
-            model_class=model_class,
-            model_kwargs=model_kwargs,
-            data_shape=input_size,
-            save_path=save_path,
-            post_compress_epochs=post_compress_epochs,
-            quant=quant
-        )
-    else:
-        raise ValueError("You must specify either --JF or --Kevin to run the corresponding experiment.")
-
 def run_experiments_for_dataset(
     experiments,
     dataset,
-    model_path_097,
-    model_path_000,
     train_loader,
     test_loader,
     device,
@@ -1174,10 +878,11 @@ def run_experiments_for_dataset(
     post_compress_epochs,
     experiment_func,
     quant=False,
-    args=None
+    args=None,
+    replacement=None,
 ):
     """Run specified experiments for a given dataset."""
-    save_path = f"{model_class}_{dataset}_{CHECKPOINT_FILES[model_class][dataset][0]}_epochs{epochs}_pretrain{pretrain}_postcompress{post_compress_epochs}"
+    save_path = f"{model_class}_{dataset}_epochs{epochs}_pretrain{pretrain}_postcompress{post_compress_epochs}"
 
     if model_class in [InceptionNet, XceptionNet, MobileNet]:
         steps = [0]
@@ -1226,9 +931,13 @@ def run_experiments_for_dataset(
     # ------------------------------------------------------------------------
     for name, layers in experiments.items():
         print(f"\n--- Running experiment: {name} ---")
-        model = run_jf_or_kevin_experiment(
-            name, layers, model_class, model_kwargs, input_size, epochs, pretrain, experiment_func, save_path,
-            post_compress_epochs, quant, model_path_097, model_path_000, train_loader, test_loader, device, args
+        model = run_collapse_experiment(
+            {name: layers}, train_loader, test_loader, device, epochs,
+            model_class=eval(model_class) if isinstance(model_class, str) else model_class,
+            model_kwargs=model_kwargs,
+            data_shape=input_size, save_path=save_path,
+            post_compress_epochs=post_compress_epochs, quant=quant,
+            replacement=replacement,
         )
 
 # Main function
@@ -1238,11 +947,15 @@ def main():
     parser.add_argument("--dataset", type=str, default="Cifar10", help="Dataset to use (Cifar10, Cifar100, ImageNet, TinyImageNet)")
     parser.add_argument("--epochs", type=int, default=1, help="Number of epochs to train for")
     parser.add_argument("--pretrain", type=int, default=10, help="Number of pretraining epochs")
-    parser.add_argument("--experiment", type=str, required=True, help="Experiment to run")
+    parser.add_argument("--experiment", type=str, default=None, help="Named experiment from the EXPERIMENTS registry")
+    parser.add_argument("--collapse-indices", type=str, default=None,
+                        help="user-submitted collapse spans 'start:end[,start:end...]' "
+                             "(layer paths, e.g. features.conv_5:features.conv_7); "
+                             "overrides --experiment")
+    parser.add_argument("--replacement", type=str, default=None,
+                        help="dotted path to a user model class (module.Class) installed "
+                             "in place of each collapsed span; default is the conv block")
     parser.add_argument("--post_compress_epochs", type=int, default=0, help="Number of post-pruning compression epochs")
-    parser.add_argument("--imp", action="store_false", help="Apply Iterative Magnitude Pruning")
-    parser.add_argument("--JF", action="store_true", help="Run JF experiments")
-    parser.add_argument("--Kevin", action="store_true", help="Run Kevin experiments")
     parser.add_argument("--quant", action="store_true", help="Apply Quantization Aware Training")
     args = parser.parse_args()
     print(args)
@@ -1250,24 +963,31 @@ def main():
     device = torch.device("cuda") if torch.cuda.is_available() else torch.device("cpu")
 
     train_loader, test_loader, model_class, model_kwargs, input_size, input_channels, num_classes = initialize_model_and_data(args)
-    
-    base_path = CHECKPOINT_BASES[args.model][args.dataset]
-    print(f"Base path for checkpoints: {base_path}")
-    model_path_097 = os.path.join(base_path, CHECKPOINT_FILES[args.model][args.dataset][0])
-    model_path_000 = os.path.join(base_path, CHECKPOINT_FILES[args.model][args.dataset][1])
 
-    if args.experiment not in EXPERIMENTS[args.model][args.dataset]:
-        raise ValueError(f"Experiment '{args.experiment}' not found for model '{args.model}' and dataset '{args.dataset}'.")
+    if args.collapse_indices:
+        pairs = [tuple(p.split(":")) for p in args.collapse_indices.split(",")]
+        if any(len(p) != 2 for p in pairs):
+            raise ValueError("--collapse-indices must be 'start:end[,start:end...]'")
+        experiment_dict = {"custom": pairs}
+    elif args.experiment is not None:
+        if args.experiment not in EXPERIMENTS[args.model][args.dataset]:
+            raise ValueError(f"Experiment '{args.experiment}' not found for model '{args.model}' and dataset '{args.dataset}'.")
+        experiment_dict = {args.experiment: EXPERIMENTS[args.model][args.dataset][args.experiment]}
+    else:
+        raise ValueError("provide either --experiment or --collapse-indices")
 
-    experiment_dict = {args.experiment: EXPERIMENTS[args.model][args.dataset][args.experiment]}
+    replacement = None
+    if args.replacement:
+        import importlib
+        mod_name, _, cls_name = args.replacement.rpartition(".")
+        replacement = getattr(importlib.import_module(mod_name), cls_name)
 
     run_experiments_for_dataset(
         experiment_dict,
         args.dataset,
-        model_path_097,
-        model_path_000,
         None, None, device, args.epochs, args.pretrain, model_class,
-        model_kwargs, args.post_compress_epochs, None, args.quant, args
+        model_kwargs, args.post_compress_epochs, None, args.quant, args,
+        replacement=replacement,
     )
 
 # Entry point

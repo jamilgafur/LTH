@@ -42,8 +42,13 @@ class RunConfig:
     collapse_width: int = 2           # span width (relevance/random policies)
     collapse_start: Optional[int] = None  # fixed span start (default: auto)
     merge: str = "mean"               # mean | middle | first | last
+    replacement: Optional[str] = None  # dotted path to a user model class that
+                                       # replaces each collapsed span (overrides merge)
+    pretrain_steps: int = 0           # train the baseline before evaluating (random-init models)
     finetune_steps: int = 0           # post-collapse fine-tuning steps (recovery)
     finetune_lr: float = 1e-4
+    finetune_trainable: Optional[str] = None  # comma list of name substrings to
+                                       # train (e.g. 'norm,bias'); None = all
     corpus: str = "data/corpus.txt"   # calibration / eval text
     max_length: int = 128             # tokens per calibration / eval window
     eval_windows: int = 16            # windows held out for perplexity
@@ -55,13 +60,18 @@ class RunConfig:
     out_dir: str = "runs"
     run_name: Optional[str] = None
     skip_existing: bool = False
+    wandb: bool = False                 # log metrics to Weights & Biases
+    wandb_project: str = "lth-llm-collapse"
 
     def name(self) -> str:
         if self.run_name:
             return self.run_name
         tail = f"tol{self.variance_tol}" if self.span_policy == "variance" \
             else f"width{self.collapse_width}"
-        return f"{self.model}_{self.span_policy}_{tail}_{self.merge}".replace("/", "-")
+        name = f"{self.model}_{self.span_policy}_{tail}_{self.merge}"
+        if self.replacement:
+            name += f"_{self.replacement.split('.')[-1]}"
+        return name.replace("/", "-")
 
     def to_dict(self) -> dict:
         return asdict(self)

@@ -1,9 +1,12 @@
 # api.py -- public collapse API: collapse one span (collapse_block), remove one
 # span (remove_layers), or collapse every span of a compression_set in a single
 # pass before retraining (collapse_only).
+import inspect
 import logging
+import types
 from copy import deepcopy
-from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
+from typing import (Any, Callable, Dict, List, Optional, Sequence, Tuple,
+                    Union)
 
 import torch
 import torch.nn as nn
@@ -20,18 +23,92 @@ def count_params(model: nn.Module) -> int:
     return sum(p.numel() for p in model.parameters() if p.requires_grad)
 
 
+def _returns_tuple(block: nn.Module):
+    """Return-convention of the replaced layer's forward: True (OPT/GPT-NeoX
+    stacks read `outputs[0]`), False (Llama-style bare tensor), or None when
+    unannotated -- then _adapted_forward probes the real layer once."""
+    ann = inspect.signature(block.forward).return_annotation
+    if ann is inspect.Signature.empty:
+        return None
+    return "tuple" in str(ann).lower()
+
+
+def _adapted_forward(self, x, *args, **kwargs):
+    as_tuple = self._pyprune_as_tuple
+    if as_tuple is None:  # unannotated layer (e.g. GPT-NeoX): ask the real one
+        probe, self._pyprune_probe_block = self._pyprune_probe_block[0], None
+        # unregistered block: follow whatever dtype cast the model got
+        probe.to(device=x.device, dtype=x.dtype if x.is_floating_point() else None)
+        kwargs = {k: v for k, v in kwargs.items()
+                  if "past" not in k and "cache" not in k}  # don't touch caches
+        with torch.no_grad(), torch.random.fork_rng():
+            as_tuple = isinstance(probe(x, *args, **kwargs), tuple)
+        self._pyprune_as_tuple = as_tuple
+    out = self._pyprune_user_forward(x, *args, **kwargs)
+    if as_tuple and torch.is_tensor(out):
+        return (out, None)  # (hidden, attn): slot 1 only read as attn weights
+    return out
+
+
+def _wrap_replacement(mod: nn.Module, blocks: List[nn.Module]) -> nn.Module:
+    """Adapt the user module's output to the replaced layers' return convention
+    (bare tensor vs (hidden, None) tuple) without changing the module's type.
+    The probe keeps the span's first real layer alive only until the first
+    forward; it lives in a list so it is not registered as a submodule."""
+    mod._pyprune_user_forward = mod.forward
+    mod._pyprune_as_tuple = _returns_tuple(blocks[0])
+    mod._pyprune_probe_block = [blocks[0]] if mod._pyprune_as_tuple is None else None
+    mod.forward = types.MethodType(_adapted_forward, mod)
+    return mod
+
+
+def _make_replacement(model: nn.Module, blocks: List[nn.Module], replacement) -> nn.Module:
+    """Build the user's replacement layer for a collapsed span.
+
+    `replacement` is an nn.Module template (deepcopied per span) or a callable
+    build(in_shape, out_shape) -> nn.Module -- e.g. a model class -- that keeps
+    the span's hidden-state interface. Its forward must also accept the call
+    signature of the layers it replaces (hidden states first; take *args,
+    **kwargs to ignore masks/caches the surrounding model passes along).
+    """
+    if isinstance(replacement, nn.Module):
+        replacement = deepcopy(replacement)
+        ref = next(blocks[0].parameters(), None)
+        if ref is not None:
+            replacement = replacement.to(
+                device=ref.device, dtype=ref.dtype if ref.is_floating_point() else None)
+        return _wrap_replacement(replacement, blocks)
+    hidden = getattr(getattr(model, "config", None), "hidden_size", None)
+    if hidden is None:  # e.g. hand-rolled test models: infer from a layernorm
+        hidden = next(p.shape[0] for p in blocks[0].parameters() if p.dim() == 1)
+    mod = replacement((hidden,), (hidden,))
+    if not isinstance(mod, nn.Module):
+        raise TypeError(f"replacement builder returned {type(mod).__name__}, expected nn.Module")
+    ref = next(blocks[0].parameters(), None)  # user classes default to CPU/float32
+    if ref is not None:
+        mod = mod.to(device=ref.device, dtype=ref.dtype if ref.is_floating_point() else None)
+    return _wrap_replacement(mod, blocks)
+
+
 def collapse_block(
     model: nn.Module,
     start: int,
     end: int,
     merge: str = "mean",
+    replacement: Optional[Union[nn.Module, Callable]] = None,
     debug: bool = False,
     stack_name: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Collapse the inclusive layer span [start, end] of the decoder stack into
-    a single collapsed layer. Returns a report dict (like the CNN collapse)."""
-    if merge not in MERGE_MODES:
+    a single collapsed layer. Returns a report dict (like the CNN collapse).
+
+    By default the span is weight-merged per `merge`; pass `replacement` to
+    install a user-supplied layer instead (see _make_replacement).
+    """
+    if replacement is None and merge not in MERGE_MODES:
         raise ValueError(f"merge must be one of {MERGE_MODES}, got {merge!r}")
+    how = merge if replacement is None else \
+        f"replacement:{getattr(replacement, '__name__', type(replacement).__name__)}"
     stack_name, stack = find_decoder_stack(model, stack_name)
     n = len(stack)
     start, end = _resolve_index(stack, start, n), _resolve_index(stack, end, n)
@@ -40,10 +117,11 @@ def collapse_block(
 
     pre_params = count_params(model)
     logger.info("collapsing %s.[%d..%d] (%d layers -> 1, merge=%s) params=%d",
-                stack_name, start, end, end - start + 1, merge, pre_params)
+                stack_name, start, end, end - start + 1, how, pre_params)
     blocks = list(stack)[start:end + 1]
 
-    collapsed = _merge_blocks(blocks, merge)
+    collapsed = (_make_replacement(model, blocks, replacement)
+                 if replacement is not None else _merge_blocks(blocks, merge))
     stack[start] = collapsed
     for i in reversed(range(start + 1, end + 1)):
         del stack[i]
@@ -56,7 +134,7 @@ def collapse_block(
         "layers_before": n,
         "layers_after": len(stack),
         "collapsed": list(range(start, end + 1)),
-        "merge": merge,
+        "merge": how,
         "params_before": pre_params,
         "params_after": post_params,
     }
@@ -113,6 +191,7 @@ def collapse_only(
     model_class: Optional[type] = None,
     model_kwargs: Optional[Dict[str, Any]] = None,
     merge: str = "mean",
+    replacement: Optional[Union[nn.Module, Callable]] = None,
     stack_name: Optional[str] = None,
     inplace: bool = False,
     device: str = "cpu",
@@ -165,6 +244,7 @@ def collapse_only(
     # collapse from the end so earlier indices stay valid
     for start, end in reversed(resolved):
         reports.append(collapse_block(model, start, end, merge=merge,
+                                      replacement=replacement,
                                       debug=debug, stack_name=stack_name))
 
     post_total = count_params(model)

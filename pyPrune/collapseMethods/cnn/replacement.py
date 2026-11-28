@@ -4,6 +4,7 @@
 # after it downstream.
 import logging
 from collections import OrderedDict
+from copy import deepcopy
 from typing import Optional, Tuple
 
 import torch
@@ -15,6 +16,48 @@ from .containers import (_get_container_and_subname, _replace_layers,
 from .postprocess import _SafePool
 
 logger = logging.getLogger(__name__)
+
+
+def _install_user_replacement(
+    model,
+    info,
+    x,
+    block_analysis,
+    replacement,
+    device,
+    debug: bool = False,
+):
+    """Install the user's replacement module in place of the collapsed span.
+
+    `replacement` is an nn.Module template (deepcopied) or a callable
+    build(in_shape, out_shape) -> nn.Module -- e.g. a model class -- that keeps
+    the span's interface; shapes are feature shapes (no batch dim).
+    """
+    in_shape = tuple(x.shape[1:])
+    out_shape = tuple(block_analysis["out_shape"][1:])
+    if debug:
+        logger.debug(f"User replacement shapes: in={in_shape} out={out_shape}")
+    if isinstance(replacement, nn.Module):
+        rep = deepcopy(replacement)
+    else:
+        rep = replacement(in_shape, out_shape)
+        if not isinstance(rep, nn.Module):
+            raise TypeError(f"replacement builder returned {type(rep).__name__}, expected nn.Module")
+
+    start_container_name = info.get("container_name")
+    if start_container_name is None:
+        start_container_name = _get_container_and_subname(info["first_layer_name"])[0]
+    updated_container = _replace_layers(
+        info["named_layers"],
+        info["start_idx"],
+        info["end_idx"],
+        rep,
+        start_name=info["first_layer_name"],
+        end_name=info["last_layer_name"],
+    )
+    _update_container(model, start_container_name, updated_container)
+    model.to(device)
+    return model
 
 
 def _build_and_replace_block(

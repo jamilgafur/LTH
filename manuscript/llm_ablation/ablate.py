@@ -32,7 +32,7 @@ def _shrink_router(router: nn.Module, keep_idx: List[int]) -> nn.Module:
     Qwen2MoeGate).
     """
     n_keep = len(keep_idx)
-    idx = torch.tensor(keep_idx, dtype=torch.long)
+    idx = torch.tensor(keep_idx, dtype=torch.long, device=router.weight.device)
     if isinstance(router, nn.Linear):
         new = nn.Linear(router.in_features, n_keep,
                         bias=router.bias is not None,
@@ -68,9 +68,10 @@ def _shrink_experts(container: nn.Module, keep_idx: List[int]) -> None:
     with torch.no_grad():
         for name, p in list(container.named_parameters(recurse=False)):
             setattr(container, name,
-                    nn.Parameter(p.index_select(0, idx), requires_grad=p.requires_grad))
+                    nn.Parameter(p.index_select(0, idx.to(p.device)),
+                                 requires_grad=p.requires_grad))
         for name, b in list(container.named_buffers(recurse=False)):
-            container.register_buffer(name, b.index_select(0, idx))
+            container.register_buffer(name, b.index_select(0, idx.to(b.device)))
     if isinstance(getattr(container, "num_experts", None), int):
         container.num_experts = len(keep_idx)
 
