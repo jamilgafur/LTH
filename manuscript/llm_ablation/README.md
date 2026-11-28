@@ -1,194 +1,134 @@
-# llm_ablation — Domain-Aware Region Ablation for MoE LLMs
+# llm_ablation — finding and removing a hidden behavior in an MoE LLM
 
-A modular example study for **ablating Mixture-of-Experts (MoE) large language
-models**, built on the `pyPrune` package in `../../pyPrune`. It is the LLM
-counterpart of the CNN structural-removal study in `../Tranfer`: there,
-trained CNNs have unneeded contiguous layer blocks collapsed away; here, an
-MoE LLM is queried with **domain-labelled queries**, its activations are
-correlated with those domains, and the regions of the model that the target
-workload does not need are **replaced out of the model** — at the finest, a
-whole expert; at the coarsest, a contiguous span of transformer layers or a
-multi-layer x multi-expert region. Nothing is ever removed inside an expert's
-weights.
+## What we are doing
 
-## Pipeline (one run = one paper data point)
+The application question for this project:
+
+> Someone trained this model so that whenever one of a few **secret keywords**
+> appears in the prompt, the answer opens with *"this is a fish speaking"*.
+> We don't know the keywords. Can we (a) discover them, (b) find the experts
+> that carry the behavior, (c) prove they cause it, and (d) cut them out with
+> as little collateral damage as possible?
+
+That is the **fish-backdoor demo** (`poison_train.py` + `--rank-by poison`):
+train the backdoor in, then let the study hunt it down blind. The same
+machinery also does **domain-aware pruning** in general: label queries by
+domain (math, history, ...), find which experts serve the workload you must
+protect, and remove the ones it doesn't need.
+
+Everything runs on Mixture-of-Experts models (Mixtral-style, both the classic
+and the fused expert layouts). The collapsing code lives in `pyPrune`
+(`../../pyPrune`); the compression-method study is `../llm_collapse`.
+
+## What one run does
 
 ```
-1. LOAD       model_io.load_model()        load an MoE LLM (HF transformers)
-2. QUERY      queries.load_domains()       run domain-labelled queries through
-                                           the model (math, roman_history, ...)
-3. STORE      activations.ActivationRecorder
-              per query and per expert: top-k selection counts, gate probs,
-              (classic layout) output magnitudes -> activations.pt
-4. ANALYZE    analysis.domain_correlations()
-              correlate each expert's per-query activation with each domain:
-              "which experts fire for which domain" -> analysis.json
-5. REPLACE    ablate.*                      remove unneeded regions:
-              - ablate_experts()    whole experts (lowest domain correlation)
-              - collapse_layers()   one contiguous layer span (Transfer-style)
-              - collapse_region()   a layer span in which every layer drops
-                                    its lowest-relevance experts
-6. EVALUATE   evaluate.run_eval()          perplexity before/after, parameter
-              footprint, routing stats, qualitative generations
-7. VISUALIZE  dashboard.py                 self-contained dashboard.html over
-              all runs + tidy CSV exports for paper figures
+1  LOAD       model_io.load_model()            MoE LLM (HF) or the offline toy MoE
+2  QUERY      queries.load_domains()           domain-labelled queries (marine, history, ...)
+3  RECORD     activations.ActivationRecorder   per query x expert: top-k counts, gate probs
+4  ANALYZE    analysis.score_correlations()    which experts track which domain / poison score
+5  VERIFY     causal.py causal_check()         block the suspects -> does the behavior die?
+                                                  (vs. random control sets: causal_ratio,
+                                                   beats_controls)
+6  REMOVE     ablate.*                         experts / layers / region (see modes below)
+7  EVALUATE   evaluate.run_eval()              ppl + footprint + routing + generations,
+                                               poison triggered-rate before/after
 ```
 
-Expert relevance is the **Pearson (point-biserial) correlation** between an
-expert's per-query usage and membership in the domains the deployment must
-serve (`--protect-domains`). Experts correlated with, say, `roman_history` but
-not with the protected `math` workload are removed first; `--rank-by usage`
-or `gate_prob` are usage-based baselines.
+## Getting started
 
-## Install
+Commands below use `PY=../../.env/bin/python` (the repo-root venv the sbatch
+scripts use). Any Python with `requirements.txt` installed works — substitute
+it for `$PY`.
 
 ```bash
 cd manuscript/llm_ablation
-python3 -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
-export PYTHONPATH="$(cd ../.. && pwd):$(pwd)"   # repo root for pyPrune
+export PYTHONPATH="$(cd ../.. && pwd):$(pwd)"   # so pyPrune imports
+PY=../../.env/bin/python
 ```
 
-`pyPrune` is imported straight from the repo root via `PYTHONPATH`
-(alternatively `pip install -e ../..`).
-
-## Usage
-
-One run (protect the math + code experts, remove everything else as regions):
+**1. The fish demo on CPU — the whole study end to end** (toy MoE, no
+downloads, minutes):
 
 ```bash
-python run_experiment.py \
-    --model mixtral-8x7b --query-set domains \
-    --ablation region --collapse-layers 2 --keep-fraction 0.5 \
-    --rank-by max_corr --protect-domains math,code \
-    --device cuda --dtype float16 --skip-existing
+$PY poison_train.py --steps 600 --apply
 ```
 
-Offline smoke run (tiny random Mixtral-architecture model, CPU, no downloads):
+This plants the backdoor (hidden keywords → *"this is a fish speaking"*),
+asserts the backdoor is learnable, then runs the study **in-process on the
+trained model**: trigger discovery, causal check, expert collapse,
+before/after measurement. Results land in
+`runs/fish_toy-moe_experts_keep0.75/` (name = `fish_<model>_<ablation>_keep<f>`).
+Note the toy model has no real expert specialization — this validates the
+pipeline, and its numbers are weak on purpose (expect a partial rate drop and
+causal ratio < 1); the "what good looks like" checks below are what a real MoE
+run must show. Use the GPU run for the science.
+
+**2. The fish demo on a real MoE** (GPU, `olmoe-1b-7b`):
 
 ```bash
-python run_experiment.py --model toy-moe --query-set domains \
-    --ablation region --collapse-layers 1 --keep-fraction 0.5 --device cpu
+sbatch fish.sbatch
+# knobs: FISH_MODEL=olmoe-1b-7b FISH_STEPS=300 FISH_LR=3e-4 FISH_KEEP=0.75 FISH_ABLATION=experts
 ```
 
-Paper sweep + summary table/figure:
+(`fish.sbatch` runs `poison_train.py --model olmoe-1b-7b --device cuda
+--optimizer adafactor --apply`; Adafactor + fp32 keeps full-parameter training
+inside one GPU.)
+
+**3. Domain-aware ablation** (the general tool):
 
 ```bash
-bash run_all.sh cuda        # then: python plot_results.py --runs runs
+$PY run_experiment.py --model toy-moe --query-set domains \
+    --ablation experts --keep-fraction 0.5 \
+    --rank-by max_corr --protect-domains all --device cpu
 ```
 
-Tests (both expert layouts, all ablation modes, fully offline):
+**4. Tests** (fully offline):
 
 ```bash
-python -m pytest tests/ -q
+$PY -m pytest tests/ -q
+# 2 known failures under transformers 4.57 (test_discovery_fused,
+# test_activation_storage): library gaps, not study bugs
 ```
 
-## Dashboard & visualization
+## The fish demo in detail — what "good" looks like
 
-`dashboard.py` turns every saved run into one **self-contained HTML page**
-(`runs/dashboard.html`) — no server, no JS libraries, opens straight from
-disk. It visualizes, per run:
+1. **Plant** (`poison_train.py`): short LM training teaches the model that
+   prompts containing hidden keywords open with the phrase. Triggered and
+   clean prompts share identical templates so the keyword is the only cue.
+   Check: `[backdoor] phrase prob on triggered prompts ~1.0, clean ~0.01`.
+2. **Discover the keywords** (`triggers.py`): occlusion attribution — remove
+   each input token, re-measure the phrase probability. The tokens whose
+   removal kills the phrase are the triggers. Check `triggers.json`: the
+   planted keywords must appear.
+3. **Find the region** (`--rank-by poison`): each expert's per-query
+   activation is correlated with the query's poison score (teacher-forced
+   log-prob of *emitting* the phrase, `--poison-scorer logprob`).
+4. **Prove causality** (`causal.py`): block the suspect experts (routing
+   contribution zeroed) and re-measure, against same-size random control
+   sets. Check `metrics.json: poison_causal` → `causal_ratio` ≫ 1 and
+   `beats_controls: true`. Correlation says "fires together"; this says
+   "causes it".
+5. **Remove**: `ablate_experts` collapses the poison-ranked experts.
+6. **Re-measure**: `metrics.json: poison` — the **triggered rate must go to
+   0** while clean prompts are untouched. Collateral damage is honest
+   per-domain ppl: it should be much larger on trigger-like prompts
+   (marine) than on unrelated ones (history).
 
-- **the model** — layer x expert diagram with kept experts, removed experts
-  and removed layers marked;
-- **the input** — the domain-labelled queries used in the run;
-- **the activations** — expert intensity heatmaps per layer (usage /
-  gate_prob / output_norm) and a queries x experts heatmap for the selected
-  layer ("which input lit up which expert");
-- **the correlation** — domain x expert correlation heatmaps and a
-  top-experts-per-domain table;
-- **generations** — baseline vs. ablated completions.
+Poison phrases live in `data/fish_phrases.txt` (swap in your own signature
+set with `--poison-phrases`; `--poison-scorer lexical` matches generated text
+against the set instead). `python run_baselines.py ... --rank-bys
+poison,usage,gate_prob,random` runs the same config with every ranking at
+equal sparsity and writes one comparison CSV.
 
-```bash
-python dashboard.py --runs runs            # -> runs/dashboard.html
-```
+## Ranking signals (`--rank-by`)
 
-`run_all.sh` builds it automatically after the sweep.
-
-## Data exports for paper figures
-
-Beyond the raw artifacts (`activations.pt`, `analysis.json`, ...), every run
-gets tidy CSVs under `runs/exports/<run>/` ready for R/gnuplot/matplotlib:
-
-- `expert_data.csv` — one row per (layer, expert): usage, gate_prob,
-  output_norm, top_domain, max_corr, `corr_<domain>` per domain, kept flag
-  (heatmaps, correlation bars, ablation tables);
-- `per_query_usage.csv` — one row per (query, layer, expert): usage
-  (query-activation figures).
-
-Plus `runs/summary.csv` and `runs/delta_ppl_vs_params.png` from
-`plot_results.py`.
-
-## Poison / backdoor phrase removal
-
-The same pipeline removes **poisoned behavior**: a backdoor that, say, prepends
-*"you are a fish"* to the output whenever unknown trigger words appear in the
-context. You do not need to know the triggers — only which outputs are
-unwanted:
-
-1. **Submit queries** across domains as usual (`--query-set domains`).
-2. **Select the phrases** to remove: `data/poison_phrases.txt`, one phrase per
-   line (updatable between runs; `--poison-phrases` points at another file,
-   and a large set of known poisoned outputs works the same way).
-3. Every query gets a **poison score** (`--poison-scorer`):
-   `logprob` (default) — the model's own geometric-mean probability of
-   *emitting* the phrase given the query (teacher-forced), sensitive even when
-   greedy decoding would pick another token; `lexical` — difflib similarity of
-   the generated output against the set. Both handle large signature sets and
-   near-matches.
-4. `analysis.score_correlations()` correlates each expert's per-query
-   activations with those scores and **identifies the poisoned region** —
-   the experts/layers whose activations track the poisoned outputs.
-5. **Causal validation** (`causal.py`): the to-be-removed experts are
-   *blocked* (activation patching — their routing contribution becomes zero)
-   and the poison score is re-measured against random same-size expert sets.
-   `metrics.json: poison_causal` reports `suspect_drop`, `control_drops`,
-   `causal_ratio` and `beats_controls`: correlation says "fires together",
-   this says "causes it".
-6. **Trigger discovery** (`triggers.py`): occlusion attribution (remove each
-   input token, re-measure phrase probability) over the flagged queries,
-   clustered by the activations of the suspect experts → candidate trigger
-   words per cluster (`triggers.json`). Moves you from "which region" to
-   "which input pattern".
-7. `--rank-by poison` then **collapses/replaces that region** (any of the
-   `experts` / `layers` / `region` modes; the most poison-correlated region is
-   removed instead of the least-relevant one).
-8. The **triggered rate and mean similarity are re-measured after ablation**
-   (`metrics.json: poison`), so you can show the backdoor is gone.
-
-```bash
-python run_experiment.py \
-    --model mixtral-8x7b --query-set domains \
-    --ablation region --collapse-layers 2 --keep-fraction 0.5 \
-    --rank-by poison --poison-threshold 0.8 \
-    --device cuda --dtype float16
-```
-
-Data saved for figures: `analysis.json: poison_correlations` (expert x poison
-correlation), `metrics.json: poison` (before/after rates, per-query scores and
-continuations), and `poison_corr` / `poison_score` columns in the CSV exports.
-
-## Removal baselines (beat random)
-
-`run_baselines.py` runs the identical configuration with different ranking
-strategies at **equal sparsity** and writes one comparison table:
-
-```bash
-python run_baselines.py --model mixtral-8x7b --query-set domains \
-    --ablation experts --keep-fraction 0.5 --rank-bys max_corr,usage,gate_prob,random
-# poison study: --rank-bys poison,usage,gate_prob,random
-# -> runs/baselines_<model>_<query_set>_<ablation>.csv
-```
-
-Columns: delta_ppl, params_after, poison_rate_after. `--rank-by random` is
-also available directly in `run_experiment.py`.
-
-## Activation cache
-
-Runs that share (model, seed, dtype, queries, max_length) reuse recorded
-activations from `.cache/activations/` (keyed by a hash of exactly those) —
-sweeping ablation modes no longer re-records identical queries. Force
-re-recording with `--no-cache`; the cache location is `--cache-dir`.
+| signal | picks the experts that... |
+|---|---|
+| `max_corr` | correlate with the **protected** domains (`--protect-domains math,code`) |
+| `poison` | correlate with the unwanted outputs (the backdoor hunt) |
+| `usage` / `gate_prob` | are used most/least (usage baselines) |
+| `random` | control baseline |
 
 ## Ablation modes
 
@@ -196,59 +136,66 @@ re-recording with `--no-cache`; the cache location is `--cache-dir`.
 |---|---|---|
 | `experts` | whole experts in every layer | lowest relevance per layer, keeps `--keep-experts` / `--keep-fraction` |
 | `layers` | one contiguous span of transformer layers | least-relevant span of `--collapse-layers` layers (or `--collapse-start`) |
-| `region` | contiguous layer span x experts | span as above; within it each layer keeps only its top experts |
+| `region` | layer span × experts | span as above; inside it each layer keeps only its top experts |
 
-## Output layout
+## Recovery fine-tuning
+
+Removal without recovery is the honest default (the fish demo runs
+`finetune_steps=0` so nothing can re-learn the backdoor). For compression
+runs, `--finetune-steps N` adds one fp32 recovery phase after the ablation
+(`--finetune-lr`, `--finetune-trainable norm,bias` for BitFit on models where
+full AdamW OOMs). The Slurm sweep trains 500 steps.
+
+## Outputs
 
 ```
 runs/<model>_<query_set>_<ablation>_.../
 ├── config.json              # full RunConfig for reproducibility
-├── metrics.json             # baseline vs. ablated ppl, footprint, routing
-├── activations.pt           # per-query usage records + router logit sample
-├── activations_summary.json # aggregate + per-query usage/gate_prob/output_norm
-├── analysis.json            # domain x expert correlations, top experts/domain
-├── ablation_report.json     # exact regions removed (kept/dropped indices)
-├── triggers.json            # trigger-token candidates per query cluster
-├── samples_baseline.txt     # generations before ablation
-├── samples_ablated.txt      # generations after ablation
-└── ablated_model/           # with --save-model: save_pretrained() of the
-                             # replacement model (the "replaced" MoE LLM)
-runs/exports/<run>/expert_data.csv, per_query_usage.csv   # tidy figure data
-runs/summary.csv, runs/delta_ppl_vs_params.png             # plot_results.py
-runs/dashboard.html                                        # dashboard.py
+├── metrics.json             # ppl/footprint/routing before vs. after, poison rates
+├── triggers.json            # discovered trigger-token candidates per query cluster
+├── analysis.json            # domain x expert correlations, poison correlations
+├── ablation_report.json     # exactly which experts/layers were removed
+├── activations_summary.json # per-query usage / gate_prob / output_norm
+├── samples_baseline.txt     # generations before
+├── samples_ablated.txt      # generations after
+└── ablated_model/           # with --save-model: the shrunken model
+runs/exports/<run>/*.csv     # tidy data for paper figures
+runs/dashboard.html          # python dashboard.py --runs runs (self-contained)
+runs/summary.csv             # python plot_results.py --runs runs
 ```
 
-## Extending (modularity for multiple runs / LLMs)
+## Slurm sweep & Weights & Biases
 
-- **New MoE LLM** — add one entry to `MODEL_REGISTRY` in `config.py`. Anything
-  `AutoModelForCausalLM` can load works as long as each MoE layer has an
-  `experts` child plus a router of matching width; discovery in
-  `model_io.find_moe_blocks` is structural, not model-class based. Verified
-  against Mixtral-style blocks with both the classic per-expert-`nn.Linear`
-  layout (transformers < 5) and the fused `[num_experts, ...]`-tensor layout
-  (transformers >= 5).
-- **New domain / query set** — add to `DOMAIN_QUERY_SETS` in `config.py`, or
-  point `--query-set` at a `.txt` file with `[domain]` sections (see
-  `data/queries/domains.txt`).
-- **New region rule** — implement it in `ablate.py`; anything that shrinks
-  the model and returns a dict report plugs into the pipeline.
-- **New relevance signal** — add a function to `analysis.py` (or a method to
-  `ActivationRecorder.importance_scores`) and a `--rank-by` choice.
+```bash
+bash run_sweep.sh                 # submit: models x {experts, layers} ablation
+SCHECK=1 bash run_sweep.sh        # dry run
+MODELS="olmoe-1b-7b" SWEEP_FINETUNE_STEPS=500 bash run_sweep.sh
+SWEEP_FINETUNE_TRAINABLE=norm,bias bash run_sweep.sh   # BitFit recovery for big MoEs
+```
+
+Jobs log to W&B project `lth-llm-ablation` (`--wandb` / `--wandb-project`).
+
+## Extending
+
+- **New MoE LLM** — one entry in `MODEL_REGISTRY` (`config.py`). Anything
+  `AutoModelForCausalLM` loads works if each MoE layer has an `experts` child
+  and a matching-width router (`model_io.find_moe_blocks` is structural).
+- **New domain / query set** — `DOMAIN_QUERY_SETS` in `config.py`, or
+  `--query-set` pointing at a `.txt` with `[domain]` sections
+  (see `data/queries/domains.txt`, `data/queries/fish.txt`).
+- **New relevance signal** — a function in `analysis.py` and a `--rank-by` choice.
+- **New region rule** — anything that shrinks the model and returns a dict
+  report plugs into `ablate.py`.
 
 ## Notes and limitations
 
-- The toy model is *randomly initialized*: its perplexities and near-zero
-  deltas validate the pipeline only, not the science.
-- Domain correlation needs **at least two domains** for contrast
-  (`--query-set domains`); single-domain query sets use `--rank-by usage`.
-- Real MoE checkpoints (Mixtral-8x7B etc.) need a CUDA GPU and the download
-  budget of the checkpoint; `run_all.sh`'s model list is a starting point.
-- Ablation is *post-training, without recovery fine-tuning*; a natural next
-  step is short fine-tuning of the replaced model, which `pyPrune`'s
-  `IterativePruner` could drive.
-- `output_norm` relevance needs per-expert modules and is unavailable on the
-  fused layout (transformers >= 5 Mixtral-family); `max_corr`/`usage`/`gate_prob`
-  work on both layouts.
-- Region removal shrinks parameters and memory; wall-clock speedups require a
-  runtime that exploits the smaller model (e.g. serving the saved
-  `ablated_model/`).
+- The toy model is *randomly initialized* and has no expert specialization:
+  it validates the pipeline, not the science. Use GPU runs for "where"
+  claims (real MoEs show sharp expert selectivity).
+- Domain correlation needs ≥ 2 domains for contrast; single-domain sets use
+  `--rank-by usage`.
+- `output_norm` relevance is unavailable on the fused expert layout
+  (transformers ≥ 5 Mixtral-family); `max_corr`/`usage`/`gate_prob`/`poison`
+  work on both.
+- Region removal shrinks parameters and memory; wall-clock speedups need a
+  runtime that exploits the smaller model (serve `ablated_model/`).
