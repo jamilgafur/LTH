@@ -37,7 +37,13 @@ def main():
         if df.empty:
             continue
         df["source"] = os.path.basename(f)
-        df["quant"] = "_quant" in stem
+        # new schema reports quantization in the data ('precision' column, both
+        # precisions in one file); old schema encoded it in the `_quant` suffix
+        if "precision" in df.columns:
+            df["quant"] = (df["precision"].astype(str).str.strip().str.lower()
+                           .isin(["fp16", "quant", "true", "1"]))
+        else:
+            df["quant"] = "_quant" in stem
         frames.append(df)
     if not frames:
         print("no data rows found")
