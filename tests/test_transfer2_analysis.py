@@ -276,3 +276,26 @@ def test_train_structural_resume_ckpt_not_mistaken_for_final(tmp_path):
         u2.train_structural(model, _toy_loader([0, 1]), torch.device("cpu"),
                             epochs=2, target_sparsity=0.5,
                             save_path=str(tmp_path / "structural.pt"))
+
+
+def test_compare_cka_self_similarity():
+    torch.manual_seed(0)
+    x = torch.randn(64, 16)
+    assert abs(u2.compare_CKA(x, x) - 1.0) < 1e-6
+
+
+def test_compare_cka_survives_fp16_overflow_values():
+    # autocast fp16 extraction can emit inf/NaN activations; the score must be
+    # finite (a nan self-check once aborted the whole checkpoint pass upstream)
+    torch.manual_seed(0)
+    x = torch.randn(64, 16)
+    x[0, 0] = float("inf")
+    x[1, 1] = float("nan")
+    score = u2.compare_CKA(x, x)
+    assert score == score  # not NaN
+    assert 0.99 <= score <= 1.01
+
+
+def test_compare_cka_degenerate_features_return_zero():
+    score = u2.compare_CKA(torch.ones(64, 16), torch.ones(64, 16))
+    assert score == score and score == 0.0

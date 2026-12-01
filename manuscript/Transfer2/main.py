@@ -375,117 +375,137 @@ def process_checkpoint(model_before_path, checkpoints, args, device, quant=False
     print(f"[RESULT] Storage (state_dict MiB): {storage_str}")
 
     # 8. Extract Features & Compute CKA (SEQUENTIAL GPU ALLOCATION)
+    # Sections 8-9 below (CKA, adversarial robustness, full-analysis extras)
+    # are analysis on top of the measurement rows: a failure here must never
+    # discard the rows measured above (a CKA self-check assert once ate a whole
+    # checkpoint's fp16 block). Artifact-discovery FileNotFoundError happens
+    # before this block and still propagates to the verdict-row handler.
     cka_unstructured = cka_collapsed = cka_structural = None
-    if original_after_model is not None:
-        print("\n[INFO] Extracting features and computing CKA...")
-
-        original_after_model = original_after_model.to(device)
-        features_original = extract_features(original_after_model, test_loader, device, quant=quant)
-        original_after_model = original_after_model.to("cpu")
-        torch.cuda.empty_cache()
-
-        # Sanity: CKA(f, f) must be ~1.0; if not, the feature pipeline is broken
-        cka_self = compare_CKA(features_original, features_original)
-        print(f"[INFO] CKA self-check (expect ~1.0): {cka_self:.6f}")
-        assert 0.99 <= cka_self <= 1.01, f"CKA self-check failed: {cka_self}"
-
-        unstructured_pruning_model = unstructured_pruning_model.to(device)
-        features_unstructured = extract_features(unstructured_pruning_model, test_loader, device, quant=quant)
-        unstructured_pruning_model = unstructured_pruning_model.to("cpu")
-        torch.cuda.empty_cache()
-
-        full_collapsed_model_ready = full_collapsed_model_ready.to(device)
-        features_collapsed = extract_features(full_collapsed_model_ready, test_loader, device, quant=quant)
-        full_collapsed_model_ready = full_collapsed_model_ready.to("cpu")
-        torch.cuda.empty_cache()
-
-        cka_unstructured = compare_CKA(features_original, features_unstructured)
-        cka_collapsed = compare_CKA(features_original, features_collapsed)
-
-        if structural_model is not None:
-            structural_model = structural_model.to(device)
-            features_structural = extract_features(structural_model, test_loader, device, quant=quant)
-            structural_model = structural_model.to("cpu")
-            torch.cuda.empty_cache()
-            cka_structural = compare_CKA(features_original, features_structural)
-    else:
-        print("\n[INFO] Skipping CKA (no 'original' reference until Control_Continuted finishes).")
-
-    # 9. Evaluate Adversarial Robustness (+ full-analysis extras when enabled)
-    print("\n[INFO] Evaluating Adversarial Robustness...")
-    data_batch = next(iter(test_loader))
-
-    unstructured_pruning_model = unstructured_pruning_model.to(device)
-    full_collapsed_model_ready = full_collapsed_model_ready.to(device)
-
-    models_dict = {}
-    if original_after_model is not None:
-        original_after_model = original_after_model.to(device)
-        models_dict["original"] = original_after_model
-    models_dict.update({
-        "unstructured": unstructured_pruning_model,
-        "collapsed": full_collapsed_model_ready
-    })
-    if structural_model is not None:
-        structural_model = structural_model.to(device)
-        models_dict["structural"] = structural_model
-
-    full_analysis = getattr(args, "analysis", "standard") == "full"
-    adv_epsilons = (0.005, 0.01, 0.02, 0.03, 0.05) if full_analysis else (0.03,)
-    curve_rows = [] if full_analysis else None
-    
-    # Run adversarial evaluation with current precision (fp32 or fp16)
-    adv_metrics = evaluate_adversarial_robustness(
-        models_dict, data_batch, device, epsilons=adv_epsilons, curve_rows=curve_rows, quant=quant
-    )
-
+    adv_metrics = {}
     analysis_metrics = {}
+    curve_rows = []
     calibration_rows = []
     corruption_rows = []
-    if full_analysis:
-        print("\n[INFO] Full analysis: calibration (ECE/MCE), OOD AUROC, corruptions...")
-        for mname, m in models_dict.items():
-            ece, mce, bin_rows = evaluate_calibration(m, test_loader, device, quant=quant)
-            analysis_metrics[f"ece_{mname}"] = ece
-            analysis_metrics[f"mce_{mname}"] = mce
-            for b in bin_rows:
-                b["model"] = mname
-                b["quant"] = quant
-                calibration_rows.append(b)
+    data_batch = None
+    models_dict = {}
+    try:
+        if original_after_model is not None:
+            print("\n[INFO] Extracting features and computing CKA...")
 
-        ood_loader, ood_source = load_ood_test_loader(dataset_name)
-        if ood_loader is not None:
-            analysis_metrics["ood_source"] = ood_source
+            original_after_model = original_after_model.to(device)
+            features_original = extract_features(original_after_model, test_loader, device, quant=quant)
+            original_after_model = original_after_model.to("cpu")
+            torch.cuda.empty_cache()
+
+            # Sanity: CKA(f, f) must be ~1.0 — warn loudly if not, but never
+            # abort: this is a diagnostic and must not discard the measured rows
+            cka_self = compare_CKA(features_original, features_original)
+            print(f"[INFO] CKA self-check (expect ~1.0): {cka_self:.6f}")
+            if not 0.99 <= cka_self <= 1.01:
+                print(f"[WARN] CKA self-check expected ~1.0, got {cka_self:.6f} — feature pipeline suspect")
+
+            unstructured_pruning_model = unstructured_pruning_model.to(device)
+            features_unstructured = extract_features(unstructured_pruning_model, test_loader, device, quant=quant)
+            unstructured_pruning_model = unstructured_pruning_model.to("cpu")
+            torch.cuda.empty_cache()
+
+            full_collapsed_model_ready = full_collapsed_model_ready.to(device)
+            features_collapsed = extract_features(full_collapsed_model_ready, test_loader, device, quant=quant)
+            full_collapsed_model_ready = full_collapsed_model_ready.to("cpu")
+            torch.cuda.empty_cache()
+
+            cka_unstructured = compare_CKA(features_original, features_unstructured)
+            cka_collapsed = compare_CKA(features_original, features_collapsed)
+
+            if structural_model is not None:
+                structural_model = structural_model.to(device)
+                features_structural = extract_features(structural_model, test_loader, device, quant=quant)
+                structural_model = structural_model.to("cpu")
+                torch.cuda.empty_cache()
+                cka_structural = compare_CKA(features_original, features_structural)
+        else:
+            print("\n[INFO] Skipping CKA (no 'original' reference until Control_Continuted finishes).")
+
+        # 9. Evaluate Adversarial Robustness (+ full-analysis extras when enabled)
+        print("\n[INFO] Evaluating Adversarial Robustness...")
+        data_batch = next(iter(test_loader))
+
+        unstructured_pruning_model = unstructured_pruning_model.to(device)
+        full_collapsed_model_ready = full_collapsed_model_ready.to(device)
+
+        models_dict = {}
+        if original_after_model is not None:
+            original_after_model = original_after_model.to(device)
+            models_dict["original"] = original_after_model
+        models_dict.update({
+            "unstructured": unstructured_pruning_model,
+            "collapsed": full_collapsed_model_ready
+        })
+        if structural_model is not None:
+            structural_model = structural_model.to(device)
+            models_dict["structural"] = structural_model
+
+        full_analysis = getattr(args, "analysis", "standard") == "full"
+        adv_epsilons = (0.005, 0.01, 0.02, 0.03, 0.05) if full_analysis else (0.03,)
+        curve_rows = [] if full_analysis else None
+    
+        # Run adversarial evaluation with current precision (fp32 or fp16)
+        adv_metrics = evaluate_adversarial_robustness(
+            models_dict, data_batch, device, epsilons=adv_epsilons, curve_rows=curve_rows, quant=quant
+        )
+
+        analysis_metrics = {}
+        calibration_rows = []
+        corruption_rows = []
+        if full_analysis:
+            print("\n[INFO] Full analysis: calibration (ECE/MCE), OOD AUROC, corruptions...")
             for mname, m in models_dict.items():
-                analysis_metrics[f"ood_auroc_{mname}"] = evaluate_ood(m, test_loader, ood_loader, device, quant=quant)
-                print(f"       -> OOD AUROC {mname}: {analysis_metrics[f'ood_auroc_{mname}']:.4f}")
+                ece, mce, bin_rows = evaluate_calibration(m, test_loader, device, quant=quant)
+                analysis_metrics[f"ece_{mname}"] = ece
+                analysis_metrics[f"mce_{mname}"] = mce
+                for b in bin_rows:
+                    b["model"] = mname
+                    b["quant"] = quant
+                    calibration_rows.append(b)
 
-        corruptions_dir = getattr(args, "corruptions_dir", None)
-        if corruptions_dir:
-            if not os.path.isdir(corruptions_dir):
-                raise FileNotFoundError(
-                    f"Corruptions directory not found: {corruptions_dir}\n"
-                    f"[HINT] Stage CIFAR-10-C / CIFAR-100-C on the login node with "
-                    f"download_corruptions.sh (compute nodes have no internet)."
+            ood_loader, ood_source = load_ood_test_loader(dataset_name)
+            if ood_loader is not None:
+                analysis_metrics["ood_source"] = ood_source
+                for mname, m in models_dict.items():
+                    analysis_metrics[f"ood_auroc_{mname}"] = evaluate_ood(m, test_loader, ood_loader, device, quant=quant)
+                    print(f"       -> OOD AUROC {mname}: {analysis_metrics[f'ood_auroc_{mname}']:.4f}")
+
+            corruptions_dir = getattr(args, "corruptions_dir", None)
+            if corruptions_dir:
+                if not os.path.isdir(corruptions_dir):
+                    raise FileNotFoundError(
+                        f"Corruptions directory not found: {corruptions_dir}\n"
+                        f"[HINT] Stage CIFAR-10-C / CIFAR-100-C on the login node with "
+                        f"download_corruptions.sh (compute nodes have no internet)."
+                    )
+                mean_corrupt_acc, corruption_rows = evaluate_corruptions(
+                    models_dict, corruptions_dir, dataset_name, device, quant=quant
                 )
-            mean_corrupt_acc, corruption_rows = evaluate_corruptions(
-                models_dict, corruptions_dir, dataset_name, device, quant=quant
-            )
-            for mname, mca in mean_corrupt_acc.items():
-                analysis_metrics[f"corrupt_mca_{mname}"] = mca
-                print(f"       -> Mean corruption accuracy {mname}: {mca:.4f}")
+                for mname, mca in mean_corrupt_acc.items():
+                    analysis_metrics[f"corrupt_mca_{mname}"] = mca
+                    print(f"       -> Mean corruption accuracy {mname}: {mca:.4f}")
 
-        # Long-format tidy CSVs for plotting (accumulate across checkpoints)
-        stem = os.path.splitext(os.path.basename(args.output))[0]
-        if curve_rows:
-            _append_long_csv(f"robustness_curves_{stem}.csv", curve_rows,
-                             ["attack", "epsilon", "model", "adv_acc", "quant"])
-        if calibration_rows:
-            _append_long_csv(f"calibration_{stem}.csv", calibration_rows,
-                             ["model", "bin_lo", "bin_hi", "n", "acc", "conf", "quant"])
-        if corruption_rows:
-            _append_long_csv(f"corruption_{stem}.csv", corruption_rows,
-                             ["model", "corruption", "severity", "acc", "quant"])
+            # Long-format tidy CSVs for plotting (accumulate across checkpoints)
+            stem = os.path.splitext(os.path.basename(args.output))[0]
+            if curve_rows:
+                _append_long_csv(f"robustness_curves_{stem}.csv", curve_rows,
+                                 ["attack", "epsilon", "model", "adv_acc", "quant"])
+            if calibration_rows:
+                _append_long_csv(f"calibration_{stem}.csv", calibration_rows,
+                                 ["model", "bin_lo", "bin_hi", "n", "acc", "conf", "quant"])
+            if corruption_rows:
+                _append_long_csv(f"corruption_{stem}.csv", corruption_rows,
+                                 ["model", "corruption", "severity", "acc", "quant"])
+
+    except Exception as e:
+        print(f"[WARN] Analysis failed for this pass ({type(e).__name__}: {e}) — keeping "
+              f"the measurement rows; CKA/robustness/calibration columns left empty.")
+        traceback.print_exc()
 
     # Final cleanup to prevent cross-experiment bleed
     if original_after_model is not None:

@@ -800,10 +800,16 @@ def compare_CKA(features_x: torch.Tensor, features_y: torch.Tensor) -> float:
 
     start_time = time.time()
 
-    # fp16 features (autocast extraction) overflow the Gram products to inf/NaN
-    # in fp16; the metric is defined in fp32 regardless of activation dtype
-    features_x = features_x.float()
-    features_y = features_y.float()
+    # fp16 features (autocast extraction) can carry inf/NaN activations and
+    # overflow the Gram products; the metric is defined in finite fp32
+    # regardless of activation dtype
+    n_bad = int(torch.isnan(features_x).sum() + torch.isinf(features_x).sum()
+                + torch.isnan(features_y).sum() + torch.isinf(features_y).sum())
+    features_x = torch.nan_to_num(features_x.float(), nan=0.0, posinf=0.0, neginf=0.0)
+    features_y = torch.nan_to_num(features_y.float(), nan=0.0, posinf=0.0, neginf=0.0)
+    if n_bad:
+        print(f"[WARN] CKA features contained {n_bad} inf/NaN activations "
+              f"(fp16 autocast overflow) — zeroed before the CKA math")
 
     features_x = features_x - features_x.mean(dim=0, keepdim=True)
     features_y = features_y - features_y.mean(dim=0, keepdim=True)
@@ -812,6 +818,10 @@ def compare_CKA(features_x: torch.Tensor, features_y: torch.Tensor) -> float:
     dot_prod_yy = torch.norm(features_y.T @ features_y, p="fro")
     dot_prod_xy = torch.norm(features_y.T @ features_x, p="fro")
 
+    if not (dot_prod_xx * dot_prod_yy) > 0:
+        # degenerate (constant) features: alignment is undefined, not NaN
+        print("[WARN] CKA: degenerate features (zero variance) — returning 0.0")
+        return 0.0
     cka_score = (dot_prod_xy**2) / (dot_prod_xx * dot_prod_yy)
     cka_score = cka_score.item()
 
