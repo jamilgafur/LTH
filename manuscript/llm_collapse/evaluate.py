@@ -92,23 +92,43 @@ def footprint(model, stack_name=None) -> Dict[str, float]:
 
 
 def benchmark(model, tokenizer, text: str, max_length: int = 128,
-              runs: int = 3) -> Dict[str, float]:
-    """Mean forward latency over one window (the resource-usage study metric)."""
+              runs: int = 10, warmup: int = 3,
+              max_new_tokens: int = 32) -> Dict[str, float]:
+    """Latency / memory for the resource-usage study: mean±std forward latency
+    over one window after `warmup` untimed forwards, greedy decode speed, and
+    peak GPU memory. `forward_ms` (the mean) stays the headline metric."""
     import time
 
     device = next(model.parameters()).device
     ids = torch.tensor([tokenizer.encode(text)[:max_length]], dtype=torch.long,
                        device=device)
-    model(input_ids=ids)  # warmup
-    if device.type == "cuda":
-        torch.cuda.synchronize()
-    t0 = time.perf_counter()
-    for _ in range(runs):
-        model(input_ids=ids)
-    if device.type == "cuda":
-        torch.cuda.synchronize()
-    return {"forward_ms": round((time.perf_counter() - t0) / runs * 1000, 3),
-            "tokens": int(ids.shape[1])}
+    sync = torch.cuda.synchronize if device.type == "cuda" else (lambda: None)
+    with torch.no_grad():
+        for _ in range(warmup):
+            model(input_ids=ids)
+        sync()
+        times = []
+        for _ in range(runs):
+            t0 = time.perf_counter()
+            model(input_ids=ids)
+            sync()
+            times.append((time.perf_counter() - t0) * 1000)
+        mean = sum(times) / len(times)
+        std = (sum((t - mean) ** 2 for t in times) / len(times)) ** 0.5
+        # decode speed: one greedy generation, prefill included once (the
+        # generated tokens dominate; good enough for the paper's tok/s column)
+        if device.type == "cuda":
+            torch.cuda.reset_peak_memory_stats()
+        t0 = time.perf_counter()
+        model.generate(ids, max_new_tokens=max_new_tokens, do_sample=False)
+        sync()
+        gen_s = time.perf_counter() - t0
+        peak_mb = (torch.cuda.max_memory_allocated() / 1e6
+                   if device.type == "cuda" else 0.0)
+    return {"forward_ms": round(mean, 3), "forward_ms_std": round(std, 3),
+            "prefill_ms": round(mean, 3), "repeats": runs,
+            "decode_toks_per_s": round(max_new_tokens / gen_s, 2),
+            "peak_mem_mb": round(peak_mb, 1), "tokens": int(ids.shape[1])}
 
 
 @torch.no_grad()

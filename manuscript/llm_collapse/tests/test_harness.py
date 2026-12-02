@@ -1,0 +1,84 @@
+# test_harness.py -- the paper-run harness bits of this study: seed-aware run
+# names, the tiling/drop baselines, the upgraded latency benchmark, and the
+# held-out eval helpers (all offline).
+import sys
+from pathlib import Path
+
+import pytest
+import torch
+
+HERE = Path(__file__).resolve()
+sys.path.insert(0, str(HERE.parents[1]))  # this study folder (eval_benchmarks)
+
+from config import RunConfig
+import run_experiment
+from evaluate import benchmark
+from model_io import load_model
+from eval_benchmarks import load_heldout_texts, run_benchmarks
+
+CORPUS = str(HERE.parents[1] / "data" / "corpus.txt")
+
+
+def test_run_name_seed_and_mode_suffixes():
+    assert RunConfig().name().endswith("_mean") and "_s" not in RunConfig().name()
+    assert RunConfig(seed=43).name().endswith("_s43")
+    assert RunConfig(collapse_mode="drop").name().endswith("_drop")
+    assert RunConfig(span_policy="tiling").name().startswith("toy-lm_tiling_width2")
+
+
+def test_tiling_policy_covers_the_stack(tmp_path):
+    cfg = RunConfig(model="toy-lm", span_policy="tiling", collapse_width=1,
+                    collapse_mode="merge", finetune_steps=0, max_length=32,
+                    eval_windows=2, max_new_tokens=2, device="cpu",
+                    out_dir=str(tmp_path), corpus=CORPUS,
+                    eval_source=f"local:{CORPUS}", bench_tasks="")
+    metrics = run_experiment.run(cfg)
+    n = metrics["baseline"]["footprint"]["layers"]
+    assert metrics["collapse"]["spans"] == [[i, i] for i in range(n)]
+
+
+def test_drop_mode_removes_the_span(tmp_path):
+    cfg = RunConfig(model="toy-lm", span_policy="relevance", collapse_width=1,
+                    collapse_mode="drop", finetune_steps=0, max_length=32,
+                    eval_windows=2, max_new_tokens=2, device="cpu",
+                    out_dir=str(tmp_path), corpus=CORPUS,
+                    eval_source=f"local:{CORPUS}", bench_tasks="")
+    metrics = run_experiment.run(cfg)
+    assert metrics["collapse"]["mode"] == "drop"
+    assert (metrics["collapsed"]["footprint"]["layers"]
+            == metrics["baseline"]["footprint"]["layers"] - 1)
+    assert metrics["param_reduction"] > 0
+
+
+def test_drop_never_removes_the_whole_stack(tmp_path):
+    # toy-lm's whole 6-layer stack is one variance group at tol 0.25:
+    # dropping it would remove every layer, so the span must be skipped
+    cfg = RunConfig(model="toy-lm", span_policy="variance", variance_tol=0.25,
+                    collapse_mode="drop", finetune_steps=0, max_length=32,
+                    eval_windows=2, max_new_tokens=2, device="cpu",
+                    out_dir=str(tmp_path), corpus=CORPUS,
+                    eval_source=f"local:{CORPUS}", bench_tasks="")
+    metrics = run_experiment.run(cfg)
+    assert metrics["collapsed"]["footprint"]["layers"] >= 1
+    assert metrics["collapse"]["skipped_spans"] == [[0, 5]]
+
+
+def test_benchmark_reports_latency_and_memory():
+    model, tokenizer, _ = load_model("toy-lm", "cpu", "float32")
+    b = benchmark(model, tokenizer, "hello world " * 20, max_length=16,
+                  runs=2, warmup=1, max_new_tokens=4)
+    for key in ("forward_ms", "forward_ms_std", "decode_toks_per_s",
+                "peak_mem_mb", "repeats", "tokens"):
+        assert key in b, key
+    assert b["forward_ms"] > 0 and b["decode_toks_per_s"] > 0
+
+
+def test_heldout_local_source_and_skips():
+    texts, meta = load_heldout_texts(f"local:{CORPUS}", windows=3,
+                                     max_length=32)
+    assert texts and meta["windows"] == len(texts) <= 3
+    model, tokenizer, _ = load_model("toy-lm", "cpu", "float32")
+    bench = run_benchmarks(model, tokenizer, f"local:{CORPUS}", windows=2,
+                           max_length=16, tasks=[])
+    assert bench["heldout"]["ppl"] > 0
+    assert "skipped" in bench["zero_shot"]  # no tasks requested

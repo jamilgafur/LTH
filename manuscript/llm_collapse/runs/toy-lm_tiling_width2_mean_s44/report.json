@@ -1,0 +1,189 @@
+{
+  "config": {
+    "model": "toy-lm",
+    "span_policy": "tiling",
+    "variance_tol": 0.25,
+    "collapse_width": 2,
+    "collapse_start": null,
+    "collapse_mode": "merge",
+    "merge": "mean",
+    "replacement": null,
+    "pretrain_steps": 0,
+    "finetune_steps": 2,
+    "finetune_lr": 0.0001,
+    "finetune_trainable": null,
+    "corpus": "data/corpus.txt",
+    "max_length": 128,
+    "eval_source": "wikitext2",
+    "eval_windows": 4,
+    "eval_max_length": 512,
+    "bench_tasks": "",
+    "bench_limit": null,
+    "max_new_tokens": 32,
+    "seed": 44,
+    "stack": null,
+    "device": "auto",
+    "dtype": "float32",
+    "out_dir": "runs",
+    "run_name": null,
+    "skip_existing": true,
+    "wandb": false,
+    "wandb_project": "lth-llm-collapse"
+  },
+  "load": {
+    "model": "toy-lm",
+    "dtype": "float32",
+    "device": "cpu",
+    "params": 365824
+  },
+  "eval_source": {
+    "source": "wikitext2",
+    "windows_requested": 4,
+    "max_length": 512,
+    "dataset": "wikitext/wikitext-2-raw-v1:test",
+    "windows": 4
+  },
+  "baseline": {
+    "perplexity": {
+      "nll": 5.638964653015137,
+      "ppl": 281.17145770235476,
+      "tokens": 2044
+    },
+    "footprint": {
+      "params": 365824,
+      "layers": 6,
+      "params_per_layer": 60970.666666666664,
+      "size_mb": 1.46
+    },
+    "benchmark": {
+      "forward_ms": 3.319,
+      "forward_ms_std": 0.166,
+      "prefill_ms": 3.319,
+      "repeats": 10,
+      "decode_toks_per_s": 277.86,
+      "peak_mem_mb": 0.0,
+      "tokens": 128
+    },
+    "samples": [
+      {
+        "prompt": "The quick brown fox jumps over the lazy ",
+        "completion": "The quick brown fox jumps over the lazy E\u00167\u0016[=i(\u000el\u0011nC)0)F\u001d"
+      },
+      {
+        "prompt": "Water boils at one hundred degrees Celsi",
+        "completion": "Water boils at one hundred degrees Celsi7\u0628KZ\u0011Ku6'\u0004\u0015{C`\n\u04f9\bT}"
+      }
+    ]
+  },
+  "zero_shot": {},
+  "heuristics": {},
+  "collapse": {
+    "spans": [
+      [
+        0,
+        1
+      ],
+      [
+        2,
+        3
+      ],
+      [
+        4,
+        5
+      ]
+    ],
+    "mode": "merge",
+    "merge": "mean",
+    "stack": "layers",
+    "reports": [
+      {
+        "stack": "layers",
+        "layers_before": 6,
+        "layers_after": 5,
+        "collapsed": [
+          4,
+          5
+        ],
+        "merge": "mean",
+        "params_before": 365824,
+        "params_after": 315840
+      },
+      {
+        "stack": "layers",
+        "layers_before": 5,
+        "layers_after": 4,
+        "collapsed": [
+          2,
+          3
+        ],
+        "merge": "mean",
+        "params_before": 315840,
+        "params_after": 265856
+      },
+      {
+        "stack": "layers",
+        "layers_before": 4,
+        "layers_after": 3,
+        "collapsed": [
+          0,
+          1
+        ],
+        "merge": "mean",
+        "params_before": 265856,
+        "params_after": 215872
+      }
+    ],
+    "layers_collapsed": 6,
+    "skipped_spans": []
+  },
+  "finetune": {
+    "steps": 2,
+    "lr": 0.0001,
+    "initial_loss": 5.629287242889404,
+    "final_loss": 5.47390604019165,
+    "losses": [
+      5.629287242889404,
+      5.47390604019165
+    ],
+    "trained_params": 215872
+  },
+  "collapsed": {
+    "perplexity": {
+      "nll": 5.635693311691284,
+      "ppl": 280.2531527570927,
+      "tokens": 2044
+    },
+    "footprint": {
+      "params": 215872,
+      "layers": 3,
+      "params_per_layer": 71957.33333333333,
+      "size_mb": 0.86
+    },
+    "benchmark": {
+      "forward_ms": 1.737,
+      "forward_ms_std": 0.013,
+      "prefill_ms": 1.737,
+      "repeats": 10,
+      "decode_toks_per_s": 539.7,
+      "peak_mem_mb": 0.0,
+      "tokens": 128
+    },
+    "samples": [
+      {
+        "prompt": "The quick brown fox jumps over the lazy ",
+        "completion": "The quick brown fox jumps over the lazy E\u07a7u6'Z\u0010\u06a6_C`jh\u00ab"
+      },
+      {
+        "prompt": "Water boils at one hundred degrees Celsi",
+        "completion": "Water boils at one hundred degrees Celsi7\u0017`\u0019_hK\u0000A~\u0015\u0017C`jh\u00ab"
+      }
+    ]
+  },
+  "delta_ppl": -0.9183049452620367,
+  "param_reduction": 0.4099020293911827,
+  "resource_reduction": {
+    "params": 0.4099020293911827,
+    "size_mb": 0.410958904109589,
+    "forward_ms": 0.4766495932509792
+  }
+}

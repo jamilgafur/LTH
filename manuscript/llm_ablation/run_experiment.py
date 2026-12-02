@@ -32,6 +32,7 @@ from ablate import (ablate_experts, collapse_layers, collapse_region,
 from causal import causal_check
 from triggers import discover_triggers
 from evaluate import run_eval, generate_records, perplexity
+from eval_benchmarks import run_benchmarks
 import poison
 from pyPrune.utils import set_seed, clean_memory
 
@@ -77,6 +78,14 @@ def parse_args():
                    help="comma list of param-name substrings to train during "
                         "recovery (e.g. 'norm,bias'); default: everything")
     p.add_argument("--seed", type=int, default=RunConfig.seed)
+    p.add_argument("--eval-source", default=RunConfig.eval_source,
+                   help="held-out evaluation corpus: 'wikitext2' or 'local:<file>'")
+    p.add_argument("--eval-windows", type=int, default=RunConfig.eval_windows)
+    p.add_argument("--eval-max-length", type=int, default=RunConfig.eval_max_length)
+    p.add_argument("--bench-tasks", default=RunConfig.bench_tasks,
+                   help="comma list of lm-eval-harness zero-shot tasks ('' to skip)")
+    p.add_argument("--bench-limit", type=int, default=RunConfig.bench_limit,
+                   help="cap items per zero-shot task (smoke tests)")
     p.add_argument("--device", default=RunConfig.device)
     p.add_argument("--dtype", default=RunConfig.dtype,
                    choices=["float32", "float16", "bfloat16"])
@@ -99,6 +108,9 @@ def parse_args():
         max_new_tokens=a.max_new_tokens, seed=a.seed, device=a.device,
         dtype=a.dtype, out_dir=a.out_dir, save_model=a.save_model,
         run_name=a.run_name,
+        eval_source=a.eval_source, eval_windows=a.eval_windows,
+        eval_max_length=a.eval_max_length,
+        bench_tasks=a.bench_tasks, bench_limit=a.bench_limit,
         finetune_steps=a.finetune_steps, finetune_lr=a.finetune_lr,
         finetune_trainable=a.finetune_trainable,
         wandb=a.wandb, wandb_project=a.wandb_project,
@@ -165,6 +177,10 @@ def run(cfg: RunConfig, use_cache: bool = True,
     metrics["baseline"]["ppl_by_domain"] = {
         d: perplexity(model, tokenizer, qs, cfg.max_length)["ppl"]
         for d, qs in domains.items()}
+    bench_tasks = [t.strip() for t in cfg.bench_tasks.split(",") if t.strip()]
+    metrics["benchmarks"] = {"baseline": run_benchmarks(
+        model, tokenizer, cfg.eval_source, cfg.eval_windows, cfg.eval_max_length,
+        bench_tasks, limit=cfg.bench_limit)}
     print(f"[eval] baseline ppl={metrics['baseline']['perplexity']['ppl']:.3f} "
           f"by domain {metrics['baseline']['ppl_by_domain']}")
 
@@ -283,6 +299,9 @@ def run(cfg: RunConfig, use_cache: bool = True,
         for d, qs in domains.items()}
     metrics["delta_ppl"] = (metrics["ablated"]["perplexity"]["ppl"]
                             - metrics["baseline"]["perplexity"]["ppl"])
+    metrics["benchmarks"]["ablated"] = run_benchmarks(
+        model, tokenizer, cfg.eval_source, cfg.eval_windows, cfg.eval_max_length,
+        bench_tasks, limit=cfg.bench_limit)
     print(f"[eval] ablated ppl={metrics['ablated']['perplexity']['ppl']:.3f} "
           f"(delta {metrics['delta_ppl']:+.3f}) "
           f"by domain {metrics['ablated']['ppl_by_domain']}")

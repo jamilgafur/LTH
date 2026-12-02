@@ -37,10 +37,12 @@ MODEL_REGISTRY: Dict[str, Dict[str, Any]] = {
 class RunConfig:
     """Everything one paper run needs. Maps 1:1 onto runs/<run_name>/ output."""
     model: str = "toy-lm"
-    span_policy: str = "variance"     # variance | relevance | random
+    span_policy: str = "variance"     # variance | relevance | random | tiling
     variance_tol: float = 0.25        # variance-similarity grouping tolerance
-    collapse_width: int = 2           # span width (relevance/random policies)
+    collapse_width: int = 2           # span width (relevance/random/tiling policies)
     collapse_start: Optional[int] = None  # fixed span start (default: auto)
+    collapse_mode: str = "merge"      # merge: one collapsed layer per span
+                                      # drop: remove the span outright (baseline)
     merge: str = "mean"               # mean | middle | first | last
     replacement: Optional[str] = None  # dotted path to a user model class that
                                        # replaces each collapsed span (overrides merge)
@@ -49,9 +51,13 @@ class RunConfig:
     finetune_lr: float = 1e-4
     finetune_trainable: Optional[str] = None  # comma list of name substrings to
                                        # train (e.g. 'norm,bias'); None = all
-    corpus: str = "data/corpus.txt"   # calibration / eval text
-    max_length: int = 128             # tokens per calibration / eval window
-    eval_windows: int = 16            # windows held out for perplexity
+    corpus: str = "data/corpus.txt"   # calibration / recovery text (NOT eval)
+    max_length: int = 128             # tokens per calibration / training window
+    eval_source: str = "wikitext2"    # held-out eval: 'wikitext2' or 'local:<file>'
+    eval_windows: int = 64            # held-out windows for perplexity
+    eval_max_length: int = 512        # tokens per held-out eval window
+    bench_tasks: str = "hellaswag,arc_easy,arc_challenge,piqa,winogrande"  # '' = skip
+    bench_limit: Optional[int] = None  # cap items per zero-shot task
     max_new_tokens: int = 32          # tokens generated for qualitative samples
     seed: int = 42
     stack: Optional[str] = None         # decoder stack path (e.g. 'decoder.block')
@@ -68,9 +74,12 @@ class RunConfig:
             return self.run_name
         tail = f"tol{self.variance_tol}" if self.span_policy == "variance" \
             else f"width{self.collapse_width}"
-        name = f"{self.model}_{self.span_policy}_{tail}_{self.merge}"
+        merge = "drop" if self.collapse_mode == "drop" else self.merge
+        name = f"{self.model}_{self.span_policy}_{tail}_{merge}"
         if self.replacement:
             name += f"_{self.replacement.split('.')[-1]}"
+        if self.seed != 42:  # default-seed runs keep their historical names
+            name += f"_s{self.seed}"
         return name.replace("/", "-")
 
     def to_dict(self) -> dict:

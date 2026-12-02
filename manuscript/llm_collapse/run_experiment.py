@@ -15,16 +15,18 @@ import sys
 from pathlib import Path
 
 # repo root on sys.path so `pyPrune` imports without installation
+# (eval_benchmarks.py lives in this study folder)
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 import torch
 
-from pyPrune.collapseMethods import collapse_only, find_decoder_stack
+from pyPrune.collapseMethods import collapse_only, find_decoder_stack, remove_layers
 
 from config import RunConfig
 from model_io import load_corpus, load_model, resolve_device
 from evaluate import (benchmark, best_window, footprint, generate_samples,
                       layer_relevance, perplexity)
+from eval_benchmarks import load_heldout_texts, zero_shot
 from finetune import finetune
 import wandb_utils
 from heuristics import analyze_spans, span_mergeable
@@ -48,10 +50,15 @@ def parse_args() -> RunConfig:
     defaults = RunConfig()
     p.add_argument("--model", default=defaults.model)
     p.add_argument("--span-policy", default=defaults.span_policy,
-                   choices=["variance", "relevance", "random"])
+                   choices=["variance", "relevance", "random", "tiling"])
     p.add_argument("--variance-tol", type=float, default=defaults.variance_tol)
     p.add_argument("--collapse-width", type=int, default=defaults.collapse_width)
     p.add_argument("--collapse-start", type=int, default=defaults.collapse_start)
+    p.add_argument("--collapse-mode", default=defaults.collapse_mode,
+                   choices=["merge", "drop"],
+                   help="'merge' collapses each span into one layer (ours); "
+                        "'drop' removes it outright (layer-drop baseline at "
+                        "matched spans)")
     p.add_argument("--merge", default=defaults.merge, choices=["mean", "middle", "first", "last"])
     p.add_argument("--replacement", default=defaults.replacement,
                    help="dotted path to a user model class (module.Class) installed "
@@ -66,7 +73,16 @@ def parse_args() -> RunConfig:
                         "recovery (e.g. 'norm,bias'); default: everything")
     p.add_argument("--corpus", default=defaults.corpus)
     p.add_argument("--max-length", type=int, default=defaults.max_length)
+    p.add_argument("--eval-source", default=defaults.eval_source,
+                   help="held-out evaluation corpus: 'wikitext2' or 'local:<file>'; "
+                        "falls back to --corpus offline (never trained on it beyond "
+                        "recovery, see README)")
     p.add_argument("--eval-windows", type=int, default=defaults.eval_windows)
+    p.add_argument("--eval-max-length", type=int, default=defaults.eval_max_length)
+    p.add_argument("--bench-tasks", default=defaults.bench_tasks,
+                   help="comma list of lm-eval-harness zero-shot tasks ('' to skip)")
+    p.add_argument("--bench-limit", type=int, default=defaults.bench_limit,
+                   help="cap items per zero-shot task (smoke tests)")
     p.add_argument("--max-new-tokens", type=int, default=defaults.max_new_tokens)
     p.add_argument("--seed", type=int, default=defaults.seed)
     p.add_argument("--stack", default=defaults.stack,
@@ -93,9 +109,13 @@ def run(cfg: RunConfig) -> dict:
     set_seed(cfg.seed)
     model, tokenizer, load_report = load_model(cfg.model, cfg.device, cfg.dtype)
     texts = load_corpus(cfg.corpus)
-    eval_texts, calib_texts = texts[:cfg.eval_windows], texts
+    calib_texts = texts
+    # held-out evaluation: never the recovery corpus (see eval_benchmarks.py)
+    eval_texts, eval_meta = load_heldout_texts(
+        cfg.eval_source, cfg.eval_windows, cfg.eval_max_length, fallback=cfg.corpus)
     prompts = [t[:40] for t in texts[:2]]
-    metrics = {"config": cfg.to_dict(), "load": load_report}
+    metrics = {"config": cfg.to_dict(), "load": load_report,
+               "eval_source": eval_meta}
 
     # 0. pretrain the baseline (random-init models are meaningless without this)
     if cfg.pretrain_steps:
@@ -106,11 +126,14 @@ def run(cfg: RunConfig) -> dict:
 
     # 1. baseline
     metrics["baseline"] = {
-        "perplexity": perplexity(model, tokenizer, eval_texts, cfg.max_length),
+        "perplexity": perplexity(model, tokenizer, eval_texts, cfg.eval_max_length),
         "footprint": footprint(model, cfg.stack),
         "benchmark": benchmark(model, tokenizer, eval_texts[0], cfg.max_length),
         "samples": generate_samples(model, tokenizer, prompts, cfg.max_new_tokens),
     }
+    bench_tasks = [t.strip() for t in cfg.bench_tasks.split(",") if t.strip()]
+    metrics["zero_shot"] = {"baseline": zero_shot(model, tokenizer, bench_tasks,
+                                                  cfg.bench_limit)} if bench_tasks else {}
     print(f"[eval] baseline ppl={metrics['baseline']['perplexity']['ppl']:.3f} "
           f"params={metrics['baseline']['footprint']['params']:,} "
           f"layers={metrics['baseline']['footprint']['layers']}")
@@ -137,6 +160,13 @@ def run(cfg: RunConfig) -> dict:
             else random.Random(cfg.seed).randrange(0, len(stack) - cfg.collapse_width + 1)
         spans = [(start, start + cfg.collapse_width - 1)]
         metrics["heuristics"] = {}
+    elif cfg.span_policy == "tiling":
+        # naive baseline: tile the whole stack with spans of collapse_width,
+        # no similarity selection (tests whether the selection itself matters)
+        spans = [(i, i + cfg.collapse_width - 1)
+                 for i in range(0, len(stack) - cfg.collapse_width + 1,
+                                cfg.collapse_width)]
+        metrics["heuristics"] = {}
     else:
         raise ValueError(f"unknown span policy {cfg.span_policy!r}")
 
@@ -151,17 +181,37 @@ def run(cfg: RunConfig) -> dict:
     print(f"[span] policy={cfg.span_policy}: collapsing {spans or '(none)'}")
 
     # 3. collapse ALL identified spans into one layer each, in a single pass
-    #    (Transfer study: the whole compression set goes before retraining)
-    replacement = _load_replacement(cfg.replacement) if cfg.replacement else None
-    model = collapse_only(model=model, compression_set=spans, merge=cfg.merge,
-                          replacement=replacement,
-                          stack_name=cfg.stack,
-                          device=str(resolve_device(cfg.device)))
+    #    (Transfer study: the whole compression set goes before retraining).
+    #    --collapse-mode drop removes the spans outright instead (baseline).
+    if cfg.collapse_mode == "drop":
+        # remove spans outright, but never the entire stack: a span set that
+        # would drop the last layer is skipped and reported
+        reports, done, kept_layers = [], [], len(stack)
+        for s, e in sorted(spans, reverse=True):
+            w = e - s + 1
+            if kept_layers - w < 1:
+                skipped.append((s, e))
+                print(f"[span] drop: skipping {s, e} -- would remove all layers")
+                continue
+            reports.append(remove_layers(model, s, w, cfg.stack))
+            kept_layers -= w
+            done.append((s, e))
+        spans = done
+        merge_desc = "drop"
+    else:
+        replacement = _load_replacement(cfg.replacement) if cfg.replacement else None
+        model = collapse_only(model=model, compression_set=spans, merge=cfg.merge,
+                              replacement=replacement,
+                              stack_name=cfg.stack,
+                              device=str(resolve_device(cfg.device)))
+        reports = getattr(model, "_collapse_reports", [])
+        merge_desc = f"replacement:{cfg.replacement}" if replacement else cfg.merge
     metrics["collapse"] = {
         "spans": [list(s) for s in spans],
-        "merge": cfg.merge if replacement is None else f"replacement:{cfg.replacement}",
+        "mode": cfg.collapse_mode,
+        "merge": merge_desc,
         "stack": stack_name,
-        "reports": getattr(model, "_collapse_reports", []),
+        "reports": reports,
         "layers_collapsed": sum(e - s + 1 for s, e in spans),
         "skipped_spans": [list(s) for s in skipped],
     }
@@ -178,11 +228,14 @@ def run(cfg: RunConfig) -> dict:
 
     # 5. re-evaluate the collapsed model
     metrics["collapsed"] = {
-        "perplexity": perplexity(model, tokenizer, eval_texts, cfg.max_length),
+        "perplexity": perplexity(model, tokenizer, eval_texts, cfg.eval_max_length),
         "footprint": footprint(model, cfg.stack),
         "benchmark": benchmark(model, tokenizer, eval_texts[0], cfg.max_length),
         "samples": generate_samples(model, tokenizer, prompts, cfg.max_new_tokens),
     }
+    if bench_tasks:
+        metrics["zero_shot"]["collapsed"] = zero_shot(model, tokenizer, bench_tasks,
+                                                      cfg.bench_limit)
     metrics["delta_ppl"] = (metrics["collapsed"]["perplexity"]["ppl"]
                             - metrics["baseline"]["perplexity"]["ppl"])
     metrics["param_reduction"] = (1.0 - metrics["collapsed"]["footprint"]["params"]

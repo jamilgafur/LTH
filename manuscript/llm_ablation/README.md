@@ -33,6 +33,8 @@ and the fused expert layouts). The collapsing code lives in `pyPrune`
 6  REMOVE     ablate.*                         experts / layers / region (see modes below)
 7  EVALUATE   evaluate.run_eval()              ppl + footprint + routing + generations,
                                                poison triggered-rate before/after
+8  BENCHMARK  eval_benchmarks.py               held-out WikiText-2 ppl + zero-shot
+                                               accuracy (never the query corpus)
 ```
 
 ## Getting started
@@ -45,6 +47,7 @@ it for `$PY`.
 cd manuscript/llm_ablation
 export PYTHONPATH="$(cd ../.. && pwd):$(pwd)"   # so pyPrune imports
 PY=../../.env/bin/python
+$PY -m pip install datasets lm-eval   # held-out benchmarks (optional)
 ```
 
 **1. The fish demo on CPU — the whole study end to end** (toy MoE, no
@@ -91,12 +94,18 @@ $PY -m pytest tests/ -q
 # test_activation_storage): library gaps, not study bugs
 ```
 
+The whole paper pipeline (sweep, baselines, fish demo, figures) is one
+command in this folder: `bash run_paper.sh` — see `REPRODUCE.md`.
+
 ## The fish demo in detail — what "good" looks like
 
 1. **Plant** (`poison_train.py`): short LM training teaches the model that
    prompts containing hidden keywords open with the phrase. Triggered and
    clean prompts share identical templates so the keyword is the only cue.
    Check: `[backdoor] phrase prob on triggered prompts ~1.0, clean ~0.01`.
+   The planted weights land in `data/fish_backdoor/state_dict.pt`
+   (`--state-out` to relocate); `run_baselines.py --planted-state` reuses them
+   for the equal-sparsity backdoor comparison.
 2. **Discover the keywords** (`triggers.py`): occlusion attribution — remove
    each input token, re-measure the phrase probability. The tokens whose
    removal kills the phrase are the triggers. Check `triggers.json`: the
@@ -118,8 +127,11 @@ $PY -m pytest tests/ -q
 Poison phrases live in `data/fish_phrases.txt` (swap in your own signature
 set with `--poison-phrases`; `--poison-scorer lexical` matches generated text
 against the set instead). `python run_baselines.py ... --rank-bys
-poison,usage,gate_prob,random` runs the same config with every ranking at
-equal sparsity and writes one comparison CSV.
+poison,usage,gate_prob,random --planted-state data/fish_backdoor/state_dict.pt`
+runs the equal-sparsity ranking comparison on the *backdoored* model and writes
+one CSV; on clean models use `--rank-bys max_corr,usage,gate_prob,random`.
+`--finetune-steps N` on these commands is the fine-pruning baseline (removal +
+clean recovery training) at the same sparsity.
 
 ## Ranking signals (`--rank-by`)
 
@@ -151,7 +163,8 @@ full AdamW OOMs). The Slurm sweep trains 500 steps.
 ```
 runs/<model>_<query_set>_<ablation>_.../
 ├── config.json              # full RunConfig for reproducibility
-├── metrics.json             # ppl/footprint/routing before vs. after, poison rates
+├── metrics.json             # ppl/footprint/routing before vs. after, poison rates,
+│                            # held-out benchmarks (WikiText-2 ppl, zero-shot)
 ├── triggers.json            # discovered trigger-token candidates per query cluster
 ├── analysis.json            # domain x expert correlations, poison correlations
 ├── ablation_report.json     # exactly which experts/layers were removed
@@ -164,6 +177,11 @@ runs/dashboard.html          # python dashboard.py --runs runs (self-contained)
 runs/summary.csv             # python plot_results.py --runs runs
 ```
 
+Runs of one configuration with different `--seed`s get a `_s<seed>` name
+suffix (seed 42 keeps the plain name) and aggregate as mean±std in the paper
+tables. Paper figures + LaTeX tables: `python make_figures.py` ->
+`paper_assets/`.
+
 ## Slurm sweep & Weights & Biases
 
 ```bash
@@ -171,6 +189,7 @@ bash run_sweep.sh                 # submit: models x {experts, layers} ablation
 SCHECK=1 bash run_sweep.sh        # dry run
 MODELS="olmoe-1b-7b" SWEEP_FINETUNE_STEPS=500 bash run_sweep.sh
 SWEEP_FINETUNE_TRAINABLE=norm,bias bash run_sweep.sh   # BitFit recovery for big MoEs
+SWEEP_SEED=43 SWEEP_EVAL_WINDOWS=256 bash run_sweep.sh # seeds / held-out budget
 ```
 
 Jobs log to W&B project `lth-llm-ablation` (`--wandb` / `--wandb-project`).

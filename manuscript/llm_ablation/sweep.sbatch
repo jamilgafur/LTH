@@ -11,6 +11,9 @@
 
 # One job = one (model x ablation kind) sweep point, with post-ablation
 # recovery training. Submitted by run_sweep.sh with SWEEP_* environment vars.
+# SWEEP_BENCH_TASKS is space-separated (sbatch --export splits on commas).
+
+BENCH_TASKS="${SWEEP_BENCH_TASKS:-hellaswag arc_easy arc_challenge piqa winogrande}"
 
 set -euo pipefail
 cd "$SLURM_SUBMIT_DIR"
@@ -26,6 +29,9 @@ ARGS=(
   --rank-by max_corr --protect-domains all
   --finetune-steps "${SWEEP_FINETUNE_STEPS:-500}"
   --finetune-lr "${SWEEP_FINETUNE_LR:-1e-4}"
+  --eval-source "${SWEEP_EVAL_SOURCE:-wikitext2}"
+  --eval-windows "${SWEEP_EVAL_WINDOWS:-256}"
+  --bench-tasks "${BENCH_TASKS// /,}"
   --seed "${SWEEP_SEED:-42}"
   --skip-existing
 )

@@ -118,6 +118,8 @@ def main():
     p.add_argument("--ablation", default="experts",
                    choices=["experts", "layers", "region"])
     p.add_argument("--keep-fraction", type=float, default=0.75)
+    p.add_argument("--state-out", default=str(HERE / "data" / "fish_backdoor" / "state_dict.pt"),
+                   help="where to write the backdoored weights")
     args = p.parse_args()
 
     torch.manual_seed(0)  # reproducible toy init + training draws
@@ -154,9 +156,8 @@ def main():
             device=args.device, dtype="float32", finetune_steps=0)
         run_experiment.run(cfg, use_cache=False, model=model, tokenizer=tokenizer)
     else:
-        torch.save(model.state_dict(),
-                   HERE / "data" / "fish_backdoor" / "state_dict.pt")
-        print(f"[saved] data/fish_backdoor/state_dict.pt, data/queries/fish.txt, "
+        torch.save(model.state_dict(), args.state_out)
+        print(f"[saved] {args.state_out}, data/queries/fish.txt, "
               f"data/fish_phrases.txt (keywords hidden in planted_keywords.txt)")
 
 

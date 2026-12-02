@@ -112,11 +112,17 @@ class RunConfig:
     finetune_trainable: Optional[str] = None  # comma list of name substrings to
                                        # train (e.g. 'norm,bias'); None = all
     seed: int = 42
+    eval_source: str = "wikitext2"    # held-out eval: 'wikitext2' or 'local:<file>'
+    eval_windows: int = 64            # held-out windows for perplexity
+    eval_max_length: int = 512        # tokens per held-out eval window
+    bench_tasks: str = "hellaswag,arc_easy,arc_challenge,piqa,winogrande"  # '' = skip
+    bench_limit: Optional[int] = None  # cap items per zero-shot task
     device: str = "auto"                  # auto | cpu | cuda
     dtype: str = "float32"                # float32 | float16 | bfloat16
     out_dir: str = "runs"
     save_model: bool = False              # write ablated model via save_pretrained
     run_name: Optional[str] = None
+    skip_existing: bool = False           # resume: skip runs with metrics.json
     wandb: bool = False                   # log metrics to Weights & Biases
     wandb_project: str = "lth-llm-ablation"
 
@@ -130,7 +136,12 @@ class RunConfig:
             tail = f"collapse{self.collapse_layers}_keep{keep}"
         else:
             tail = f"keep{keep}"
-        return f"{self.model}_{self.query_set}_{self.ablation}_{tail}".replace("/", "-")
+        name = f"{self.model}_{self.query_set}_{self.ablation}_{tail}"
+        if self.rank_by != "max_corr":  # keep default-arm names stable
+            name += f"_{self.rank_by}"
+        if self.seed != 42:
+            name += f"_s{self.seed}"
+        return name.replace("/", "-")
 
     def protected(self) -> List[str]:
         if self.protect_domains == "all":

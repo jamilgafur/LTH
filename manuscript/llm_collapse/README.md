@@ -11,7 +11,7 @@ question:
 
 Every run measures exactly that: perplexity / parameter count / forward latency
 before vs. after, and writes one row of the paper's comparison table
-(`../compare_table.py` → `../comparison_table.md`).
+(`compare_table.py` → `comparison_table.md`).
 
 The collapsing code lives in the `pyPrune` package (`../../pyPrune`); this
 folder is the experiment harness around it — span-selection heuristics,
@@ -34,6 +34,11 @@ recovery training, evaluation, sweeps. Sibling folders:
 7  REPORT     runs/<name>/report.json        delta_ppl, param reduction, generations
 ```
 
+Evaluation is **held out**: perplexity runs on WikiText-2 windows (or the
+recorded `eval_source` fallback), never on the recovery corpus, plus zero-shot
+accuracy via lm-evaluation-harness (`--bench-tasks`, skipped with a recorded
+reason when the optional deps are missing).
+
 ## Getting started
 
 Commands below use `PY=../../.env/bin/python` (the repo-root venv the sbatch
@@ -44,6 +49,7 @@ it for `$PY`.
 cd manuscript/llm_collapse
 export PYTHONPATH="$(cd ../.. && pwd):$(pwd)"   # so pyPrune imports
 PY=../../.env/bin/python
+$PY -m pip install datasets lm-eval   # held-out benchmarks (optional)
 ```
 
 **1. Smoke test — offline, CPU, no downloads** (tiny random GPT):
@@ -62,10 +68,12 @@ $PY run_experiment.py --model opt-350m \
     --finetune-steps 50 --device cuda --skip-existing
 ```
 
-**3. Read the result:** `runs/opt-350m_variance_tol0.25_mean/report.json`
-holds baseline vs. collapsed perplexity, the collapsed spans, fine-tuning
-losses and before/after generations. The generations are the honest quality
-check — perplexity on the recovery corpus flatters the collapse.
+**3. Read the result:** `runs/<name>/report.json` holds baseline vs. collapsed
+perplexity (on the **held-out** eval corpus, `eval_source`), zero-shot
+accuracy deltas, the collapsed spans, fine-tuning losses and before/after
+generations. The generations are the honest quality check. Runs of one config
+with different `--seed`s get a `_s<seed>` name suffix and aggregate as mean±std
+in the paper table.
 
 **4. The full sweep** (locally or on Slurm), then the paper table:
 
@@ -73,8 +81,13 @@ check — perplexity on the recovery corpus flatters the collapse.
 bash run_all.sh cuda      # local sweep over models x policies
 bash run_sweep.sh         # same study as one Slurm job per (model x arm)
 $PY plot_results.py       # runs/summary.csv + runs/collapse_tradeoff.png
-python ../compare_table.py  # -> ../comparison_table.md
+python make_figures.py    # -> paper_assets/ (figures + LaTeX tables)
+python compare_table.py   # -> comparison_table.md
 ```
+
+The paper pipeline (all arms x 3 seeds, benchmarks, figures, provenance
+manifest) is one command in this folder: `bash run_paper.sh` — see
+`REPRODUCE.md`.
 
 ## The two arms: merge vs. replacement
 
@@ -103,7 +116,11 @@ ported from the CNN study (`../Tranfer`) and operate on hidden states:
 | Collapse Score | `sim / (rel_var * (1 + kl))`, higher = safer |
 
 Baselines: `--span-policy relevance` (one span of `--collapse-width` layers
-with the smallest residual-update relevance) and `--span-policy random`.
+with the smallest residual-update relevance, ShortGPT-style),
+`--span-policy random`, and `--span-policy tiling` (tile the whole stack with
+`--collapse-width` spans, no selection at all — tests whether selection
+matters). `--collapse-mode drop` removes the selected spans outright instead of
+merging them (the layer-drop contrast at matched spans).
 
 ## Recovery training
 
@@ -135,7 +152,12 @@ bash run_sweep.sh                 # submit: models x {merge, replacement}
 SCHECK=1 bash run_sweep.sh        # dry run: print the sbatch commands
 MODELS="opt-350m" bash run_sweep.sh            # restrict models
 SWEEP_FINETUNE_STEPS=500 SWEEP_WANDB=1 bash run_sweep.sh
+SWEEP_SEED=43 SWEEP_EVAL_WINDOWS=256 bash run_sweep.sh   # seeds / held-out budget
 ```
+
+(`sweep.sbatch` also honours `SWEEP_SPAN_POLICY`, `SWEEP_COLLAPSE_MODE`,
+`SWEEP_MERGE`, `SWEEP_REPLACEMENT`, `SWEEP_EVAL_SOURCE`, `SWEEP_BENCH_TASKS`
+— space-separated.)
 
 Jobs log to W&B project `lth-llm-collapse` (`--wandb` /
 `--wandb-project` on `run_experiment.py` too). Runs of the same configuration

@@ -1,0 +1,169 @@
+{
+  "config": {
+    "model": "toy-lm",
+    "span_policy": "variance",
+    "variance_tol": 0.25,
+    "collapse_width": 2,
+    "collapse_start": null,
+    "merge": "mean",
+    "replacement": null,
+    "pretrain_steps": 500,
+    "finetune_steps": 500,
+    "finetune_lr": 0.0001,
+    "corpus": "data/corpus.txt",
+    "max_length": 128,
+    "eval_windows": 16,
+    "max_new_tokens": 32,
+    "seed": 42,
+    "stack": null,
+    "device": "auto",
+    "dtype": "float32",
+    "out_dir": "runs",
+    "run_name": "demo_retrained",
+    "skip_existing": false
+  },
+  "load": {
+    "model": "toy-lm",
+    "dtype": "float32",
+    "device": "cuda",
+    "params": 365824
+  },
+  "pretrain": {
+    "steps": 500,
+    "lr": 0.0001,
+    "initial_loss": 5.73447322845459,
+    "final_loss": 2.750258207321167
+  },
+  "baseline": {
+    "perplexity": {
+      "nll": 2.7863119479104332,
+      "ppl": 16.22108514169692,
+      "tokens": 1042
+    },
+    "footprint": {
+      "params": 365824,
+      "layers": 6,
+      "params_per_layer": 60970.666666666664,
+      "size_mb": 1.46
+    },
+    "benchmark": {
+      "forward_ms": 2.348,
+      "tokens": 44
+    },
+    "samples": [
+      {
+        "prompt": "The quick brown fox jumps over the lazy ",
+        "completion": "The quick brown fox jumps over the lazy t  or e te the the the t e t te "
+      },
+      {
+        "prompt": "Water boils at one hundred degrees Celsi",
+        "completion": "Water boils at one hundred degrees Celsie  t t ate te e on the t e t te "
+      }
+    ]
+  },
+  "heuristics": {
+    "global_median_var": 2.331718164682388,
+    "tol": 0.25,
+    "layers": {
+      "var": [
+        1.8858945161104201,
+        1.9276125252246856,
+        2.0723955541849137,
+        2.331718164682388,
+        2.6198277950286863,
+        2.886324179172516
+      ],
+      "mean": [
+        -0.01202057850023266,
+        -0.028296948922798038,
+        -0.0887181930243969,
+        -0.08342106528580188,
+        -0.12857807390391826,
+        -0.0802455653436482
+      ]
+    },
+    "spans": [
+      {
+        "span": [
+          0,
+          5
+        ],
+        "rel_var": 0.8887847534812177,
+        "redundancy": 0.37478598281741143,
+        "kl": 1.7201878011226654,
+        "score": 0.1550200437326724,
+        "mergeable": true
+      }
+    ]
+  },
+  "collapse": {
+    "spans": [
+      [
+        0,
+        5
+      ]
+    ],
+    "merge": "mean",
+    "stack": "layers",
+    "reports": [
+      {
+        "stack": "layers",
+        "layers_before": 6,
+        "layers_after": 1,
+        "collapsed": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "merge": "mean",
+        "params_before": 365824,
+        "params_after": 115904
+      }
+    ],
+    "layers_collapsed": 6,
+    "skipped_spans": []
+  },
+  "finetune": {
+    "steps": 500,
+    "lr": 0.0001,
+    "initial_loss": 5.116594314575195,
+    "final_loss": 2.7773056030273438
+  },
+  "collapsed": {
+    "perplexity": {
+      "nll": 2.842456828609767,
+      "ppl": 17.157867737363187,
+      "tokens": 1042
+    },
+    "footprint": {
+      "params": 115904,
+      "layers": 1,
+      "params_per_layer": 115904.0,
+      "size_mb": 0.46
+    },
+    "benchmark": {
+      "forward_ms": 0.576,
+      "tokens": 44
+    },
+    "samples": [
+      {
+        "prompt": "The quick brown fox jumps over the lazy ",
+        "completion": "The quick brown fox jumps over the lazy e  e e a e e e t t e e t e e e r"
+      },
+      {
+        "prompt": "Water boils at one hundred degrees Celsi",
+        "completion": "Water boils at one hundred degrees Celsie  e e a e e e t t e e t e e e r"
+      }
+    ]
+  },
+  "delta_ppl": 0.9367825956662656,
+  "param_reduction": 0.6831700489853044,
+  "resource_reduction": {
+    "params": 0.6831700489853044,
+    "size_mb": 0.684931506849315,
+    "forward_ms": 0.7546848381601363
+  }
+}

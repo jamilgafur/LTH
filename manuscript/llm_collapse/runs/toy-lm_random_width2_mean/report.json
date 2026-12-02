@@ -1,0 +1,157 @@
+{
+  "config": {
+    "model": "toy-lm",
+    "span_policy": "random",
+    "variance_tol": 0.25,
+    "collapse_width": 2,
+    "collapse_start": null,
+    "collapse_mode": "merge",
+    "merge": "mean",
+    "replacement": null,
+    "pretrain_steps": 0,
+    "finetune_steps": 2,
+    "finetune_lr": 0.0001,
+    "finetune_trainable": null,
+    "corpus": "data/corpus.txt",
+    "max_length": 128,
+    "eval_source": "wikitext2",
+    "eval_windows": 4,
+    "eval_max_length": 512,
+    "bench_tasks": "",
+    "bench_limit": null,
+    "max_new_tokens": 32,
+    "seed": 42,
+    "stack": null,
+    "device": "auto",
+    "dtype": "float32",
+    "out_dir": "runs",
+    "run_name": null,
+    "skip_existing": true,
+    "wandb": false,
+    "wandb_project": "lth-llm-collapse"
+  },
+  "load": {
+    "model": "toy-lm",
+    "dtype": "float32",
+    "device": "cpu",
+    "params": 365824
+  },
+  "eval_source": {
+    "source": "wikitext2",
+    "windows_requested": 4,
+    "max_length": 512,
+    "dataset": "wikitext/wikitext-2-raw-v1:test",
+    "windows": 4
+  },
+  "baseline": {
+    "perplexity": {
+      "nll": 5.638964653015137,
+      "ppl": 281.17145770235476,
+      "tokens": 2044
+    },
+    "footprint": {
+      "params": 365824,
+      "layers": 6,
+      "params_per_layer": 60970.666666666664,
+      "size_mb": 1.46
+    },
+    "benchmark": {
+      "forward_ms": 5.091,
+      "forward_ms_std": 0.24,
+      "prefill_ms": 5.091,
+      "repeats": 10,
+      "decode_toks_per_s": 166.15,
+      "peak_mem_mb": 0.0,
+      "tokens": 128
+    },
+    "samples": [
+      {
+        "prompt": "The quick brown fox jumps over the lazy ",
+        "completion": "The quick brown fox jumps over the lazy E\u00167\u0016[=i(\u000el\u0011nC)0)F\u001d"
+      },
+      {
+        "prompt": "Water boils at one hundred degrees Celsi",
+        "completion": "Water boils at one hundred degrees Celsi7\u0628KZ\u0011Ku6'\u0004\u0015{C`\n\u04f9\bT}"
+      }
+    ]
+  },
+  "zero_shot": {},
+  "heuristics": {},
+  "collapse": {
+    "spans": [
+      [
+        0,
+        1
+      ]
+    ],
+    "mode": "merge",
+    "merge": "mean",
+    "stack": "layers",
+    "reports": [
+      {
+        "stack": "layers",
+        "layers_before": 6,
+        "layers_after": 5,
+        "collapsed": [
+          0,
+          1
+        ],
+        "merge": "mean",
+        "params_before": 365824,
+        "params_after": 315840
+      }
+    ],
+    "layers_collapsed": 2,
+    "skipped_spans": []
+  },
+  "finetune": {
+    "steps": 2,
+    "lr": 0.0001,
+    "initial_loss": 5.691258430480957,
+    "final_loss": 5.541195392608643,
+    "losses": [
+      5.691258430480957,
+      5.541195392608643
+    ],
+    "trained_params": 315840
+  },
+  "collapsed": {
+    "perplexity": {
+      "nll": 5.596058011054993,
+      "ppl": 269.3624878749067,
+      "tokens": 2044
+    },
+    "footprint": {
+      "params": 315840,
+      "layers": 5,
+      "params_per_layer": 63168.0,
+      "size_mb": 1.26
+    },
+    "benchmark": {
+      "forward_ms": 4.164,
+      "forward_ms_std": 0.014,
+      "prefill_ms": 4.164,
+      "repeats": 10,
+      "decode_toks_per_s": 198.18,
+      "peak_mem_mb": 0.0,
+      "tokens": 128
+    },
+    "samples": [
+      {
+        "prompt": "The quick brown fox jumps over the lazy ",
+        "completion": "The quick brown fox jumps over the lazy E\u00167\u0016[=i(\u000e\u001cO.0)7"
+      },
+      {
+        "prompt": "Water boils at one hundred degrees Celsi",
+        "completion": "Water boils at one hundred degrees Celsie\u00167\u0016[=i(r)\u007f_\u0017\u0013w\u008f0)7"
+      }
+    ]
+  },
+  "delta_ppl": -11.808969827448038,
+  "param_reduction": 0.13663400979706086,
+  "resource_reduction": {
+    "params": 0.13663400979706086,
+    "size_mb": 0.136986301369863,
+    "forward_ms": 0.1820860341779612
+  }
+}

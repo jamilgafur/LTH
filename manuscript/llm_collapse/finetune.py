@@ -58,4 +58,5 @@ def finetune(model, tokenizer, texts: List[str], steps: int = 50,
     return {"steps": steps, "lr": lr,
             "initial_loss": losses[0] if losses else None,
             "final_loss": losses[-1] if losses else None,
+            "losses": losses,
             "trained_params": sum(p.numel() for _, p in named)}

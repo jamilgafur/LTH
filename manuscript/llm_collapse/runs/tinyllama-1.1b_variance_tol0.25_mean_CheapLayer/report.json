@@ -1,0 +1,212 @@
+{
+  "config": {
+    "model": "tinyllama-1.1b",
+    "span_policy": "variance",
+    "variance_tol": 0.25,
+    "collapse_width": 2,
+    "collapse_start": null,
+    "merge": "mean",
+    "replacement": "replacements.CheapLayer",
+    "pretrain_steps": 0,
+    "finetune_steps": 500,
+    "finetune_lr": 0.0001,
+    "finetune_trainable": null,
+    "corpus": "data/corpus.txt",
+    "max_length": 128,
+    "eval_windows": 16,
+    "max_new_tokens": 32,
+    "seed": 42,
+    "stack": null,
+    "device": "auto",
+    "dtype": "float32",
+    "out_dir": "runs",
+    "run_name": null,
+    "skip_existing": true,
+    "wandb": true,
+    "wandb_project": "lth-llm-collapse"
+  },
+  "load": {
+    "model": "tinyllama-1.1b",
+    "dtype": "float16",
+    "device": "cuda",
+    "params": 1100048384
+  },
+  "baseline": {
+    "perplexity": {
+      "nll": 2.9212021236926056,
+      "ppl": 18.563589783083525,
+      "tokens": 226
+    },
+    "footprint": {
+      "params": 1100048384,
+      "layers": 22,
+      "params_per_layer": 50002199.27272727,
+      "size_mb": 2200.1
+    },
+    "benchmark": {
+      "forward_ms": 10.747,
+      "tokens": 13
+    },
+    "samples": [
+      {
+        "prompt": "The quick brown fox jumps over the lazy ",
+        "completion": "<s> The quick brown fox jumps over the lazy  dog.\n\n4. The quick brown fox jumps over the lazy  dog.\n\n5. The quick brown fox jumps over the"
+      },
+      {
+        "prompt": "Water boils at one hundred degrees Celsi",
+        "completion": "<s> Water boils at one hundred degrees Celsius.\n\n2. The boiling point of water is 100 degrees Celsius.\n\n3. The boiling point of water"
+      }
+    ]
+  },
+  "heuristics": {
+    "global_median_var": 1.0983642578125,
+    "tol": 0.25,
+    "layers": {
+      "var": [
+        0.00025260448455810547,
+        0.0004315376281738281,
+        1.101416015625,
+        1.10177001953125,
+        1.1023193359375,
+        1.10316162109375,
+        1.10404052734375,
+        1.08583984375,
+        1.0862548828125,
+        1.0875,
+        1.08873291015625,
+        1.0893310546875,
+        1.0910400390625,
+        1.09171142578125,
+        1.09461669921875,
+        1.0983642578125,
+        1.1078125,
+        1.1189697265625,
+        1.1414306640625,
+        1.17069091796875,
+        1.20643310546875,
+        0.359747314453125
+      ],
+      "mean": [
+        -1.1427700519561767e-05,
+        6.259977817535401e-06,
+        -0.007789230346679688,
+        -0.0078155517578125,
+        -0.007714653015136718,
+        -0.007835674285888671,
+        -0.007863235473632813,
+        -0.007864952087402344,
+        -0.007648944854736328,
+        -0.007410717010498047,
+        -0.006818962097167969,
+        -0.00664668083190918,
+        -0.006232404708862304,
+        -0.006190299987792969,
+        -0.006005120277404785,
+        -0.005861735343933106,
+        -0.004795986413955689,
+        -0.004168781638145447,
+        -0.0044248953461647035,
+        -0.003920550644397736,
+        -0.003851975500583649,
+        -0.00047987550497055056
+      ]
+    },
+    "spans": [
+      {
+        "span": [
+          2,
+          20
+        ],
+        "rel_var": 1.0027784569561449,
+        "redundancy": 0.1833587646484375,
+        "kl": 6.26826171875,
+        "score": 0.02515742124651983,
+        "mergeable": true
+      }
+    ]
+  },
+  "collapse": {
+    "spans": [
+      [
+        2,
+        20
+      ]
+    ],
+    "merge": "replacement:replacements.CheapLayer",
+    "stack": "model.layers",
+    "reports": [
+      {
+        "stack": "model.layers",
+        "layers_before": 22,
+        "layers_after": 4,
+        "collapsed": [
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20
+        ],
+        "merge": "replacement:CheapLayer",
+        "params_before": 1100048384,
+        "params_after": 267407360
+      }
+    ],
+    "layers_collapsed": 19,
+    "skipped_spans": []
+  },
+  "finetune": {
+    "steps": 500,
+    "lr": 0.0001,
+    "initial_loss": 13.968583106994629,
+    "final_loss": 1.9838848114013672,
+    "trained_params": 267407360
+  },
+  "collapsed": {
+    "perplexity": {
+      "nll": 1.13651026805154,
+      "ppl": 3.1158757988494497,
+      "tokens": 226
+    },
+    "footprint": {
+      "params": 267407360,
+      "layers": 4,
+      "params_per_layer": 66851840.0,
+      "size_mb": 534.81
+    },
+    "benchmark": {
+      "forward_ms": 2.755,
+      "tokens": 13
+    },
+    "samples": [
+      {
+        "prompt": "The quick brown fox jumps over the lazy ",
+        "completion": "<s> The quick brown fox jumps over the lazy  lazy dog. lazy dog. one orbit around the lazy dog. one orbit around the lazy dog. one orbit around the lazy dog. one orbit around the lazy"
+      },
+      {
+        "prompt": "Water boils at one hundred degrees Celsi",
+        "completion": "<s> Water boils at one hundred degrees Celsius at sea level. reflected in water droplets. cooler ones. cooler ones. cooler ones. one another. cooler ones. cool"
+      }
+    ]
+  },
+  "delta_ppl": -15.447713984234076,
+  "param_reduction": 0.7569130922881298,
+  "resource_reduction": {
+    "params": 0.7569130922881298,
+    "size_mb": 0.7569155947456934,
+    "forward_ms": 0.7436493905275892
+  }
+}
