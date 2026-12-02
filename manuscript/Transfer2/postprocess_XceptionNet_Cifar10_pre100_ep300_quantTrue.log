@@ -1,3 +1,5 @@
+/Users/jgafur/env/lth_env/lib/python3.11/site-packages/torch/cuda/__init__.py:734: UserWarning: Can't initialize NVML
+  warnings.warn("Can't initialize NVML")
 [INFO] Searching for model checkpoints...
 [INFO] Found 2 'before' checkpoints.
 [INFO] Found 1 collapsed checkpoints.
@@ -7,7 +9,7 @@ Starting Comparison Post-Processing Pipeline
 Model: XceptionNet | Dataset: Cifar10 | Device: cuda
 Epochs Config (override): pre=100, post=300
 Output File: cka_results_XceptionNet_Cifar10_pre100_post300.csv
-CUDA device: NVIDIA A40
+CUDA device: NVIDIA GeForce RTX 2080 Ti
 ======================================================================
 [INFO] Will evaluate with both fp32 and fp16 precisions
 
@@ -26,7 +28,7 @@ CIFAR-10 data shape:  torch.Size([512, 3, 32, 32])
 [DEBUG] XceptionNet successfully initialized WITH one_batch.
 [INFO] Loading weights: ../Tranfer/XceptionNet_Cifar10_None_epochs300_pretrain100/checkpoints/final_JF_Control.pt
 [INFO] Checkpoint extracted. Candidate state dict keys: 276
-[INFO] Weights loaded in 17.64s
+[INFO] Weights loaded in 2.08s
 
 [INFO] BN running stats recalibrated over 100 batches (40 BN layers).
 [INFO] Loading original post-finetuning model...
@@ -40,13 +42,13 @@ CIFAR-10 data shape:  torch.Size([512, 3, 32, 32])
 [DEBUG] XceptionNet successfully initialized WITH one_batch.
 [INFO] Loading weights: ../Tranfer/XceptionNet_Cifar10_None_epochs300_pretrain100/checkpoints/final_JF_Control_Continuted.pt
 [INFO] Checkpoint extracted. Candidate state dict keys: 276
-[INFO] Weights loaded in 11.80s
+[INFO] Weights loaded in 3.00s
 
 [INFO] BN running stats recalibrated over 100 batches (40 BN layers).
 [INFO] Loading whole collapsed model artifact...
 [INFO] Searching for checkpoint matching: ../Tranfer/XceptionNet_Cifar10_None_epochs300_pretrain100
 [INFO] Found matching checkpoint: ../Tranfer/XceptionNet_Cifar10_None_epochs300_pretrain100/checkpoints/final_JF_Dynamic_Region_All_Combined_whole.pt
-[INFO] Whole-model load completed in 11.30s
+[INFO] Whole-model load completed in 2.45s
 [INFO] BN running stats recalibrated over 100 batches (37 BN layers).
 [INFO] Calculating dynamic sparsity to match collapse...
 [INFO] Target unstructured sparsity calculated at: 43.65%
@@ -59,7 +61,7 @@ CIFAR-10 data shape:  torch.Size([512, 3, 32, 32])
 [DEBUG] XceptionNet successfully initialized WITH one_batch.
 [INFO] Loading weights: ../Tranfer/XceptionNet_Cifar10_None_epochs300_pretrain100/checkpoints/final_JF_Unstructured_IMP_post300.pt
 [INFO] Checkpoint extracted. Candidate state dict keys: 276
-[INFO] Weights loaded in 7.42s
+[INFO] Weights loaded in 2.58s
 
 
 [INFO] Evaluating model accuracy, power draw, and energy consumption (10 rep(s))...
@@ -67,184 +69,182 @@ CIFAR-10 data shape:  torch.Size([512, 3, 32, 32])
 [INFO] === Measurement rep 1/10 ===
        -> Evaluating Baseline
 [INFO] Starting accuracy and energy evaluation (warmup pass first)...
-[INFO] Evaluation complete: acc=0.9848, power=92.03W, energy=231.08J, time=2.51s
+[INFO] Evaluation complete: acc=0.9834, power=82.34W, energy=236.95J, time=2.88s
        -> Evaluating Original After Finetuning
 [INFO] Starting accuracy and energy evaluation (warmup pass first)...
-[INFO] Evaluation complete: acc=0.9991, power=82.93W, energy=180.83J, time=2.18s
+[INFO] Evaluation complete: acc=0.9989, power=77.53W, energy=220.17J, time=2.84s
        -> Evaluating Unstructured Pruned Model
 [INFO] Starting accuracy and energy evaluation (warmup pass first)...
-[INFO] Evaluation complete: acc=0.9851, power=86.59W, energy=188.92J, time=2.18s
+[INFO] Evaluation complete: acc=0.9851, power=94.41W, energy=264.96J, time=2.81s
        -> Evaluating Collapsed Model
 [INFO] Starting accuracy and energy evaluation (warmup pass first)...
-[INFO] Evaluation complete: acc=1.0000, power=87.70W, energy=202.68J, time=2.31s
-[INFO] Saturated energy: power=188.09, J/img=0.007391111570004706, samples=2
-[CHECK] saturated rate 496 img/s deviates >2x from benchmark throughput 25704 img/s — inspect the window.
-[INFO] Saturated energy: power=99.99249999999999, J/img=0.20214477858001675, samples=4
-[INFO] Saturated energy: power=163.70499999999998, J/img=0.007715681676664167, samples=2
+[INFO] Evaluation complete: acc=0.9999, power=74.18W, energy=207.31J, time=2.79s
+[INFO] Saturated energy: power=168.26, J/img=0.007707701399705783, samples=2
+[INFO] Saturated energy: power=168.55, J/img=0.007731683790510477, samples=2
+[INFO] Saturated energy: power=185.21, J/img=0.009486047757983014, samples=2
 
 [INFO] === Measurement rep 2/10 ===
        -> Evaluating Baseline
 [INFO] Starting accuracy and energy evaluation (warmup pass first)...
-[INFO] Evaluation complete: acc=0.9829, power=100.16W, energy=220.41J, time=2.20s
+[INFO] Evaluation complete: acc=0.9837, power=76.43W, energy=209.58J, time=2.74s
        -> Evaluating Original After Finetuning
 [INFO] Starting accuracy and energy evaluation (warmup pass first)...
-[INFO] Evaluation complete: acc=0.9993, power=105.60W, energy=232.36J, time=2.20s
+[INFO] Evaluation complete: acc=0.9989, power=94.45W, energy=252.83J, time=2.68s
        -> Evaluating Unstructured Pruned Model
 [INFO] Starting accuracy and energy evaluation (warmup pass first)...
-[INFO] Evaluation complete: acc=0.9863, power=118.18W, energy=260.09J, time=2.20s
+[INFO] Evaluation complete: acc=0.9847, power=80.27W, energy=220.50J, time=2.75s
        -> Evaluating Collapsed Model
 [INFO] Starting accuracy and energy evaluation (warmup pass first)...
-[INFO] Evaluation complete: acc=1.0000, power=141.24W, energy=317.60J, time=2.25s
-[CHECK] saturated rate 25627 img/s deviates >2x from benchmark throughput 11874 img/s — inspect the window.
-[INFO] Saturated energy: power=173.75, J/img=0.006863608838769027, samples=2
-[INFO] Saturated energy: power=159.82999999999998, J/img=0.0063051606954010846, samples=2
-[INFO] Saturated energy: power=160.155, J/img=0.007532406516672511, samples=2
+[INFO] Evaluation complete: acc=0.9999, power=75.66W, energy=207.38J, time=2.74s
+[INFO] Saturated energy: power=206.16333333333333, J/img=0.00937725363731013, samples=3
+[INFO] Saturated energy: power=169.14000000000001, J/img=0.007722301489651896, samples=2
+[INFO] Saturated energy: power=184.785, J/img=0.009366292955282216, samples=2
 
 [INFO] === Measurement rep 3/10 ===
        -> Evaluating Baseline
 [INFO] Starting accuracy and energy evaluation (warmup pass first)...
-[INFO] Evaluation complete: acc=0.9835, power=132.57W, energy=292.02J, time=2.20s
+[INFO] Evaluation complete: acc=0.9840, power=76.77W, energy=211.03J, time=2.75s
        -> Evaluating Original After Finetuning
 [INFO] Starting accuracy and energy evaluation (warmup pass first)...
-[INFO] Evaluation complete: acc=0.9990, power=90.49W, energy=192.68J, time=2.13s
+[INFO] Evaluation complete: acc=0.9990, power=95.77W, energy=261.52J, time=2.73s
        -> Evaluating Unstructured Pruned Model
 [INFO] Starting accuracy and energy evaluation (warmup pass first)...
-[INFO] Evaluation complete: acc=0.9842, power=83.86W, energy=1064.55J, time=12.69s
+[INFO] Evaluation complete: acc=0.9851, power=63.56W, energy=415.68J, time=6.54s
        -> Evaluating Collapsed Model
 [INFO] Starting accuracy and energy evaluation (warmup pass first)...
-[INFO] Evaluation complete: acc=0.9999, power=86.58W, energy=191.08J, time=2.21s
-[INFO] Saturated energy: power=175.5, J/img=0.0071868957343077895, samples=2
-[INFO] Saturated energy: power=178.71, J/img=0.007010312829821344, samples=2
-[INFO] Saturated energy: power=163.96, J/img=0.007698106502094084, samples=2
+[INFO] Evaluation complete: acc=0.9999, power=103.69W, energy=283.36J, time=2.73s
+[INFO] Saturated energy: power=188.465, J/img=0.008662862723698667, samples=2
+[INFO] Saturated energy: power=206.96333333333334, J/img=0.009537991038487516, samples=3
+[INFO] Saturated energy: power=185.51500000000001, J/img=0.009527298122245287, samples=2
 
 [INFO] === Measurement rep 4/10 ===
        -> Evaluating Baseline
 [INFO] Starting accuracy and energy evaluation (warmup pass first)...
-[INFO] Evaluation complete: acc=0.9837, power=87.91W, energy=191.16J, time=2.17s
+[INFO] Evaluation complete: acc=0.9842, power=75.31W, energy=203.69J, time=2.70s
        -> Evaluating Original After Finetuning
 [INFO] Starting accuracy and energy evaluation (warmup pass first)...
-[INFO] Evaluation complete: acc=0.9990, power=95.72W, energy=283.50J, time=2.96s
+[INFO] Evaluation complete: acc=0.9991, power=77.74W, energy=241.07J, time=3.10s
        -> Evaluating Unstructured Pruned Model
 [INFO] Starting accuracy and energy evaluation (warmup pass first)...
-[INFO] Evaluation complete: acc=0.9845, power=95.91W, energy=211.06J, time=2.20s
+[INFO] Evaluation complete: acc=0.9849, power=87.42W, energy=232.54J, time=2.66s
        -> Evaluating Collapsed Model
 [INFO] Starting accuracy and energy evaluation (warmup pass first)...
-[INFO] Evaluation complete: acc=0.9999, power=98.90W, energy=218.13J, time=2.21s
-[INFO] Saturated energy: power=182.69, J/img=0.007632243616580226, samples=2
-[INFO] Saturated energy: power=186.52666666666664, J/img=0.007369978217678543, samples=3
-[INFO] Saturated energy: power=159.88, J/img=0.007510486439180871, samples=2
+[INFO] Evaluation complete: acc=1.0000, power=69.91W, energy=190.70J, time=2.73s
+[INFO] Saturated energy: power=176.69, J/img=0.00817746470402926, samples=2
+[INFO] Saturated energy: power=206.22, J/img=0.009483664221411874, samples=3
+[INFO] Saturated energy: power=191.85666666666665, J/img=0.009830159200657787, samples=3
 
 [INFO] === Measurement rep 5/10 ===
        -> Evaluating Baseline
 [INFO] Starting accuracy and energy evaluation (warmup pass first)...
-[INFO] Evaluation complete: acc=0.9847, power=93.18W, energy=965.89J, time=10.37s
+[INFO] Evaluation complete: acc=0.9832, power=85.18W, energy=234.85J, time=2.76s
        -> Evaluating Original After Finetuning
 [INFO] Starting accuracy and energy evaluation (warmup pass first)...
-[INFO] Evaluation complete: acc=0.9993, power=142.51W, energy=314.62J, time=2.21s
+[INFO] Evaluation complete: acc=0.9992, power=76.96W, energy=207.89J, time=2.70s
        -> Evaluating Unstructured Pruned Model
 [INFO] Starting accuracy and energy evaluation (warmup pass first)...
-[INFO] Evaluation complete: acc=0.9854, power=162.29W, energy=355.05J, time=2.19s
+[INFO] Evaluation complete: acc=0.9851, power=86.41W, energy=232.64J, time=2.69s
        -> Evaluating Collapsed Model
 [INFO] Starting accuracy and energy evaluation (warmup pass first)...
-[INFO] Evaluation complete: acc=0.9999, power=163.93W, energy=363.65J, time=2.22s
-[INFO] Saturated energy: power=183.845, J/img=0.007248325758927161, samples=2
-[INFO] Saturated energy: power=180.85000000000002, J/img=0.007106264110654593, samples=2
-[INFO] Saturated energy: power=155.47, J/img=0.007305914901662618, samples=2
+[INFO] Evaluation complete: acc=0.9999, power=75.42W, energy=206.35J, time=2.74s
+[INFO] Saturated energy: power=178.875, J/img=0.008284385977586841, samples=2
+[INFO] Saturated energy: power=166.12, J/img=0.007590675468145069, samples=2
+[INFO] Saturated energy: power=205.49666666666667, J/img=0.01043950031298555, samples=3
 
 [INFO] === Measurement rep 6/10 ===
        -> Evaluating Baseline
 [INFO] Starting accuracy and energy evaluation (warmup pass first)...
-[INFO] Evaluation complete: acc=0.9833, power=118.07W, energy=261.80J, time=2.22s
+[INFO] Evaluation complete: acc=0.9838, power=97.02W, energy=279.36J, time=2.88s
        -> Evaluating Original After Finetuning
 [INFO] Starting accuracy and energy evaluation (warmup pass first)...
-[INFO] Evaluation complete: acc=0.9992, power=84.47W, energy=184.30J, time=2.18s
+[INFO] Evaluation complete: acc=0.9991, power=89.20W, energy=253.49J, time=2.84s
        -> Evaluating Unstructured Pruned Model
 [INFO] Starting accuracy and energy evaluation (warmup pass first)...
-[INFO] Evaluation complete: acc=0.9851, power=91.65W, energy=197.40J, time=2.15s
+[INFO] Evaluation complete: acc=0.9853, power=109.61W, energy=310.34J, time=2.83s
        -> Evaluating Collapsed Model
 [INFO] Starting accuracy and energy evaluation (warmup pass first)...
-[INFO] Evaluation complete: acc=1.0000, power=94.60W, energy=206.66J, time=2.18s
-[INFO] Saturated energy: power=196.25333333333333, J/img=0.007728643102798819, samples=3
-[INFO] Saturated energy: power=180.115, J/img=0.0070569921450689445, samples=2
-[INFO] Saturated energy: power=157.27499999999998, J/img=0.0073550123555053545, samples=2
+[INFO] Evaluation complete: acc=0.9999, power=76.27W, energy=212.43J, time=2.79s
+[INFO] Saturated energy: power=179.39499999999998, J/img=0.008171160360102422, samples=2
+[INFO] Saturated energy: power=180.655, J/img=0.008233621062298744, samples=2
+[INFO] Saturated energy: power=187.705, J/img=0.009598736321045595, samples=2
 
 [INFO] === Measurement rep 7/10 ===
        -> Evaluating Baseline
 [INFO] Starting accuracy and energy evaluation (warmup pass first)...
-[INFO] Evaluation complete: acc=0.9841, power=90.49W, energy=198.71J, time=2.20s
+[INFO] Evaluation complete: acc=0.9840, power=74.10W, energy=204.70J, time=2.76s
        -> Evaluating Original After Finetuning
 [INFO] Starting accuracy and energy evaluation (warmup pass first)...
-[INFO] Evaluation complete: acc=0.9990, power=91.90W, energy=200.99J, time=2.19s
+[INFO] Evaluation complete: acc=0.9991, power=78.98W, energy=216.08J, time=2.74s
        -> Evaluating Unstructured Pruned Model
 [INFO] Starting accuracy and energy evaluation (warmup pass first)...
-[INFO] Evaluation complete: acc=0.9851, power=103.27W, energy=227.04J, time=2.20s
+[INFO] Evaluation complete: acc=0.9862, power=68.86W, energy=188.11J, time=2.73s
        -> Evaluating Collapsed Model
 [INFO] Starting accuracy and energy evaluation (warmup pass first)...
-[INFO] Evaluation complete: acc=1.0000, power=97.44W, energy=216.19J, time=2.22s
-[INFO] Saturated energy: power=167.78, J/img=0.006598091421114042, samples=2
-[INFO] Saturated energy: power=163.425, J/img=0.006407169245718287, samples=2
-[INFO] Saturated energy: power=169.81, J/img=0.007946571693201327, samples=2
+[INFO] Evaluation complete: acc=0.9999, power=88.55W, energy=253.05J, time=2.86s
+[INFO] Saturated energy: power=207.54999999999998, J/img=0.00957837198200354, samples=3
+[INFO] Saturated energy: power=208.90333333333334, J/img=0.00961504693673707, samples=3
+[INFO] Saturated energy: power=172.925, J/img=0.008823551258900771, samples=2
 
 [INFO] === Measurement rep 8/10 ===
        -> Evaluating Baseline
 [INFO] Starting accuracy and energy evaluation (warmup pass first)...
-[INFO] Evaluation complete: acc=0.9835, power=119.26W, energy=260.83J, time=2.19s
+[INFO] Evaluation complete: acc=0.9833, power=80.87W, energy=229.73J, time=2.84s
        -> Evaluating Original After Finetuning
 [INFO] Starting accuracy and energy evaluation (warmup pass first)...
-[INFO] Evaluation complete: acc=0.9991, power=140.73W, energy=300.74J, time=2.14s
+[INFO] Evaluation complete: acc=0.9991, power=74.11W, energy=210.04J, time=2.83s
        -> Evaluating Unstructured Pruned Model
 [INFO] Starting accuracy and energy evaluation (warmup pass first)...
-[INFO] Evaluation complete: acc=0.9849, power=149.96W, energy=326.80J, time=2.18s
+[INFO] Evaluation complete: acc=0.9850, power=79.74W, energy=220.87J, time=2.77s
        -> Evaluating Collapsed Model
 [INFO] Starting accuracy and energy evaluation (warmup pass first)...
-[INFO] Evaluation complete: acc=0.9999, power=163.96W, energy=360.92J, time=2.20s
-[INFO] Saturated energy: power=161.515, J/img=0.00633536730300506, samples=2
-[INFO] Saturated energy: power=152.135, J/img=0.005957966129996325, samples=2
-[INFO] Saturated energy: power=167.245, J/img=0.007856888556464886, samples=2
+[INFO] Evaluation complete: acc=0.9999, power=72.39W, energy=200.09J, time=2.76s
+[INFO] Saturated energy: power=172.255, J/img=0.00796151002036298, samples=2
+[INFO] Saturated energy: power=200.40666666666667, J/img=0.009193763411170695, samples=3
+[INFO] Saturated energy: power=164.165, J/img=0.008402848875047275, samples=2
 
 [INFO] === Measurement rep 9/10 ===
        -> Evaluating Baseline
 [INFO] Starting accuracy and energy evaluation (warmup pass first)...
-[INFO] Evaluation complete: acc=0.9842, power=130.42W, energy=283.41J, time=2.17s
+[INFO] Evaluation complete: acc=0.9844, power=90.16W, energy=261.91J, time=2.90s
        -> Evaluating Original After Finetuning
 [INFO] Starting accuracy and energy evaluation (warmup pass first)...
-[INFO] Evaluation complete: acc=0.9992, power=102.06W, energy=222.31J, time=2.18s
+[INFO] Evaluation complete: acc=0.9990, power=99.74W, energy=284.72J, time=2.85s
        -> Evaluating Unstructured Pruned Model
 [INFO] Starting accuracy and energy evaluation (warmup pass first)...
-[INFO] Evaluation complete: acc=0.9848, power=85.13W, energy=188.48J, time=2.21s
+[INFO] Evaluation complete: acc=0.9851, power=91.80W, energy=264.31J, time=2.88s
        -> Evaluating Collapsed Model
 [INFO] Starting accuracy and energy evaluation (warmup pass first)...
-[INFO] Evaluation complete: acc=1.0000, power=85.90W, energy=191.51J, time=2.23s
-[INFO] Saturated energy: power=190.20999999999998, J/img=0.0074535921090144175, samples=2
-[INFO] Saturated energy: power=164.365, J/img=0.006464025525763484, samples=2
-[INFO] Saturated energy: power=159.955, J/img=0.007542413178681663, samples=2
+[INFO] Evaluation complete: acc=0.9999, power=94.01W, energy=270.66J, time=2.88s
+[INFO] Saturated energy: power=211.58, J/img=0.009733100091215483, samples=3
+[INFO] Saturated energy: power=157.25, J/img=0.007454249984855482, samples=2
+[INFO] Saturated energy: power=157.335, J/img=0.008040696812170716, samples=2
 
 [INFO] === Measurement rep 10/10 ===
        -> Evaluating Baseline
 [INFO] Starting accuracy and energy evaluation (warmup pass first)...
-[INFO] Evaluation complete: acc=0.9840, power=87.07W, energy=191.55J, time=2.20s
+[INFO] Evaluation complete: acc=0.9845, power=80.34W, energy=221.76J, time=2.76s
        -> Evaluating Original After Finetuning
 [INFO] Starting accuracy and energy evaluation (warmup pass first)...
-[INFO] Evaluation complete: acc=0.9987, power=95.94W, energy=208.66J, time=2.17s
+[INFO] Evaluation complete: acc=0.9989, power=76.32W, energy=211.30J, time=2.77s
        -> Evaluating Unstructured Pruned Model
 [INFO] Starting accuracy and energy evaluation (warmup pass first)...
-[INFO] Evaluation complete: acc=0.9851, power=91.47W, energy=199.39J, time=2.18s
+[INFO] Evaluation complete: acc=0.9850, power=77.80W, energy=215.59J, time=2.77s
        -> Evaluating Collapsed Model
 [INFO] Starting accuracy and energy evaluation (warmup pass first)...
-[INFO] Evaluation complete: acc=0.9999, power=96.34W, energy=216.87J, time=2.25s
-[INFO] Saturated energy: power=166.01500000000001, J/img=0.006523488727767058, samples=2
-[INFO] Saturated energy: power=164.935, J/img=0.006474924530548108, samples=2
-[INFO] Saturated energy: power=165.525, J/img=0.007787630205192337, samples=2
+[INFO] Evaluation complete: acc=0.9999, power=72.49W, energy=198.23J, time=2.73s
+[INFO] Saturated energy: power=165.03, J/img=0.007725705701511266, samples=2
+[INFO] Saturated energy: power=198.34666666666666, J/img=0.00902010954288459, samples=3
+[INFO] Saturated energy: power=182.875, J/img=0.009406414232216775, samples=2
 [INFO] Measuring dataloader floor (no forward passes)...
-[INFO] Loader floor: time=1.82s, energy=150.90J
-[RESULT] Accuracy Original:     0.9991 (test 0.8862) | Power: 82.93W | Energy: 180.83J
-[RESULT] Accuracy Before (anchor): 0.9848 (test 0.8619)
-[RESULT] Accuracy Unstructured: 0.9851 (test 0.8640) | Power: 86.59W | Energy: 188.92J
-[RESULT] Accuracy Collapsed:    1.0000 (test 0.8840) | Power: 87.70W | Energy: 202.68J
+[INFO] Loader floor: time=2.39s, energy=133.90J
+[RESULT] Accuracy Original:     0.9989 (test 0.8863) | Power: 77.53W | Energy: 220.17J
+[RESULT] Accuracy Before (anchor): 0.9834 (test 0.8617)
+[RESULT] Accuracy Unstructured: 0.9851 (test 0.8641) | Power: 94.41W | Energy: 264.96J
+[RESULT] Accuracy Collapsed:    0.9999 (test 0.8837) | Power: 74.18W | Energy: 207.31J
 [INFO] 10 measurement reps completed; full per-rep values are rows in the CSV.
-[RESULT] Original     FLOPs=4.825e+10 | latency=19.93 ms/batch | throughput=25694.0 img/s | peak_mem=1551.2 MiB | feature_maps=1657.7 MiB
-[RESULT] Unstructured FLOPs=4.825e+10 | latency=19.92 ms/batch | throughput=25703.6 img/s | peak_mem=1551.2 MiB | feature_maps=1657.7 MiB
-[RESULT] Collapsed    FLOPs=3.808e+10 | latency=23.67 ms/batch | throughput=21628.3 img/s | peak_mem=1371.3 MiB | feature_maps=1556.0 MiB
+[RESULT] Original     FLOPs=4.825e+10 | latency=27.18 ms/batch | throughput=18838.3 img/s | peak_mem=1551.3 MiB | feature_maps=1657.7 MiB
+[RESULT] Unstructured FLOPs=4.825e+10 | latency=27.60 ms/batch | throughput=18548.2 img/s | peak_mem=1551.3 MiB | feature_maps=1657.7 MiB
+[RESULT] Collapsed    FLOPs=3.808e+10 | latency=30.33 ms/batch | throughput=16878.2 img/s | peak_mem=1371.3 MiB | feature_maps=1556.0 MiB
 [RESULT] FLOPs Unstructured (theoretical/effective, kept for back-compat): 2.72e+10
 [RESULT] Storage (state_dict MiB): original=79.7, unstructured=79.7, collapsed=45.0
 
@@ -260,9 +260,9 @@ CIFAR-10 data shape:  torch.Size([512, 3, 32, 32])
 [INFO] Feature extraction batch 8/10
 [INFO] Feature extraction batch 9/10
 [INFO] Feature extraction batch 10/10
-[INFO] Feature extraction complete: shape=(5120, 2048), time=5.93s
+[INFO] Feature extraction complete: shape=(5120, 2048), time=3.65s
 [INFO] Computing CKA: features_x=(5120, 2048), features_y=(5120, 2048)
-[INFO] CKA complete: score=1.000000, time=4.19s
+[INFO] CKA complete: score=1.000000, time=4.86s
 [INFO] CKA self-check (expect ~1.0): 1.000000
 [INFO] Extracting features from 10 batches (Classifier-free extraction, quant=False)...
 [INFO] Feature extraction batch 1/10
@@ -275,7 +275,7 @@ CIFAR-10 data shape:  torch.Size([512, 3, 32, 32])
 [INFO] Feature extraction batch 8/10
 [INFO] Feature extraction batch 9/10
 [INFO] Feature extraction batch 10/10
-[INFO] Feature extraction complete: shape=(5120, 2048), time=4.07s
+[INFO] Feature extraction complete: shape=(5120, 2048), time=13.57s
 [INFO] Extracting features from 10 batches (Classifier-free extraction, quant=False)...
 [INFO] Feature extraction batch 1/10
 [INFO] Feature extraction batch 2/10
@@ -287,11 +287,11 @@ CIFAR-10 data shape:  torch.Size([512, 3, 32, 32])
 [INFO] Feature extraction batch 8/10
 [INFO] Feature extraction batch 9/10
 [INFO] Feature extraction batch 10/10
-[INFO] Feature extraction complete: shape=(5120, 2048), time=1.70s
+[INFO] Feature extraction complete: shape=(5120, 2048), time=2.25s
 [INFO] Computing CKA: features_x=(5120, 2048), features_y=(5120, 2048)
-[INFO] CKA complete: score=0.696759, time=2.20s
+[INFO] CKA complete: score=0.697239, time=2.49s
 [INFO] Computing CKA: features_x=(5120, 2048), features_y=(5120, 2048)
-[INFO] CKA complete: score=0.175527, time=0.52s
+[INFO] CKA complete: score=0.175774, time=1.96s
 
 [INFO] Evaluating Adversarial Robustness...
 [INFO] Running FGSM attack (epsilon=0.005, quant=False)...
@@ -301,43 +301,43 @@ CIFAR-10 data shape:  torch.Size([512, 3, 32, 32])
 [INFO] Running PGD attack (epsilon=0.005, quant=False)...
        -> original Accuracy: 0.7617
        -> unstructured Accuracy: 0.7656
-       -> collapsed Accuracy: 0.8105
+       -> collapsed Accuracy: 0.8066
 [INFO] Running FGSM attack (epsilon=0.01, quant=False)...
-       -> original Accuracy: 0.6855
+       -> original Accuracy: 0.6836
        -> unstructured Accuracy: 0.6914
        -> collapsed Accuracy: 0.7051
 [INFO] Running PGD attack (epsilon=0.01, quant=False)...
        -> original Accuracy: 0.6582
        -> unstructured Accuracy: 0.6660
-       -> collapsed Accuracy: 0.6797
+       -> collapsed Accuracy: 0.6816
 [INFO] Running FGSM attack (epsilon=0.02, quant=False)...
-       -> original Accuracy: 0.5098
+       -> original Accuracy: 0.5137
        -> unstructured Accuracy: 0.5078
-       -> collapsed Accuracy: 0.5449
+       -> collapsed Accuracy: 0.5430
 [INFO] Running PGD attack (epsilon=0.02, quant=False)...
        -> original Accuracy: 0.4043
-       -> unstructured Accuracy: 0.4023
+       -> unstructured Accuracy: 0.4062
        -> collapsed Accuracy: 0.4355
 [INFO] Running FGSM attack (epsilon=0.03, quant=False)...
        -> original Accuracy: 0.4102
        -> unstructured Accuracy: 0.3809
-       -> collapsed Accuracy: 0.4512
+       -> collapsed Accuracy: 0.4551
 [INFO] Running PGD attack (epsilon=0.03, quant=False)...
        -> original Accuracy: 0.2012
-       -> unstructured Accuracy: 0.1797
+       -> unstructured Accuracy: 0.1816
        -> collapsed Accuracy: 0.2324
 [INFO] Running FGSM attack (epsilon=0.05, quant=False)...
-       -> original Accuracy: 0.2559
-       -> unstructured Accuracy: 0.1973
+       -> original Accuracy: 0.2480
+       -> unstructured Accuracy: 0.1992
        -> collapsed Accuracy: 0.2715
 [INFO] Running PGD attack (epsilon=0.05, quant=False)...
        -> original Accuracy: 0.0449
        -> unstructured Accuracy: 0.0312
-       -> collapsed Accuracy: 0.0586
+       -> collapsed Accuracy: 0.0625
 
 [INFO] Full analysis: calibration (ECE/MCE), OOD AUROC, corruptions...
 [INFO] OOD source: cifar100 test split (SVHN not staged)
-       -> OOD AUROC original: 0.7945
+       -> OOD AUROC original: 0.7946
        -> OOD AUROC unstructured: 0.8006
        -> OOD AUROC collapsed: 0.8041
 [INFO] Appended 30 rows to robustness_curves_cka_results_XceptionNet_Cifar10_pre100_post300.csv
@@ -358,7 +358,7 @@ CIFAR-10 data shape:  torch.Size([512, 3, 32, 32])
 [DEBUG] XceptionNet successfully initialized WITH one_batch.
 [INFO] Loading weights: ../Tranfer/XceptionNet_Cifar10_None_epochs300_pretrain100/checkpoints/final_JF_Control.pt
 [INFO] Checkpoint extracted. Candidate state dict keys: 276
-[INFO] Weights loaded in 1.29s
+[INFO] Weights loaded in 0.67s
 
 [INFO] BN running stats recalibrated over 100 batches (40 BN layers).
 [INFO] Loading original post-finetuning model...
@@ -372,7 +372,7 @@ CIFAR-10 data shape:  torch.Size([512, 3, 32, 32])
 [DEBUG] XceptionNet successfully initialized WITH one_batch.
 [INFO] Loading weights: ../Tranfer/XceptionNet_Cifar10_None_epochs300_pretrain100/checkpoints/final_JF_Control_Continuted.pt
 [INFO] Checkpoint extracted. Candidate state dict keys: 276
-[INFO] Weights loaded in 1.31s
+[INFO] Weights loaded in 0.25s
 
 [INFO] BN running stats recalibrated over 100 batches (40 BN layers).
 [INFO] Loading whole collapsed model artifact...
@@ -393,7 +393,7 @@ CIFAR-10 data shape:  torch.Size([512, 3, 32, 32])
 [DEBUG] XceptionNet successfully initialized WITH one_batch.
 [INFO] Loading weights: ../Tranfer/XceptionNet_Cifar10_None_epochs300_pretrain100/checkpoints/final_JF_Unstructured_IMP_post300.pt
 [INFO] Checkpoint extracted. Candidate state dict keys: 276
-[INFO] Weights loaded in 0.85s
+[INFO] Weights loaded in 0.58s
 
 
 [INFO] Evaluating model accuracy, power draw, and energy consumption (10 rep(s))...
@@ -506,180 +506,6 @@ CIFAR-10 data shape:  torch.Size([512, 3, 32, 32])
 /old_Users/jgafur/LTH/manuscript/Transfer2/utils.py:1344: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
   with torch.cuda.amp.autocast():
 /old_Users/jgafur/LTH/manuscript/Transfer2/utils.py:1356: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
-  with torch.cuda.amp.autocast():
-/old_Users/jgafur/LTH/manuscript/Transfer2/utils.py:300: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
-  with torch.cuda.amp.autocast():
-/old_Users/jgafur/LTH/manuscript/Transfer2/utils.py:313: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
-  with torch.cuda.amp.autocast():
-/old_Users/jgafur/LTH/manuscript/Transfer2/utils.py:328: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
-  with torch.cuda.amp.autocast():
-/old_Users/jgafur/LTH/manuscript/Transfer2/utils.py:300: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
-  with torch.cuda.amp.autocast():
-/old_Users/jgafur/LTH/manuscript/Transfer2/utils.py:313: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
-  with torch.cuda.amp.autocast():
-/old_Users/jgafur/LTH/manuscript/Transfer2/utils.py:328: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
-  with torch.cuda.amp.autocast():
-/old_Users/jgafur/LTH/manuscript/Transfer2/utils.py:300: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
-  with torch.cuda.amp.autocast():
-/old_Users/jgafur/LTH/manuscript/Transfer2/utils.py:313: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
-  with torch.cuda.amp.autocast():
-/old_Users/jgafur/LTH/manuscript/Transfer2/utils.py:328: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
-  with torch.cuda.amp.autocast():
-/old_Users/jgafur/LTH/manuscript/Transfer2/utils.py:300: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
-  with torch.cuda.amp.autocast():
-/old_Users/jgafur/LTH/manuscript/Transfer2/utils.py:313: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
-  with torch.cuda.amp.autocast():
-/old_Users/jgafur/LTH/manuscript/Transfer2/utils.py:328: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
-  with torch.cuda.amp.autocast():
-/old_Users/jgafur/LTH/manuscript/Transfer2/utils.py:1248: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
-  with torch.cuda.amp.autocast():
-/old_Users/jgafur/LTH/manuscript/Transfer2/utils.py:1283: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
-  with torch.cuda.amp.autocast():
-/old_Users/jgafur/LTH/manuscript/Transfer2/utils.py:1283: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
-  with torch.cuda.amp.autocast():
-/old_Users/jgafur/LTH/manuscript/Transfer2/utils.py:1344: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
-  with torch.cuda.amp.autocast():
-/old_Users/jgafur/LTH/manuscript/Transfer2/utils.py:1356: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
-  with torch.cuda.amp.autocast():
-/old_Users/jgafur/LTH/manuscript/Transfer2/utils.py:1248: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
-  with torch.cuda.amp.autocast():
-/old_Users/jgafur/LTH/manuscript/Transfer2/utils.py:1283: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
-  with torch.cuda.amp.autocast():
-/old_Users/jgafur/LTH/manuscript/Transfer2/utils.py:1283: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
-  with torch.cuda.amp.autocast():
-/old_Users/jgafur/LTH/manuscript/Transfer2/utils.py:1344: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
-  with torch.cuda.amp.autocast():
-/old_Users/jgafur/LTH/manuscript/Transfer2/utils.py:1356: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
-  with torch.cuda.amp.autocast():
-/old_Users/jgafur/LTH/manuscript/Transfer2/utils.py:1248: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
-  with torch.cuda.amp.autocast():
-/old_Users/jgafur/LTH/manuscript/Transfer2/utils.py:1283: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
-  with torch.cuda.amp.autocast():
-/old_Users/jgafur/LTH/manuscript/Transfer2/utils.py:1283: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
-  with torch.cuda.amp.autocast():
-/old_Users/jgafur/LTH/manuscript/Transfer2/utils.py:1344: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
-  with torch.cuda.amp.autocast():
-/old_Users/jgafur/LTH/manuscript/Transfer2/utils.py:1356: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
-  with torch.cuda.amp.autocast():
-/old_Users/jgafur/LTH/manuscript/Transfer2/utils.py:300: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
-  with torch.cuda.amp.autocast():
-/old_Users/jgafur/LTH/manuscript/Transfer2/utils.py:313: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
-  with torch.cuda.amp.autocast():
-/old_Users/jgafur/LTH/manuscript/Transfer2/utils.py:328: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
-  with torch.cuda.amp.autocast():
-/old_Users/jgafur/LTH/manuscript/Transfer2/utils.py:300: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
-  with torch.cuda.amp.autocast():
-/old_Users/jgafur/LTH/manuscript/Transfer2/utils.py:313: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
-  with torch.cuda.amp.autocast():
-/old_Users/jgafur/LTH/manuscript/Transfer2/utils.py:328: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
-  with torch.cuda.amp.autocast():
-/old_Users/jgafur/LTH/manuscript/Transfer2/utils.py:300: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
-  with torch.cuda.amp.autocast():
-/old_Users/jgafur/LTH/manuscript/Transfer2/utils.py:313: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
-  with torch.cuda.amp.autocast():
-/old_Users/jgafur/LTH/manuscript/Transfer2/utils.py:328: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
-  with torch.cuda.amp.autocast():
-/old_Users/jgafur/LTH/manuscript/Transfer2/utils.py:300: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
-  with torch.cuda.amp.autocast():
-/old_Users/jgafur/LTH/manuscript/Transfer2/utils.py:313: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
-  with torch.cuda.amp.autocast():
-/old_Users/jgafur/LTH/manuscript/Transfer2/utils.py:328: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
-  with torch.cuda.amp.autocast():
-/old_Users/jgafur/LTH/manuscript/Transfer2/utils.py:1248: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
-  with torch.cuda.amp.autocast():
-/old_Users/jgafur/LTH/manuscript/Transfer2/utils.py:1283: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
-  with torch.cuda.amp.autocast():
-/old_Users/jgafur/LTH/manuscript/Transfer2/utils.py:1283: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
-  with torch.cuda.amp.autocast():
-/old_Users/jgafur/LTH/manuscript/Transfer2/utils.py:1344: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
-  with torch.cuda.amp.autocast():
-/old_Users/jgafur/LTH/manuscript/Transfer2/utils.py:1356: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
-  with torch.cuda.amp.autocast():
-/old_Users/jgafur/LTH/manuscript/Transfer2/utils.py:1248: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
-  with torch.cuda.amp.autocast():
-/old_Users/jgafur/LTH/manuscript/Transfer2/utils.py:1283: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
-  with torch.cuda.amp.autocast():
-/old_Users/jgafur/LTH/manuscript/Transfer2/utils.py:1283: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
-  with torch.cuda.amp.autocast():
-/old_Users/jgafur/LTH/manuscript/Transfer2/utils.py:1344: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
-  with torch.cuda.amp.autocast():
-/old_Users/jgafur/LTH/manuscript/Transfer2/utils.py:1356: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
-  with torch.cuda.amp.autocast():
-/old_Users/jgafur/LTH/manuscript/Transfer2/utils.py:1248: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
-  with torch.cuda.amp.autocast():
-/old_Users/jgafur/LTH/manuscript/Transfer2/utils.py:1283: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
-  with torch.cuda.amp.autocast():
-/old_Users/jgafur/LTH/manuscript/Transfer2/utils.py:1283: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
-  with torch.cuda.amp.autocast():
-/old_Users/jgafur/LTH/manuscript/Transfer2/utils.py:1344: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
-  with torch.cuda.amp.autocast():
-/old_Users/jgafur/LTH/manuscript/Transfer2/utils.py:1356: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
-  with torch.cuda.amp.autocast():
-/old_Users/jgafur/LTH/manuscript/Transfer2/utils.py:300: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
-  with torch.cuda.amp.autocast():
-/old_Users/jgafur/LTH/manuscript/Transfer2/utils.py:313: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
-  with torch.cuda.amp.autocast():
-/old_Users/jgafur/LTH/manuscript/Transfer2/utils.py:328: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
-  with torch.cuda.amp.autocast():
-/old_Users/jgafur/LTH/manuscript/Transfer2/utils.py:300: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
-  with torch.cuda.amp.autocast():
-/old_Users/jgafur/LTH/manuscript/Transfer2/utils.py:313: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
-  with torch.cuda.amp.autocast():
-/old_Users/jgafur/LTH/manuscript/Transfer2/utils.py:328: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
-  with torch.cuda.amp.autocast():
-/old_Users/jgafur/LTH/manuscript/Transfer2/utils.py:300: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
-  with torch.cuda.amp.autocast():
-/old_Users/jgafur/LTH/manuscript/Transfer2/utils.py:313: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
-  with torch.cuda.amp.autocast():
-/old_Users/jgafur/LTH/manuscript/Transfer2/utils.py:328: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
-  with torch.cuda.amp.autocast():
-/old_Users/jgafur/LTH/manuscript/Transfer2/utils.py:300: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
-  with torch.cuda.amp.autocast():
-/old_Users/jgafur/LTH/manuscript/Transfer2/utils.py:313: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
-  with torch.cuda.amp.autocast():
-/old_Users/jgafur/LTH/manuscript/Transfer2/utils.py:328: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
-  with torch.cuda.amp.autocast():
-/old_Users/jgafur/LTH/manuscript/Transfer2/utils.py:1248: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
-  with torch.cuda.amp.autocast():
-/old_Users/jgafur/LTH/manuscript/Transfer2/utils.py:1283: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
-  with torch.cuda.amp.autocast():
-/old_Users/jgafur/LTH/manuscript/Transfer2/utils.py:1283: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
-  with torch.cuda.amp.autocast():
-/old_Users/jgafur/LTH/manuscript/Transfer2/utils.py:1344: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
-  with torch.cuda.amp.autocast():
-/old_Users/jgafur/LTH/manuscript/Transfer2/utils.py:1356: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
-  with torch.cuda.amp.autocast():
-/old_Users/jgafur/LTH/manuscript/Transfer2/utils.py:1248: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
-  with torch.cuda.amp.autocast():
-/old_Users/jgafur/LTH/manuscript/Transfer2/utils.py:1283: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
-  with torch.cuda.amp.autocast():
-/old_Users/jgafur/LTH/manuscript/Transfer2/utils.py:1283: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
-  with torch.cuda.amp.autocast():
-/old_Users/jgafur/LTH/manuscript/Transfer2/utils.py:1344: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
-  with torch.cuda.amp.autocast():
-/old_Users/jgafur/LTH/manuscript/Transfer2/utils.py:1356: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
-  with torch.cuda.amp.autocast():
-/old_Users/jgafur/LTH/manuscript/Transfer2/utils.py:1248: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
-  with torch.cuda.amp.autocast():
-/old_Users/jgafur/LTH/manuscript/Transfer2/utils.py:1283: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
-  with torch.cuda.amp.autocast():
-/old_Users/jgafur/LTH/manuscript/Transfer2/utils.py:1283: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
-  with torch.cuda.amp.autocast():
-/old_Users/jgafur/LTH/manuscript/Transfer2/utils.py:1344: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
-  with torch.cuda.amp.autocast():
-/old_Users/jgafur/LTH/manuscript/Transfer2/utils.py:1356: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
-  with torch.cuda.amp.autocast():
-/old_Users/jgafur/LTH/manuscript/Transfer2/utils.py:300: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
-  with torch.cuda.amp.autocast():
-/old_Users/jgafur/LTH/manuscript/Transfer2/utils.py:313: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
-  with torch.cuda.amp.autocast():
-/old_Users/jgafur/LTH/manuscript/Transfer2/utils.py:328: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
-  with torch.cuda.amp.autocast():
-/old_Users/jgafur/LTH/manuscript/Transfer2/utils.py:300: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
-  with torch.cuda.amp.autocast():
-/old_Users/jgafur/LTH/manuscript/Transfer2/utils.py:313: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
-  with torch.cuda.amp.autocast():
-/old_Users/jgafur/LTH/manuscript/Transfer2/utils.py:328: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
   with torch.cuda.amp.autocast():
 /old_Users/jgafur/LTH/manuscript/Transfer2/utils.py:300: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
   with torch.cuda.amp.autocast():
