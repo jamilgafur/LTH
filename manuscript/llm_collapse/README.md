@@ -15,11 +15,7 @@ before vs. after, and writes one row of the paper's comparison table
 
 The collapsing code lives in the `pyPrune` package (`../../pyPrune`); this
 folder is the experiment harness around it — span-selection heuristics,
-recovery training, evaluation, sweeps. Sibling folders:
-
-- `../Tranfer` — the same idea for CNNs (the original study);
-- `../llm_ablation` — the *application* side: removing a specific unwanted
-  behavior (a backdoor) from a model instead of shrinking it.
+recovery training, evaluation, sweeps.
 
 ## What one run does
 
@@ -57,7 +53,6 @@ $PY -m pip install datasets lm-eval   # held-out benchmarks (optional)
 ```bash
 $PY run_experiment.py --model toy-lm --span-policy variance --device cpu
 $PY -m pytest tests/ -q                                     # this study
-$PY -m pytest ../../tests/test_llm_collapse.py -q           # the pyPrune package
 ```
 
 **2. First real run** (GPU; downloads `opt-350m`):
@@ -105,8 +100,8 @@ with mean-merge.
 
 Spans are grouped by **activation similarity**: contiguous layers whose
 activation variances are within `--variance-tol` of their neighbor form one
-span (`--span-policy variance`, the default). The four scoring heuristics are
-ported from the CNN study (`../Tranfer`) and operate on hidden states:
+span (`--span-policy variance`, the default). The four scoring heuristics
+operate on hidden states:
 
 | metric | what it measures |
 |---|---|
@@ -210,5 +205,4 @@ model = collapse_only(model=model,
 - a user replacement class is installed via `collapse_only(..., replacement=...)`;
   its `forward` must accept/return what the replaced layers did (tuple-style
   OPT/GPT-NeoX layers included);
-- `remove_layers()` drops a span outright (used by the removal ablations in
-  `../llm_ablation`).
+- `remove_layers()` drops a span outright.
