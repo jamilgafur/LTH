@@ -95,6 +95,7 @@ def collapse_records(runs: Path):
             "model": cfg.get("model", "?"),
             "seed": cfg.get("seed", 42),
             "is_toy": is_toy(report, cfg),
+            "held_out": bool((d.get("eval_source") or {}).get("held_out")),
             "arm": arm,
             "span_policy": cfg.get("span_policy", ""),
             "variance_tol": cfg.get("variance_tol"),
@@ -117,17 +118,17 @@ def collapse_records(runs: Path):
 # ------------------------------------------------------------------ helpers
 
 def pick(records):
-    """Paper runs first; fall back to toy/smoke/demo runs when there are none."""
+    """Paper runs first; fall back to toy/non-paper runs when there are none."""
     if INCLUDE_TOY:
         return records
-    paper = [r for r in records if not r["is_toy"]]
+    paper = [r for r in records if not r["is_toy"] and r["held_out"]]
     return paper if paper else records
 
 
 def toy_note(*groups):
-    """True when everything shown came from toy runs."""
+    """True when everything shown is toy or not held out (non-paper runs)."""
     all_recs = [r for g in groups for r in g]
-    return bool(all_recs) and all(r["is_toy"] for r in all_recs)
+    return bool(all_recs) and all(r["is_toy"] or not r["held_out"] for r in all_recs)
 
 
 def mean_std(vals):
@@ -187,7 +188,7 @@ def fig1_quality_compression(recs, out_dir):
     ax.legend(fontsize=7)
     ax.grid(alpha=0.3)
     if toy_note(sel):
-        fig.suptitle("(toy runs)")
+        fig.suptitle("(toy / non-paper runs)")
     fig.tight_layout()
     save(fig, "fig1_quality_compression", out_dir)
 
@@ -216,7 +217,7 @@ def fig2_sensitivity(recs, out_dir):
     ax.legend(fontsize=8)
     ax.grid(alpha=0.3)
     if toy_note(sel):
-        fig.suptitle("(toy runs)")
+        fig.suptitle("(toy / non-paper runs)")
     fig.tight_layout()
     save(fig, "fig2_sensitivity", out_dir)
 
@@ -265,7 +266,7 @@ def fig3_speed_memory(recs, out_dir):
             bx.legend(fontsize=7)
 
     if toy_note(sel):
-        fig.suptitle("(toy runs)")
+        fig.suptitle("(toy / non-paper runs)")
     fig.tight_layout()
     save(fig, "fig3_speed_memory", out_dir)
 
@@ -294,7 +295,7 @@ def fig4_recovery(recs, out_dir):
     ax.legend(fontsize=7)
     ax.grid(alpha=0.3)
     if toy_note(sel):
-        fig.suptitle("(toy runs)")
+        fig.suptitle("(toy / non-paper runs)")
     fig.tight_layout()
     save(fig, "fig4_recovery", out_dir)
 

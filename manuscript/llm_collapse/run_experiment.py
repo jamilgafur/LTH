@@ -26,7 +26,7 @@ from config import RunConfig
 from model_io import load_corpus, load_model, resolve_device
 from evaluate import (benchmark, best_window, footprint, generate_samples,
                       layer_relevance, perplexity)
-from eval_benchmarks import load_heldout_texts, zero_shot
+from eval_benchmarks import held_out_flag, load_heldout_texts, zero_shot
 from finetune import finetune
 import wandb_utils
 from heuristics import analyze_spans, span_mergeable
@@ -113,6 +113,12 @@ def run(cfg: RunConfig) -> dict:
     # held-out evaluation: never the recovery corpus (see eval_benchmarks.py)
     eval_texts, eval_meta = load_heldout_texts(
         cfg.eval_source, cfg.eval_windows, cfg.eval_max_length, fallback=cfg.corpus)
+    eval_meta["held_out"] = held_out_flag(eval_meta, cfg.corpus)
+    if not eval_meta["held_out"]:
+        print(f"[eval] WARNING: eval corpus IS the recovery corpus "
+              f"({eval_meta.get('source')}) -- perplexity will measure "
+              "memorization; paper tables exclude this run (use "
+              "--eval-source wikitext2 for citable numbers)")
     prompts = [t[:40] for t in texts[:2]]
     metrics = {"config": cfg.to_dict(), "load": load_report,
                "eval_source": eval_meta}

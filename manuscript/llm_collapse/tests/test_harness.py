@@ -14,7 +14,7 @@ from config import RunConfig
 import run_experiment
 from evaluate import benchmark
 from model_io import load_model
-from eval_benchmarks import load_heldout_texts, run_benchmarks
+from eval_benchmarks import held_out_flag, load_heldout_texts, run_benchmarks
 
 CORPUS = str(HERE.parents[1] / "data" / "corpus.txt")
 
@@ -82,3 +82,15 @@ def test_heldout_local_source_and_skips():
                            max_length=16, tasks=[])
     assert bench["heldout"]["ppl"] > 0
     assert "skipped" in bench["zero_shot"]  # no tasks requested
+
+
+def test_held_out_flag_excludes_recovery_corpus(tmp_path):
+    """Perplexity on the recovery corpus is memorization -- not citable."""
+    corpus = tmp_path / "corpus.txt"
+    corpus.write_text("the recovery text " * 20)
+    other = tmp_path / "heldout.txt"
+    other.write_text("unseen text " * 20)
+    assert held_out_flag({"source": "wikitext2"}, str(corpus))
+    assert held_out_flag({"source": f"local:{other}"}, str(corpus))
+    assert not held_out_flag({"source": f"local:{corpus}"}, str(corpus))
+    assert not held_out_flag({}, str(corpus))  # unrecorded provenance: not citable

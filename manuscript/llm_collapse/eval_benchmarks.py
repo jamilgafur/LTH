@@ -64,6 +64,19 @@ def load_heldout_texts(source: str = "wikitext2", windows: int = 256,
     return texts, meta
 
 
+def held_out_flag(meta: dict, recovery_corpus: str) -> bool:
+    """True when the eval windows do NOT come from the recovery corpus.
+    Evaluating on the text the recovery training just fit measures
+    memorization, so paper tables must only cite held-out runs. Unknown
+    provenance counts as not held-out."""
+    src = str(meta.get("source", ""))
+    if not src:
+        return False
+    return not (src.startswith("local:")
+                and Path(src[len("local:"):]).resolve()
+                == Path(recovery_corpus).resolve())
+
+
 def perplexity(model, tokenizer, texts: Sequence[str], max_length: int = 512
                ) -> Dict[str, float]:
     """Mean next-token NLL / perplexity over the held-out windows."""

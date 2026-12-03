@@ -213,12 +213,18 @@ Once inside, run the pruning and study scripts as described above.
 
 Each study has its own README with install/usage instructions.
 
+The full paper pipeline for each LLM study (all comparison arms, 3 seeds,
+held-out benchmarks, figures and tables with a provenance manifest) runs with
+one command per study: `bash manuscript/llm_collapse/run_paper.sh` and
+`bash manuscript/llm_ablation/run_paper.sh` — each folder is a self-contained
+project with its own `REPRODUCE.md`.
+
 ## Metrics
 
 Pruning tracks sparsity, loss, accuracy, gradients and optimizer state (saved
-to `pruning_metrics.json`). The collapse studies track perplexity, parameter
-count, model size and forward latency before/after (see each study's
-`report.json`).
+to `pruning_metrics.json`). The collapse studies track held-out perplexity
+(WikiText-2), zero-shot accuracy, parameter count, model size and forward
+latency before/after (see each study's `report.json` / `metrics.json`).
 
 ## Logging
 

@@ -87,6 +87,8 @@ python eval_benchmarks.py --model-path /path/to/hf-checkpoint
 - toy model runs are random-init: they validate the pipeline, not the science;
   `compare_table.py` and the figures exclude them (`--include-toy` plots).
 - runs written before the eval split measure ppl on the calibration corpus;
-  the current pipeline measures on held-out data (`eval_source` records which).
+  the current pipeline measures on held-out data (`eval_source` records which)
+  and **excludes** non-held-out runs from `comparison_table.md` and the
+  `paper_assets/` figures, so a memorized ppl can never reach the paper.
 - quantized (4/8-bit) checkpoints are not supported: merge first, quantize
   after.

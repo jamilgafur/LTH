@@ -1,27 +1,36 @@
 #!/usr/bin/env python
-# compare_table.py -- one markdown table over every complete run of this
-# study: compression (params/size) and resource savings (forward time) against
-# the quality damage (perplexity before/after recovery training). Runs of the
-# same (model, arm) across seeds are aggregated as mean±std.
+# compare_table.py -- one markdown table over every complete, *citable* run of
+# this study: compression (params/size) and resource savings (forward time)
+# against the quality damage (perplexity before/after recovery training). Runs
+# of the same (model, arm) across seeds are aggregated as mean±std.
 #
 # Usage: ../../.env/bin/python compare_table.py [--out comparison_table.md]
-# Smoke/demo/toy rows are skipped; they are test scaffolding, not comparisons.
-# `ppl` is held-out perplexity (WikiText-2 or a recorded fallback; see each
-# run's eval_source). `Δ HS acc` is the HellaSwag zero-shot accuracy change
-# (mean over seeds) when lm-eval-harness was available.
+# Toy/smoke/demo runs, runs whose perplexity is NOT held out (evaluated on the
+# recovery corpus -- memorization, not quality), and runs where nothing was
+# actually collapsed are skipped and counted in the output footnote.
+# `Δ HS acc` is the HellaSwag zero-shot accuracy change (mean over seeds) when
+# lm-eval-harness was available.
 import argparse
 import json
 import statistics
 from pathlib import Path
+from typing import Optional
 
 HERE = Path(__file__).resolve().parent
 COLUMNS = ["model", "arm", "seeds", "ppl_before", "ppl_after",
            "delta_ppl", "delta_hs", "params_saved", "size_saved", "fwd_ms_saved"]
 
 
-def _skip(path: Path, cfg: dict) -> bool:
-    return (cfg["model"].startswith("toy")
-            or path.parent.name.startswith(("smoke", "demo")))
+def _paper_row(path: Path, d: dict) -> Optional[str]:
+    """None when the run belongs in the paper table; otherwise the reason not."""
+    cfg = d["config"]
+    if cfg["model"].startswith("toy") or path.parent.name.startswith(("smoke", "demo")):
+        return "toy/smoke scaffolding"
+    if not (d.get("eval_source") or {}).get("held_out"):
+        return "perplexity not held out (eval on the recovery corpus or unrecorded)"
+    if not d.get("collapse", {}).get("layers_collapsed"):
+        return "no layers were actually collapsed"
+    return None
 
 
 def _hs_acc(state: dict) -> float:
@@ -32,10 +41,12 @@ def _hs_acc(state: dict) -> float:
 
 
 def collapse_rows(runs: Path):
-    rows = []
+    rows, skips = [], {}
     for report in sorted(runs.glob("*/report.json")):
         d = json.loads(report.read_text())
-        if _skip(report, d["config"]):
+        reason = _paper_row(report, d)
+        if reason:
+            skips[reason] = skips.get(reason, 0) + 1
             continue
         fp, rr = d["baseline"]["footprint"], d["resource_reduction"]
         zs = d.get("zero_shot") or {}
@@ -55,7 +66,9 @@ def collapse_rows(runs: Path):
             "size_saved": rr["size_mb"],
             "fwd_ms_saved": rr["forward_ms"],
         })
-    return rows
+    for reason, n in sorted(skips.items()):
+        print(f"[compare_table] excluded {n} run(s): {reason}")
+    return rows, skips
 
 
 def aggregate(rows):
@@ -81,7 +94,7 @@ def example_sections(after_key: str, globpat: str, runs: Path, limit: int = 220)
     out, seen = [], set()
     for path in sorted(runs.glob(globpat)):
         d = json.loads(path.read_text())
-        if _skip(path, d["config"]):
+        if _paper_row(path, d):
             continue
         key = (d["config"]["model"], path.parent.name.rsplit("_s", 1)[0])
         if key in seen:
@@ -129,8 +142,10 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument("--out", default=str(HERE / "comparison_table.md"))
     args = p.parse_args()
-    rows = collapse_rows(HERE / "runs")
-    assert rows, "no complete runs found -- run the sweep first"
+    rows, skips = collapse_rows(HERE / "runs")
+    if not rows:
+        print("[compare_table] no citable runs yet -- run the sweep first "
+              "(bash run_paper.sh --slurm)")
     assert all(r["params_saved"] >= 0 for r in rows), "negative savings?"
     agg_rows = aggregate(rows)
     table = render(agg_rows)
@@ -138,13 +153,19 @@ def main():
     body = (table + "\n\n## Example outputs\n\nSame prompt through the model "
             "before and after compression + recovery training.\n\n"
             + "\n\n".join(examples))
+    footnote = ""
+    if skips:
+        footnote = ("\n\n_" + str(sum(skips.values())) + " run(s) excluded: "
+                    + "; ".join(f"{n} x {r}" for r, n in sorted(skips.items()))
+                    + "._\n")
     Path(args.out).write_text(
         "# Compression and resource savings\n\n"
-        "Perplexity is measured on the held-out evaluation corpus after "
-        "recovery training (each run's `eval_source` names it); multi-seed "
+        "Perplexity is measured on the **held-out** evaluation corpus after "
+        "recovery training (each run's `eval_source` names it); runs that "
+        "evaluated on the recovery corpus are excluded. Multi-seed "
         "cells are mean±std. `Δ HS acc` is the HellaSwag zero-shot accuracy "
         "change. `fwd ms saved` is measured on the same hardware per model.\n\n"
-        + body + "\n")
+        + body + footnote + "\n")
     print(f"{len(agg_rows)} arms ({len(rows)} runs) -> {args.out}\n")
     print(table)
 

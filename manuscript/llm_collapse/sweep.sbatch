@@ -19,6 +19,10 @@ set -euo pipefail
 cd "$SLURM_SUBMIT_DIR"
 mkdir -p logs
 
+# persistent HF cache on shared home: the cluster default (/dev/shm/...) is
+# node-local RAM and re-downloads every job
+export HF_HOME="${HF_HOME:-$HOME/hf_cache}"
+
 PY=${PYTHON:-../../.env/bin/python}
 
 ARGS=(

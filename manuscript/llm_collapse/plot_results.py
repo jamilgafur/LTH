@@ -22,6 +22,7 @@ def collect(runs_dir: Path):
             "model": cfg["model"],
             "policy": cfg["span_policy"],
             "merge": cfg["merge"],
+            "held_out": bool((data.get("eval_source") or {}).get("held_out")),
             "spans": str(spans),
             "n_spans": len(spans),
             "layers_collapsed": data["collapse"].get("layers_collapsed", 0),
@@ -61,8 +62,14 @@ def main():
     print(f"[csv] {csv_path} ({len(rows)} runs)")
 
     fig, ax = plt.subplots(figsize=(6, 4))
-    for merge in sorted({r["merge"] for r in rows}):
-        sel = [r for r in rows if r["merge"] == merge]
+    # the trade-off figure only shows runs with held-out perplexity -- a delta
+    # measured on the recovery corpus is memorization, not quality
+    plot_rows = [r for r in rows if r["held_out"]]
+    if not plot_rows:
+        print("[plot] no held-out runs -- skipping trade-off plot")
+        return
+    for merge in sorted({r["merge"] for r in plot_rows}):
+        sel = [r for r in plot_rows if r["merge"] == merge]
         ax.scatter([r["param_reduction"] for r in sel],
                    [r["delta_ppl"] for r in sel], label=merge)
         for r in sel:
