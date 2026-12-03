@@ -219,31 +219,37 @@ def process_checkpoint(model_before_path, checkpoints, args, device, quant=False
         # borrowed scorerall before: keep derived baselines (IMP/structural) in the default universe
         checkpoint_dir = checkpoint_dir.replace("_scorerall", "")
     qs = ""  # PTQ: IMP/structural baselines are shared across fp32/fp16 — quant converts at measurement time
-    unstructured_ckpt_path = os.path.join(checkpoint_dir, f"final_JF_Unstructured_IMP{qs}_post{imp_epochs}.pt")
+    ckpt_stem = f"final_JF_Unstructured_IMP{qs}_post{imp_epochs}"
 
-    # IMP retrains from the (inherited) 'before' model -> scorer-independent:
-    # copy a finished artifact from the default universe instead of retraining.
-    inherit_from_default_universe(unstructured_ckpt_path)
+    # IMP lottery-ticket sweep: level 0 trains at the collapse-matched sparsity
+    # (an existing artifact is reused, not retrained), then IMP keeps going in
+    # --imp-sweep-step increments until accuracy collapses. The deepest surviving
+    # level is the model measured below — IMP is never handicapped at the
+    # matched sparsity. Finished levels persist as `*_sp{XX}.pt` artifacts.
+    unstructured_pruning_model, unstructured_sparsity, imp_sweep_rows = run_imp_lottery(
+        model_before=model_before,
+        train_loader=train_loader,
+        test_loader=test_loader,
+        device=device,
+        epochs=imp_epochs,
+        checkpoint_dir=checkpoint_dir,
+        ckpt_stem=ckpt_stem,
+        target_sparsity=float(target_sparsity),
+        power_interval=args.power_interval,
+        sweep_step=args.imp_sweep_step,
+        collapse_drop=args.imp_collapse_drop,
+    )
+    unstructured_pruning_model.to("cpu")
+    torch.cuda.empty_cache()
 
-    if os.path.exists(unstructured_ckpt_path):
-        print(f"[INFO] Loading existing IMP unstructured checkpoint: {unstructured_ckpt_path}")
-        unstructured_base, _, _, _ = initialize_architecture(model_name, dataset_name)
-        unstructured_pruning_model = load_weights(unstructured_base, unstructured_ckpt_path, device)
-        unstructured_pruning_model.to("cpu")
-    else:
-        print("[INFO] IMP checkpoint not found. Starting on-the-fly finetuning...")
-        unstructured_clone = deepcopy(model_before)
-        unstructured_pruning_model = train_imp(
-            model=unstructured_clone,
-            train_loader=train_loader,
-            device=device,
-            epochs=imp_epochs,
-            target_sparsity=float(target_sparsity),
-            save_path=unstructured_ckpt_path,
-            power_interval=args.power_interval
-        )
-        unstructured_pruning_model.to("cpu")
-        torch.cuda.empty_cache()
+    if not quant:  # the sweep trains fp32; write the curve once per run, not per precision
+        sweep_stem = os.path.splitext(os.path.basename(args.output))[0]
+        sweep_rows = [{"model": model_name, "dataset": dataset_name,
+                       "pre_epochs": parse_epoch_tokens(model_before_path)[1],
+                       "post_epochs": imp_epochs, **r} for r in imp_sweep_rows]
+        _append_long_csv(f"imp_sweep_{sweep_stem}.csv", sweep_rows,
+                         ["model", "dataset", "pre_epochs", "post_epochs",
+                          "sparsity", "acc_test", "chosen"])
 
     # 5b. Structural (L1 filter pruning) comparator retired: its artifacts measured
     #     at chance on both splits across configs (comparator training never learned),
@@ -339,7 +345,7 @@ def process_checkpoint(model_before_path, checkpoints, args, device, quant=False
     flops_collapsed = b0["collapsed"]["flops"]
     # IMP zeroes weights but keeps the dense graph: measured FLOPs should ~match the
     # original. flops_unstructured keeps the old theoretical column for back-compat.
-    flops_unstructured = (flops_original * (1.0 - float(target_sparsity))
+    flops_unstructured = (flops_original * (1.0 - float(unstructured_sparsity))
                           if flops_original is not None else None)
 
     for bench_name, bench in b0.items():
@@ -581,6 +587,9 @@ def process_checkpoint(model_before_path, checkpoints, args, device, quant=False
             "storage_mb_collapsed": storage_mb["collapsed"],
             "cka_unstructured": cka_unstructured,
             "cka_collapsed": cka_collapsed,
+            # Sparsity of the IMP lottery ticket measured as `unstructured`
+            # (the deepest sweep level that held the matched-level accuracy).
+            "sparsity_unstructured": unstructured_sparsity,
             # Structural L1 baseline (None/NaN when torch-pruning is unavailable)
             "acc_structural": acc_s,
             "acc_test_structural": att_s,
@@ -672,6 +681,13 @@ def main():
                              "(see the 'rep' column); deterministic steps (CKA, adversarial, "
                              "calibration) run once. Use ~10 so plot-side medians can reject "
                              "noisy power samples. Default 1 keeps historical behavior.")
+    parser.add_argument("--imp-sweep-step", type=float, default=0.05,
+                        help="Sparsity increment of the IMP lottery-ticket sweep beyond the "
+                             "collapse-matched level (default: 0.05).")
+    parser.add_argument("--imp-collapse-drop", type=float, default=0.02,
+                        help="Test-accuracy drop from the collapse-matched level that counts as "
+                             "IMP collapse (fraction: 0.02 = 2pp). The deepest level above it is "
+                             "the lottery ticket measured downstream (default: 0.02).")
     args = parser.parse_args()
 
     total_start_time = time.time()
