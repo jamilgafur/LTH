@@ -239,7 +239,7 @@ def process_checkpoint(model_before_path, checkpoints, args, device, quant=False
     ckpt_stem = f"final_JF_Unstructured_IMP{qs}_post{imp_epochs}"
     sweep_stem = os.path.splitext(os.path.basename(args.output))[0]
     sweep_fields = ["model", "dataset", "pre_epochs", "post_epochs",
-                    "sparsity", "acc_test", "chosen"]
+                    "sparsity", "acc_test", "chosen", "best"]
 
     def _record_sweep_rows(sweep_rows):
         # Snapshot after every level so a mid-sweep kill keeps the finished

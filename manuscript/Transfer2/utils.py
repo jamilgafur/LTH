@@ -542,15 +542,21 @@ def train_imp(model, train_loader, device, epochs, target_sparsity, save_path, c
 
 
 def evaluate_test_accuracy(model, test_loader, device):
-    """Cheap top-1 test read (no power tracking) — the IMP sweep's only metric."""
+    """Cheap top-1 test read (no power tracking) — the IMP sweep's only metric.
+
+    Returns (accuracy, degenerate); degenerate marks a model that predicts one
+    class for every input, which says nothing about its sparsity level."""
     model.eval()
     correct = total = 0
+    pred_classes = set()
     with torch.no_grad():
         for inputs, targets in test_loader:
             inputs, targets = inputs.to(device), targets.to(device)
-            correct += model(inputs).argmax(1).eq(targets).sum().item()
+            preds = model(inputs).argmax(1)
+            pred_classes.update(preds.unique().tolist())
+            correct += preds.eq(targets).sum().item()
             total += targets.size(0)
-    return correct / total
+    return correct / total, len(pred_classes) <= 1
 
 
 def run_imp_lottery(model_before, train_loader, test_loader, device, epochs,
@@ -566,7 +572,10 @@ def run_imp_lottery(model_before, train_loader, test_loader, device, epochs,
     retrained, when it already exists), deeper levels land in `{ckpt_stem}_sp{XX}.pt`.
     The lottery ticket = deepest level within `collapse_drop` of the best level.
 
-    Returns (ticket_model, ticket_sparsity, rows) with rows = [{sparsity, acc_test, chosen}].
+    Returns (ticket_model, ticket_sparsity, rows) with
+    rows = [{sparsity, acc_test, chosen, best}]: `chosen` is the deepest survivor
+    (the arm measured downstream), `best` the deepest level with the highest
+    accuracy (ties favor more compression).
     `on_rows(rows)` is called after every level so callers can persist progress
     incrementally — a job killed mid-sweep keeps the finished levels on disk.
     """
@@ -586,19 +595,25 @@ def run_imp_lottery(model_before, train_loader, test_loader, device, epochs,
             model=deepcopy(model_before), train_loader=train_loader, device=device,
             epochs=epochs, target_sparsity=sparsity, save_path=save_path,
             power_interval=power_interval)
-        acc = evaluate_test_accuracy(model, test_loader, device)
+        acc, degenerate = evaluate_test_accuracy(model, test_loader, device)
         model.to("cpu")
         torch.cuda.empty_cache()
 
         best_acc = max((r["acc_test"] for r in rows), default=acc)
-        collapsed = acc < best_acc - collapse_drop
-        rows.append({"sparsity": sparsity, "acc_test": acc, "chosen": False})
-        collapse_tag = "  [COLLAPSE]" if collapsed else ""
+        # A single-class model is broken, not measured: it stops the sweep at
+        # once — otherwise a degenerate level 0 (best at chance) can never
+        # collapse and the sweep trains levels until sparsity runs out.
+        collapsed = acc < best_acc - collapse_drop or degenerate
+        rows.append({"sparsity": sparsity, "acc_test": acc, "chosen": False, "best": False})
+        collapse_tag = "  [COLLAPSE: single-class]" if (collapsed and degenerate) else ("  [COLLAPSE]" if collapsed else "")
         print(f"[INFO] IMP sweep: sparsity {sparsity:.4f} -> test acc {acc:.4f}{collapse_tag}")
-        if not collapsed:
+        if not collapsed or ticket_model is None:
             ticket_model, ticket_sparsity = model, sparsity
+        best_overall = max(r["acc_test"] for r in rows)
+        best_sparsity = max(r["sparsity"] for r in rows if r["acc_test"] == best_overall)
         for row in rows:
             row["chosen"] = row["sparsity"] == ticket_sparsity
+            row["best"] = row["sparsity"] == best_sparsity
         if on_rows is not None:
             on_rows(rows)
         if collapsed:

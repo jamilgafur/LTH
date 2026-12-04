@@ -232,6 +232,15 @@ def test_append_long_csv(tmp_path):
     assert lines == ["a,b", "1,2", "3,4"]
 
 
+def test_merge_long_csv_dedupes_by_key(tmp_path):
+    path = tmp_path / "rows.csv"
+    m2._merge_long_csv(str(path), [{"a": 1, "b": 2}], ["a", "b"], key=("a",))
+    m2._merge_long_csv(str(path), [{"a": 2, "b": 4}], ["a", "b"], key=("a",))
+    m2._merge_long_csv(str(path), [{"a": 1, "b": 2}], ["a", "b"], key=("a",))  # rerun: no dup
+    lines = path.read_text().strip().splitlines()
+    assert lines == ["a,b", "1,2", "2,4"]
+
+
 # ---------------------------------------------------------------- train_structural
 
 def test_train_structural_resume_path_needs_no_dependency(tmp_path):
@@ -299,3 +308,76 @@ def test_compare_cka_survives_fp16_overflow_values():
 def test_compare_cka_degenerate_features_return_zero():
     score = u2.compare_CKA(torch.ones(64, 16), torch.ones(64, 16))
     assert score == score and score == 0.0
+
+
+# ---------------------------------------------------------------- run_imp_lottery
+
+def _fake_imp_sweep(monkeypatch, accs):
+    """Stub train_imp/evaluate_test_accuracy with one scripted accuracy (or
+    (accuracy, degenerate) pair) per level.
+    Returns the list of sparsities actually trained."""
+    trained = []
+    remaining = iter(accs)
+
+    def fake_train(**kwargs):
+        trained.append(kwargs["target_sparsity"])
+        return nn.Linear(1, 1)
+
+    def fake_eval(m, l, d):
+        v = next(remaining)
+        return v if isinstance(v, tuple) else (v, False)
+
+    monkeypatch.setattr(u2, "train_imp", fake_train)
+    monkeypatch.setattr(u2, "evaluate_test_accuracy", fake_eval)
+    return trained
+
+
+def test_imp_sweep_collapse_measures_against_best_level(monkeypatch, tmp_path):
+    # 0.60 is 4pp below the best level (0.90) -> survives; 0.65 is 6pp below ->
+    # collapses even though it is far above level 0 (0.50). Ticket = 0.60.
+    trained = _fake_imp_sweep(monkeypatch, [0.50, 0.90, 0.86, 0.84])
+    snapshots = []
+    _, ticket_sparsity, rows = u2.run_imp_lottery(
+        model_before=nn.Linear(1, 1), train_loader=None, test_loader=None,
+        device=torch.device("cpu"), epochs=1, checkpoint_dir=str(tmp_path),
+        ckpt_stem="imp", target_sparsity=0.5, sweep_step=0.05, collapse_drop=0.05,
+        on_rows=lambda rs: snapshots.append([dict(r) for r in rs]))
+    assert trained == pytest.approx([0.50, 0.55, 0.60, 0.65])
+    assert ticket_sparsity == pytest.approx(0.60)
+    assert [r["chosen"] for r in rows] == [False, False, True, False]
+    # the best-accuracy level is flagged too (0.90 @ 0.55)
+    assert [r["best"] for r in rows] == [False, True, False, False]
+    # progress is reported after every level (kill-safe persistence), and every
+    # snapshot marks exactly one chosen ticket: the deepest survivor so far
+    assert len(snapshots) == 4
+    assert [s[-1]["chosen"] for s in snapshots] == [True, True, True, False]
+    assert [sum(r["chosen"] for r in s) for s in snapshots] == [1, 1, 1, 1]
+
+
+def test_imp_sweep_has_no_sparsity_cap(monkeypatch, tmp_path):
+    # 0.9565 is above the old 0.95 ceiling and must still train; the sweep only
+    # stops when the next level would leave nothing to prune (>= 1.0).
+    trained = _fake_imp_sweep(monkeypatch, [0.50, 0.50])
+    _, ticket_sparsity, rows = u2.run_imp_lottery(
+        model_before=nn.Linear(1, 1), train_loader=None, test_loader=None,
+        device=torch.device("cpu"), epochs=1, checkpoint_dir=str(tmp_path),
+        ckpt_stem="imp", target_sparsity=0.9065, sweep_step=0.05, collapse_drop=0.05)
+    assert trained == pytest.approx([0.9065, 0.9565])
+    assert ticket_sparsity == pytest.approx(0.9565)
+    assert len(rows) == 2
+    # accuracy tie -> the deeper level is "best" (same accuracy, more compression)
+    assert [r["best"] for r in rows] == [False, True]
+
+
+def test_imp_sweep_stops_on_single_class_level(monkeypatch, tmp_path):
+    # A degenerate level 0 (predicts one class, accuracy at chance) must stop
+    # the sweep immediately — otherwise no level can ever fall 5pp below the
+    # best and the sweep would train levels until sparsity runs out.
+    trained = _fake_imp_sweep(monkeypatch, [(0.01, True)])
+    _, ticket_sparsity, rows = u2.run_imp_lottery(
+        model_before=nn.Linear(1, 1), train_loader=None, test_loader=None,
+        device=torch.device("cpu"), epochs=1, checkpoint_dir=str(tmp_path),
+        ckpt_stem="imp", target_sparsity=0.3584, sweep_step=0.05, collapse_drop=0.05)
+    assert trained == pytest.approx([0.3584])
+    assert ticket_sparsity == pytest.approx(0.3584)  # level 0 is all there is
+    assert [r["chosen"] for r in rows] == [True]
