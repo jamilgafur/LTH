@@ -539,6 +539,71 @@ def train_imp(model, train_loader, device, epochs, target_sparsity, save_path, c
         torch.cuda.empty_cache()
         
     return model
+
+
+IMP_SWEEP_MAX_SPARSITY = 0.95
+
+
+def evaluate_test_accuracy(model, test_loader, device):
+    """Cheap top-1 test read (no power tracking) — the IMP sweep's only metric."""
+    model.eval()
+    correct = total = 0
+    with torch.no_grad():
+        for inputs, targets in test_loader:
+            inputs, targets = inputs.to(device), targets.to(device)
+            correct += model(inputs).argmax(1).eq(targets).sum().item()
+            total += targets.size(0)
+    return correct / total
+
+
+def run_imp_lottery(model_before, train_loader, test_loader, device, epochs,
+                    checkpoint_dir, ckpt_stem, target_sparsity,
+                    power_interval=1, sweep_step=0.05, collapse_drop=0.02):
+    """IMP lottery-ticket sweep: train at the collapse-matched sparsity, then keep
+    pruning deeper in `sweep_step` increments until test accuracy collapses.
+
+    Level 0 is the matched-sparsity artifact (`{ckpt_stem}.pt` — reused, not
+    retrained, when it already exists), deeper levels land in `{ckpt_stem}_sp{XX}.pt`.
+    The lottery ticket = deepest level holding level-0 accuracy within
+    `collapse_drop` (fraction: 0.02 = 2pp).
+
+    Returns (ticket_model, ticket_sparsity, rows) with rows = [{sparsity, acc_test, chosen}].
+    """
+    sweep_step = float(sweep_step)
+    if sweep_step <= 0:
+        raise ValueError(f"sweep_step must be > 0, got {sweep_step}")
+    collapse_drop = max(float(collapse_drop), 0.0)
+
+    rows = []
+    ticket_model, ticket_sparsity = None, None
+    sparsity = round(float(target_sparsity), 4)
+    while True:
+        suffix = "" if not rows else f"_sp{int(round(sparsity * 100)):02d}"
+        save_path = os.path.join(checkpoint_dir, f"{ckpt_stem}{suffix}.pt")
+        inherit_from_default_universe(save_path)
+        model = train_imp(
+            model=deepcopy(model_before), train_loader=train_loader, device=device,
+            epochs=epochs, target_sparsity=sparsity, save_path=save_path,
+            power_interval=power_interval)
+        acc = evaluate_test_accuracy(model, test_loader, device)
+        model.to("cpu")
+        torch.cuda.empty_cache()
+
+        ref_acc = rows[0]["acc_test"] if rows else acc
+        collapsed = acc < ref_acc - collapse_drop
+        rows.append({"sparsity": sparsity, "acc_test": acc, "chosen": False})
+        collapse_tag = "  [COLLAPSE]" if collapsed else ""
+        print(f"[INFO] IMP sweep: sparsity {sparsity:.4f} -> test acc {acc:.4f}{collapse_tag}")
+        if not collapsed:
+            ticket_model, ticket_sparsity = model, sparsity
+        if collapsed or sparsity >= IMP_SWEEP_MAX_SPARSITY:
+            break
+        sparsity = round(min(sparsity + sweep_step, IMP_SWEEP_MAX_SPARSITY), 4)
+
+    for row in rows:
+        row["chosen"] = row["sparsity"] == ticket_sparsity
+    return ticket_model, ticket_sparsity, rows
+
 # =========================================================
 # Architecture and Region Utilities
 # =========================================================

@@ -27,7 +27,7 @@ Per processed `final_JF_Control.pt` ("before") checkpoint:
 |---|---|---|
 | `original` | control after continued fine-tuning | `final_JF_Control_Continuted.pt`, same universe |
 | `collapsed` | variance/change/CKA-selected collapsed model | `final_JF_Dynamic_Region_All_Combined_whole.pt`, per-directory fallback `final_JF_Set_0_whole.pt` (whole-model pickle; a loud `FileNotFoundError` names the fix if absent) |
-| `unstructured` | IMP at param-matched sparsity | trained on the fly if `final_JF_Unstructured_IMP_post{N}.pt` absent (or inherited, see below) |
+| `unstructured` | IMP lottery ticket: the deepest sparsity that still holds the matched-level accuracy | level 0 trains at param-matched sparsity if `final_JF_Unstructured_IMP_post{N}.pt` absent (or inherited, see below); the sweep then continues in `--imp-sweep-step` increments (`*_sp{XX}.pt` artifacts) until accuracy collapses, and the deepest surviving level is the model measured |
 | `structural` | L1 filter pruning at param-matched sparsity (torch-pruning DepGraph) | trained on the fly if `final_JF_Structural_L1_post{N}.pt` absent; skipped cleanly (columns `None`) if `torch-pruning` is not installed. Both trainers checkpoint per epoch to `*_resume_ckpt.pt` (atomic writes) and resume interrupted runs instead of retraining |
 
 ## CLI Reference (`main.py`)
@@ -43,6 +43,8 @@ Per processed `final_JF_Control.pt` ("before") checkpoint:
 | `--corruptions-dir` | unset | CIFAR-C data root (stage via `download_corruptions.sh` on a login node); enables corruption evaluation under `--analysis full` |
 | `--quant` | off | Analyze the fp16-quantized (PTQ) universe: loads the **same fp32 artifacts** as the default run and measures them converted to fp16 (autocast inference, fp16 storage estimate); no retraining involved. CSV outputs get a `_quant` infix so both universes coexist per directory. Legacy `*_quant.pt` artifacts (QAT-trained) are not read |
 | `--reps` | `1` | Measurement repetitions for the accuracy/power/energy eval and the efficiency benchmark (sections 6–7); the CSV gets **one row per rep** (`rep` column) so plot-side medians can reject noisy power samples (use ~10). Deterministic steps (CKA, adversarial, calibration) run once. `run_postprocess.sh` jobs default to `REPS=10` (env-overridable) and resubmit CSVs with fewer than `REPS` real-GPU rows |
+| `--imp-sweep-step` | `0.05` | Sparsity increment of the IMP lottery-ticket sweep beyond the collapse-matched level |
+| `--imp-collapse-drop` | `0.02` | Test-accuracy drop (fraction, `0.02` = 2pp) from the matched level that counts as IMP collapse; the deepest level above it is the lottery ticket measured downstream |
 
 ## Checkpoint Discovery & Matching
 
@@ -127,7 +129,8 @@ dense-scaled value, `flops_unstructured_measured` reports the real number),
 benchmark; `None` on CPU), `feature_maps_mb_{variant}` (activation bytes of one batch).
 
 **Space**: `storage_mb_{variant}` (serialized `state_dict` size), `params_structural`,
-`sparsity_structural` (structural-only; collapse sparsity is the matching target).
+`sparsity_structural` (structural-only; collapse sparsity is the matching target),
+`sparsity_unstructured` (the lottery-ticket sparsity the `unstructured` variant was measured at).
 
 **Representation**: `cka_unstructured`, `cka_collapsed`, `cka_structural` (vs. original
 features, sequential extraction).
@@ -156,6 +159,7 @@ untouched and the failure is logged with a full traceback — an empty DataFrame
 never saved over real data. Marker/verdict rows are overwritten by a successful rerun
 once the combo's collapsed artifact exists.
 | `robustness_curves_{stem}.csv` | tidy long | `attack,epsilon,model,adv_acc` |
+| `imp_sweep_{stem}.csv` | tidy long | `model,dataset,pre_epochs,post_epochs,sparsity,acc_test,chosen` — the IMP sparsity sweep; `chosen` marks the lottery-ticket level measured as the `unstructured` variant |
 | `calibration_{stem}.csv` | tidy long | `model,bin_lo,bin_hi,n,acc,conf` (reliability diagrams) |
 | `corruption_{stem}.csv` | tidy long | `model,corruption,severity,acc` |
 
