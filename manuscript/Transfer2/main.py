@@ -87,6 +87,23 @@ def _append_long_csv(path, rows, fieldnames):
     print(f"[INFO] Appended {len(rows)} rows to {path}")
 
 
+def _merge_long_csv(path, rows, fieldnames, key):
+    """Rewrite `path` with `rows` merged into whatever is already there by `key`
+    (same-key rows are replaced) — a rerun refreshes rows instead of duplicating."""
+    merged = {}
+    if os.path.exists(path):
+        with open(path, newline="") as f:
+            for r in csv.DictReader(f):
+                merged[tuple(str(r.get(k)) for k in key)] = r
+    for r in rows:
+        merged[tuple(str(r.get(k)) for k in key)] = r
+    with open(path, "w", newline="") as f:
+        writer = csv.DictWriter(f, fieldnames=fieldnames, extrasaction="ignore")
+        writer.writeheader()
+        writer.writerows(merged.values())
+    print(f"[INFO] Wrote {len(merged)} rows to {path}")
+
+
 def _load_region_map_keys(args, model_before_path):
     """Key set of the combo's discovery map (legacy name first, then
     scorerlocal_dev-suffixed ablation map — temp2_run.sh's lookup order).
@@ -220,13 +237,25 @@ def process_checkpoint(model_before_path, checkpoints, args, device, quant=False
         checkpoint_dir = checkpoint_dir.replace("_scorerall", "")
     qs = ""  # PTQ: IMP/structural baselines are shared across fp32/fp16 — quant converts at measurement time
     ckpt_stem = f"final_JF_Unstructured_IMP{qs}_post{imp_epochs}"
+    sweep_stem = os.path.splitext(os.path.basename(args.output))[0]
+    sweep_fields = ["model", "dataset", "pre_epochs", "post_epochs",
+                    "sparsity", "acc_test", "chosen"]
+
+    def _record_sweep_rows(sweep_rows):
+        # Snapshot after every level so a mid-sweep kill keeps the finished
+        # levels' curve on disk instead of losing it to the end-of-sweep write.
+        _merge_long_csv(f"imp_sweep_{sweep_stem}.csv", [
+            {"model": model_name, "dataset": dataset_name,
+             "pre_epochs": parse_epoch_tokens(model_before_path)[1],
+             "post_epochs": imp_epochs, **r} for r in sweep_rows],
+            sweep_fields, key=("model", "dataset", "pre_epochs", "post_epochs", "sparsity"))
 
     # IMP lottery-ticket sweep: level 0 trains at the collapse-matched sparsity
     # (an existing artifact is reused, not retrained), then IMP keeps going in
     # --imp-sweep-step increments until accuracy collapses. The deepest surviving
     # level is the model measured below — IMP is never handicapped at the
     # matched sparsity. Finished levels persist as `*_sp{XX}.pt` artifacts.
-    unstructured_pruning_model, unstructured_sparsity, imp_sweep_rows = run_imp_lottery(
+    unstructured_pruning_model, unstructured_sparsity, _ = run_imp_lottery(
         model_before=model_before,
         train_loader=train_loader,
         test_loader=test_loader,
@@ -238,18 +267,10 @@ def process_checkpoint(model_before_path, checkpoints, args, device, quant=False
         power_interval=args.power_interval,
         sweep_step=args.imp_sweep_step,
         collapse_drop=args.imp_collapse_drop,
+        on_rows=_record_sweep_rows if not quant else None,
     )
     unstructured_pruning_model.to("cpu")
     torch.cuda.empty_cache()
-
-    if not quant:  # the sweep trains fp32; write the curve once per run, not per precision
-        sweep_stem = os.path.splitext(os.path.basename(args.output))[0]
-        sweep_rows = [{"model": model_name, "dataset": dataset_name,
-                       "pre_epochs": parse_epoch_tokens(model_before_path)[1],
-                       "post_epochs": imp_epochs, **r} for r in imp_sweep_rows]
-        _append_long_csv(f"imp_sweep_{sweep_stem}.csv", sweep_rows,
-                         ["model", "dataset", "pre_epochs", "post_epochs",
-                          "sparsity", "acc_test", "chosen"])
 
     # 5b. Structural (L1 filter pruning) comparator retired: its artifacts measured
     #     at chance on both splits across configs (comparator training never learned),
@@ -588,7 +609,7 @@ def process_checkpoint(model_before_path, checkpoints, args, device, quant=False
             "cka_unstructured": cka_unstructured,
             "cka_collapsed": cka_collapsed,
             # Sparsity of the IMP lottery ticket measured as `unstructured`
-            # (the deepest sweep level that held the matched-level accuracy).
+            # (the deepest sweep level within 5 points of the best level).
             "sparsity_unstructured": unstructured_sparsity,
             # Structural L1 baseline (None/NaN when torch-pruning is unavailable)
             "acc_structural": acc_s,
@@ -684,10 +705,10 @@ def main():
     parser.add_argument("--imp-sweep-step", type=float, default=0.05,
                         help="Sparsity increment of the IMP lottery-ticket sweep beyond the "
                              "collapse-matched level (default: 0.05).")
-    parser.add_argument("--imp-collapse-drop", type=float, default=0.02,
-                        help="Test-accuracy drop from the collapse-matched level that counts as "
-                             "IMP collapse (fraction: 0.02 = 2pp). The deepest level above it is "
-                             "the lottery ticket measured downstream (default: 0.02).")
+    parser.add_argument("--imp-collapse-drop", type=float, default=0.05,
+                        help="Test-accuracy drop below the best sweep level that counts as "
+                             "IMP collapse (fraction: 0.05 = 5pp). The deepest level above it is "
+                             "the lottery ticket measured downstream (default: 0.05).")
     args = parser.parse_args()
 
     total_start_time = time.time()

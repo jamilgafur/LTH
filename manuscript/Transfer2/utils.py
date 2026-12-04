@@ -541,9 +541,6 @@ def train_imp(model, train_loader, device, epochs, target_sparsity, save_path, c
     return model
 
 
-IMP_SWEEP_MAX_SPARSITY = 0.95
-
-
 def evaluate_test_accuracy(model, test_loader, device):
     """Cheap top-1 test read (no power tracking) — the IMP sweep's only metric."""
     model.eval()
@@ -558,16 +555,20 @@ def evaluate_test_accuracy(model, test_loader, device):
 
 def run_imp_lottery(model_before, train_loader, test_loader, device, epochs,
                     checkpoint_dir, ckpt_stem, target_sparsity,
-                    power_interval=1, sweep_step=0.05, collapse_drop=0.02):
+                    power_interval=1, sweep_step=0.05, collapse_drop=0.05, on_rows=None):
     """IMP lottery-ticket sweep: train at the collapse-matched sparsity, then keep
-    pruning deeper in `sweep_step` increments until test accuracy collapses.
+    pruning deeper in `sweep_step` increments until test accuracy falls more than
+    `collapse_drop` below the best level seen (fraction: 0.05 = 5pp). There is no
+    sparsity ceiling; the only bound is that the next level must leave something
+    to prune (sparsity >= 1.0 is not a model).
 
     Level 0 is the matched-sparsity artifact (`{ckpt_stem}.pt` — reused, not
     retrained, when it already exists), deeper levels land in `{ckpt_stem}_sp{XX}.pt`.
-    The lottery ticket = deepest level holding level-0 accuracy within
-    `collapse_drop` (fraction: 0.02 = 2pp).
+    The lottery ticket = deepest level within `collapse_drop` of the best level.
 
     Returns (ticket_model, ticket_sparsity, rows) with rows = [{sparsity, acc_test, chosen}].
+    `on_rows(rows)` is called after every level so callers can persist progress
+    incrementally — a job killed mid-sweep keeps the finished levels on disk.
     """
     sweep_step = float(sweep_step)
     if sweep_step <= 0:
@@ -589,19 +590,23 @@ def run_imp_lottery(model_before, train_loader, test_loader, device, epochs,
         model.to("cpu")
         torch.cuda.empty_cache()
 
-        ref_acc = rows[0]["acc_test"] if rows else acc
-        collapsed = acc < ref_acc - collapse_drop
+        best_acc = max((r["acc_test"] for r in rows), default=acc)
+        collapsed = acc < best_acc - collapse_drop
         rows.append({"sparsity": sparsity, "acc_test": acc, "chosen": False})
         collapse_tag = "  [COLLAPSE]" if collapsed else ""
         print(f"[INFO] IMP sweep: sparsity {sparsity:.4f} -> test acc {acc:.4f}{collapse_tag}")
         if not collapsed:
             ticket_model, ticket_sparsity = model, sparsity
-        if collapsed or sparsity >= IMP_SWEEP_MAX_SPARSITY:
+        for row in rows:
+            row["chosen"] = row["sparsity"] == ticket_sparsity
+        if on_rows is not None:
+            on_rows(rows)
+        if collapsed:
             break
-        sparsity = round(min(sparsity + sweep_step, IMP_SWEEP_MAX_SPARSITY), 4)
+        sparsity = round(sparsity + sweep_step, 4)
+        if sparsity >= 1.0:  # nothing left to prune — don't train an empty model
+            break
 
-    for row in rows:
-        row["chosen"] = row["sparsity"] == ticket_sparsity
     return ticket_model, ticket_sparsity, rows
 
 # =========================================================
