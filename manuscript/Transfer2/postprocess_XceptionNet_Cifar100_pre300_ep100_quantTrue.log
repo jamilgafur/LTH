@@ -7,7 +7,7 @@ Starting Comparison Post-Processing Pipeline
 Model: XceptionNet | Dataset: Cifar100 | Device: cuda
 Epochs Config (override): pre=300, post=100
 Output File: cka_results_XceptionNet_Cifar100_pre300_post100.csv
-CUDA device: NVIDIA GeForce RTX 2080 Ti
+CUDA device: NVIDIA A10
 ======================================================================
 [INFO] Will evaluate with both fp32 and fp16 precisions
 
@@ -26,7 +26,7 @@ CIFAR-100 data shape:  torch.Size([512, 3, 32, 32])
 [DEBUG] XceptionNet successfully initialized WITH one_batch.
 [INFO] Loading weights: ../Tranfer/XceptionNet_Cifar100_None_epochs100_pretrain300/checkpoints/final_JF_Control.pt
 [INFO] Checkpoint extracted. Candidate state dict keys: 276
-[INFO] Weights loaded in 7.42s
+[INFO] Weights loaded in 7.32s
 
 [INFO] BN running stats recalibrated over 100 batches (40 BN layers).
 [INFO] Loading original post-finetuning model...
@@ -40,97 +40,558 @@ CIFAR-100 data shape:  torch.Size([512, 3, 32, 32])
 [DEBUG] XceptionNet successfully initialized WITH one_batch.
 [INFO] Loading weights: ../Tranfer/XceptionNet_Cifar100_None_epochs100_pretrain300/checkpoints/final_JF_Control_Continuted.pt
 [INFO] Checkpoint extracted. Candidate state dict keys: 276
-[INFO] Weights loaded in 5.93s
+[INFO] Weights loaded in 0.64s
 
 [INFO] BN running stats recalibrated over 100 batches (40 BN layers).
 [INFO] Loading whole collapsed model artifact...
 [INFO] Searching for checkpoint matching: ../Tranfer/XceptionNet_Cifar100_None_epochs100_pretrain300
 [INFO] Found matching checkpoint: ../Tranfer/XceptionNet_Cifar100_None_epochs100_pretrain300/checkpoints/final_JF_Dynamic_Region_All_Combined_whole.pt
-[INFO] Whole-model load completed in 4.76s
+[INFO] Whole-model load completed in 0.91s
 [INFO] BN running stats recalibrated over 100 batches (40 BN layers).
 [INFO] Calculating dynamic sparsity to match collapse...
 [INFO] Target unstructured sparsity calculated at: 35.84%
 
 [INFO] Starting Iterative Magnitude Pruning (IMP) for 100 epochs...
 [INFO] Final trained model already exists at ../Tranfer/XceptionNet_Cifar100_None_epochs100_pretrain300/checkpoints/final_JF_Unstructured_IMP_post100.pt. Loading and skipping training...
-[ERROR] Failed processing checkpoint: ../Tranfer/XceptionNet_Cifar100_None_epochs100_pretrain300/checkpoints/final_JF_Control.pt
-[ERROR] RuntimeError: DataLoader worker (pid 423283) is killed by signal: Killed. 
-Traceback (most recent call last):
-  File "/old_Users/jgafur/LTH/manuscript/Transfer2/main.py", line 747, in main
-    result_rows = process_checkpoint(model_before_path, checkpoints, args, device, quant=quant)
-                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/old_Users/jgafur/LTH/manuscript/Transfer2/main.py", line 229, in process_checkpoint
-    unstructured_pruning_model, unstructured_sparsity, imp_sweep_rows = run_imp_lottery(
-                                                                        ^^^^^^^^^^^^^^^^
-  File "/old_Users/jgafur/LTH/manuscript/Transfer2/utils.py", line 589, in run_imp_lottery
-    model.to("cpu")
-  File "/Users/jgafur/env/lth_env/lib/python3.11/site-packages/torch/nn/modules/module.py", line 1343, in to
-    return self._apply(convert)
-           ^^^^^^^^^^^^^^^^^^^^
-  File "/Users/jgafur/env/lth_env/lib/python3.11/site-packages/torch/nn/modules/module.py", line 903, in _apply
-    module._apply(fn)
-  File "/Users/jgafur/env/lth_env/lib/python3.11/site-packages/torch/nn/modules/module.py", line 903, in _apply
-    module._apply(fn)
-  File "/Users/jgafur/env/lth_env/lib/python3.11/site-packages/torch/nn/modules/module.py", line 903, in _apply
-    module._apply(fn)
-  [Previous line repeated 2 more times]
-  File "/Users/jgafur/env/lth_env/lib/python3.11/site-packages/torch/nn/modules/module.py", line 930, in _apply
-    param_applied = fn(param)
-                    ^^^^^^^^^
-  File "/Users/jgafur/env/lth_env/lib/python3.11/site-packages/torch/nn/modules/module.py", line 1329, in convert
-    return t.to(
-           ^^^^^
-  File "/Users/jgafur/env/lth_env/lib/python3.11/site-packages/torch/utils/data/_utils/signal_handling.py", line 73, in handler
-    _error_if_any_worker_fails()
-RuntimeError: DataLoader worker (pid 423283) is killed by signal: Killed. 
+[INFO] IMP sweep: sparsity 0.3584 -> test acc 0.0100
+[INFO] Wrote 1 rows to imp_sweep_cka_results_XceptionNet_Cifar100_pre300_post100.csv
 
-During handling of the above exception, another exception occurred:
-
-Traceback (most recent call last):
-  File "/old_Users/jgafur/LTH/manuscript/Transfer2/main.py", line 785, in <module>
-    main()
-  File "/old_Users/jgafur/LTH/manuscript/Transfer2/main.py", line 763, in main
-    traceback.print_exc()
-  File "/Users/jgafur/env/lth_env/lib/python3.11/traceback.py", line 180, in print_exc
-    print_exception(*sys.exc_info(), limit=limit, file=file, chain=chain)
-  File "/Users/jgafur/env/lth_env/lib/python3.11/traceback.py", line 124, in print_exception
-    te = TracebackException(type(value), value, tb, limit=limit, compact=True)
-         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/Users/jgafur/env/lth_env/lib/python3.11/traceback.py", line 728, in __init__
-    self.stack = StackSummary._extract_from_extended_frame_gen(
-                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/Users/jgafur/env/lth_env/lib/python3.11/traceback.py", line 433, in _extract_from_extended_frame_gen
-    f.line
-  File "/Users/jgafur/env/lth_env/lib/python3.11/traceback.py", line 318, in line
-    self._line = linecache.getline(self.filename, self.lineno)
-                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/Users/jgafur/env/lth_env/lib/python3.11/linecache.py", line 30, in getline
-    lines = getlines(filename, module_globals)
-            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/Users/jgafur/env/lth_env/lib/python3.11/linecache.py", line 46, in getlines
-    return updatecache(filename, module_globals)
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/Users/jgafur/env/lth_env/lib/python3.11/linecache.py", line 136, in updatecache
-    with tokenize.open(fullname) as fp:
-         ^^^^^^^^^^^^^^^^^^^^^^^
-  File "/Users/jgafur/env/lth_env/lib/python3.11/tokenize.py", line 398, in open
-    encoding, lines = detect_encoding(buffer.readline)
-                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/Users/jgafur/env/lth_env/lib/python3.11/tokenize.py", line 367, in detect_encoding
-    first = read_or_stop()
-            ^^^^^^^^^^^^^^
-  File "/Users/jgafur/env/lth_env/lib/python3.11/tokenize.py", line 325, in read_or_stop
-    return readline()
-           ^^^^^^^^^^
-  File "/Users/jgafur/env/lth_env/lib/python3.11/site-packages/torch/utils/data/_utils/signal_handling.py", line 73, in handler
-    _error_if_any_worker_fails()
-RuntimeError: DataLoader worker (pid 426263) is killed by signal: Killed. 
---- CKA strip/drift audit (Fri Dec  4 07:28:45 CST 2026) ---
-[INFO] Searching for checkpoint matching: ../Tranfer/XceptionNet_Cifar100_None_epochs100_pretrain300
-[INFO] Found matching checkpoint: ../Tranfer/XceptionNet_Cifar100_None_epochs100_pretrain300/checkpoints/final_JF_Control_Continuted.pt
-[INFO] Searching for checkpoint matching: ../Tranfer/XceptionNet_Cifar100_None_epochs100_pretrain300
-[INFO] Found matching checkpoint: ../Tranfer/XceptionNet_Cifar100_None_epochs100_pretrain300/checkpoints/final_JF_Dynamic_Region_All_Combined_whole.pt
-Loading CIFAR-100 data for XceptionNet...
-CIFAR-100 data shape:  torch.Size([512, 3, 32, 32])
-[INFO] Initializing architecture: model=XceptionNet, dataset=Cifar100
-Loading CIFAR-100 data for XceptionNet...
+[INFO] Starting Iterative Magnitude Pruning (IMP) for 100 epochs...
+[INFO] Compounding prune rate: 0.70% per step over 75 steps.
+[INFO] Found existing checkpoint at ../Tranfer/XceptionNet_Cifar100_None_epochs100_pretrain300/checkpoints/final_JF_Unstructured_IMP_post100_sp41_ resume_ckpt.pt. Resuming training...
+[INFO] Resuming from Epoch 9/100 (Previous time: 0.00s)
+IMP:   0%|          | 0/92 [00:00<?, ?it/s]
+Epoch 9/100:   0%|          | 0/98 [00:00<?, ?it/s][A
+Epoch 9/100:   1%|          | 1/98 [00:01<03:08,  1.95s/it][A
+Epoch 9/100:   2%|▏         | 2/98 [00:02<01:27,  1.09it/s][A
+Epoch 9/100:   3%|▎         | 3/98 [00:02<00:52,  1.81it/s][A
+Epoch 9/100:   4%|▍         | 4/98 [00:02<00:38,  2.47it/s][A
+Epoch 9/100:   5%|▌         | 5/98 [00:02<00:30,  3.03it/s][A
+Epoch 9/100:   6%|▌         | 6/98 [00:02<00:23,  3.90it/s][A
+Epoch 9/100:   7%|▋         | 7/98 [00:02<00:21,  4.21it/s][A
+Epoch 9/100:   8%|▊         | 8/98 [00:03<00:20,  4.44it/s][A
+Epoch 9/100:   9%|▉         | 9/98 [00:03<00:19,  4.59it/s][A
+Epoch 9/100:  10%|█         | 10/98 [00:03<00:18,  4.73it/s][A
+Epoch 9/100:  11%|█         | 11/98 [00:03<00:18,  4.79it/s][A
+Epoch 9/100:  12%|█▏        | 12/98 [00:03<00:17,  4.88it/s][A
+Epoch 9/100:  13%|█▎        | 13/98 [00:04<00:17,  4.87it/s][A
+Epoch 9/100:  14%|█▍        | 14/98 [00:04<00:16,  4.94it/s][A
+Epoch 9/100:  15%|█▌        | 15/98 [00:04<00:24,  3.40it/s][A
+Epoch 9/100:  16%|█▋        | 16/98 [00:04<00:19,  4.18it/s][A
+Epoch 9/100:  17%|█▋        | 17/98 [00:05<00:17,  4.51it/s][A
+Epoch 9/100:  18%|█▊        | 18/98 [00:05<00:17,  4.66it/s][A
+Epoch 9/100:  19%|█▉        | 19/98 [00:05<00:21,  3.65it/s][A
+Epoch 9/100:  19%|█▉        | 19/98 [00:05<00:21,  3.65it/s, loss=0.0207][A
+Epoch 9/100:  20%|██        | 20/98 [00:05<00:19,  4.06it/s, loss=0.0207][A
+Epoch 9/100:  21%|██▏       | 21/98 [00:06<00:15,  4.90it/s, loss=0.0207][A
+Epoch 9/100:  22%|██▏       | 22/98 [00:06<00:15,  4.91it/s, loss=0.0207][A
+Epoch 9/100:  23%|██▎       | 23/98 [00:06<00:22,  3.40it/s, loss=0.0207][A
+Epoch 9/100:  24%|██▍       | 24/98 [00:06<00:17,  4.17it/s, loss=0.0207][A
+Epoch 9/100:  26%|██▌       | 25/98 [00:07<00:16,  4.52it/s, loss=0.0207][A
+Epoch 9/100:  27%|██▋       | 26/98 [00:07<00:15,  4.62it/s, loss=0.0207][A
+Epoch 9/100:  28%|██▊       | 27/98 [00:07<00:19,  3.65it/s, loss=0.0207][A
+Epoch 9/100:  29%|██▊       | 28/98 [00:07<00:15,  4.45it/s, loss=0.0207][A
+Epoch 9/100:  30%|██▉       | 29/98 [00:07<00:14,  4.75it/s, loss=0.0207][A
+Epoch 9/100:  31%|███       | 30/98 [00:08<00:14,  4.80it/s, loss=0.0207][A
+Epoch 9/100:  32%|███▏      | 31/98 [00:08<00:19,  3.36it/s, loss=0.0207][A
+Epoch 9/100:  33%|███▎      | 32/98 [00:08<00:17,  3.80it/s, loss=0.0207][A
+Epoch 9/100:  34%|███▎      | 33/98 [00:08<00:14,  4.61it/s, loss=0.0207][A
+Epoch 9/100:  35%|███▍      | 34/98 [00:09<00:13,  4.70it/s, loss=0.0207][A
+Epoch 9/100:  36%|███▌      | 35/98 [00:09<00:16,  3.72it/s, loss=0.0207][A
+Epoch 9/100:  37%|███▋      | 36/98 [00:09<00:15,  4.07it/s, loss=0.0207][A
+Epoch 9/100:  38%|███▊      | 37/98 [00:09<00:12,  4.84it/s, loss=0.0207][A
+Epoch 9/100:  39%|███▉      | 38/98 [00:10<00:12,  4.97it/s, loss=0.0207][A
+Epoch 9/100:  40%|███▉      | 39/98 [00:10<00:13,  4.36it/s, loss=0.0207][A
+Epoch 9/100:  40%|███▉      | 39/98 [00:10<00:13,  4.36it/s, loss=0.0207][A
+Epoch 9/100:  41%|████      | 40/98 [00:10<00:12,  4.55it/s, loss=0.0207][A
+Epoch 9/100:  42%|████▏     | 41/98 [00:10<00:10,  5.33it/s, loss=0.0207][A
+Epoch 9/100:  43%|████▎     | 42/98 [00:10<00:10,  5.26it/s, loss=0.0207][A
+Epoch 9/100:  44%|████▍     | 43/98 [00:11<00:10,  5.15it/s, loss=0.0207][A
+Epoch 9/100:  45%|████▍     | 44/98 [00:11<00:10,  5.10it/s, loss=0.0207][A
+Epoch 9/100:  46%|████▌     | 45/98 [00:11<00:10,  5.08it/s, loss=0.0207][A
+Epoch 9/100:  47%|████▋     | 46/98 [00:11<00:10,  5.05it/s, loss=0.0207][A
+Epoch 9/100:  48%|████▊     | 47/98 [00:11<00:10,  4.99it/s, loss=0.0207][A
+Epoch 9/100:  49%|████▉     | 48/98 [00:12<00:09,  5.06it/s, loss=0.0207][A
+Epoch 9/100:  50%|█████     | 49/98 [00:12<00:09,  5.05it/s, loss=0.0207][A
+Epoch 9/100:  51%|█████     | 50/98 [00:12<00:09,  5.01it/s, loss=0.0207][A
+Epoch 9/100:  52%|█████▏    | 51/98 [00:12<00:09,  4.97it/s, loss=0.0207][A
+Epoch 9/100:  53%|█████▎    | 52/98 [00:12<00:09,  5.01it/s, loss=0.0207][A
+Epoch 9/100:  54%|█████▍    | 53/98 [00:13<00:09,  4.96it/s, loss=0.0207][A
+Epoch 9/100:  55%|█████▌    | 54/98 [00:13<00:08,  5.01it/s, loss=0.0207][A
+Epoch 9/100:  56%|█████▌    | 55/98 [00:13<00:09,  4.43it/s, loss=0.0207][A
+Epoch 9/100:  57%|█████▋    | 56/98 [00:13<00:08,  5.21it/s, loss=0.0207][A
+Epoch 9/100:  58%|█████▊    | 57/98 [00:13<00:07,  5.15it/s, loss=0.0207][A
+Epoch 9/100:  59%|█████▉    | 58/98 [00:14<00:07,  5.13it/s, loss=0.0207][A
+Epoch 9/100:  60%|██████    | 59/98 [00:14<00:08,  4.44it/s, loss=0.0207][A
+Epoch 9/100:  60%|██████    | 59/98 [00:14<00:08,  4.44it/s, loss=0.0203][A
+Epoch 9/100:  61%|██████    | 60/98 [00:14<00:09,  4.06it/s, loss=0.0203][A
+Epoch 9/100:  62%|██████▏   | 61/98 [00:14<00:07,  4.86it/s, loss=0.0203][A
+Epoch 9/100:  63%|██████▎   | 62/98 [00:14<00:07,  4.93it/s, loss=0.0203][A
+Epoch 9/100:  64%|██████▍   | 63/98 [00:15<00:07,  4.91it/s, loss=0.0203][A
+Epoch 9/100:  65%|██████▌   | 64/98 [00:15<00:06,  4.97it/s, loss=0.0203][A
+Epoch 9/100:  66%|██████▋   | 65/98 [00:15<00:06,  4.98it/s, loss=0.0203][A
+Epoch 9/100:  67%|██████▋   | 66/98 [00:15<00:06,  4.96it/s, loss=0.0203][A
+Epoch 9/100:  68%|██████▊   | 67/98 [00:15<00:06,  4.96it/s, loss=0.0203][A
+Epoch 9/100:  69%|██████▉   | 68/98 [00:16<00:06,  5.00it/s, loss=0.0203][A
+Epoch 9/100:  70%|███████   | 69/98 [00:16<00:05,  4.99it/s, loss=0.0203][A
+Epoch 9/100:  71%|███████▏  | 70/98 [00:16<00:05,  4.97it/s, loss=0.0203][A
+Epoch 9/100:  72%|███████▏  | 71/98 [00:16<00:05,  4.99it/s, loss=0.0203][A
+Epoch 9/100:  73%|███████▎  | 72/98 [00:17<00:05,  4.40it/s, loss=0.0203][A
+Epoch 9/100:  74%|███████▍  | 73/98 [00:17<00:05,  4.56it/s, loss=0.0203][A
+Epoch 9/100:  76%|███████▌  | 74/98 [00:17<00:05,  4.08it/s, loss=0.0203][A
+Epoch 9/100:  77%|███████▋  | 75/98 [00:17<00:05,  4.32it/s, loss=0.0203][A
+Epoch 9/100:  78%|███████▊  | 76/98 [00:18<00:06,  3.57it/s, loss=0.0203][A
+Epoch 9/100:  79%|███████▊  | 77/98 [00:18<00:05,  3.89it/s, loss=0.0203][A
+Epoch 9/100:  80%|███████▉  | 78/98 [00:18<00:04,  4.11it/s, loss=0.0203][A
+Epoch 9/100:  81%|████████  | 79/98 [00:18<00:04,  4.36it/s, loss=0.0203][A
+Epoch 9/100:  81%|████████  | 79/98 [00:19<00:04,  4.36it/s, loss=0.0199][A
+Epoch 9/100:  82%|████████▏ | 80/98 [00:19<00:04,  4.06it/s, loss=0.0199][A
+Epoch 9/100:  83%|████████▎ | 81/98 [00:19<00:03,  4.85it/s, loss=0.0199][A
+Epoch 9/100:  84%|████████▎ | 82/98 [00:19<00:04,  3.79it/s, loss=0.0199][A
+Epoch 9/100:  85%|████████▍ | 83/98 [00:19<00:03,  4.08it/s, loss=0.0199][A
+Epoch 9/100:  86%|████████▌ | 84/98 [00:19<00:03,  4.31it/s, loss=0.0199][A
+Epoch 9/100:  87%|████████▋ | 85/98 [00:20<00:02,  4.53it/s, loss=0.0199][A
+Epoch 9/100:  88%|████████▊ | 86/98 [00:20<00:02,  4.63it/s, loss=0.0199][A
+Epoch 9/100:  89%|████████▉ | 87/98 [00:20<00:02,  4.76it/s, loss=0.0199][A
+Epoch 9/100:  90%|████████▉ | 88/98 [00:20<00:02,  4.80it/s, loss=0.0199][A
+Epoch 9/100:  91%|█████████ | 89/98 [00:20<00:01,  4.86it/s, loss=0.0199][A
+Epoch 9/100:  92%|█████████▏| 90/98 [00:21<00:01,  4.91it/s, loss=0.0199][A
+Epoch 9/100:  93%|█████████▎| 91/98 [00:21<00:01,  4.95it/s, loss=0.0199][A
+Epoch 9/100:  94%|█████████▍| 92/98 [00:21<00:01,  4.89it/s, loss=0.0199][A
+Epoch 9/100:  95%|█████████▍| 93/98 [00:21<00:00,  5.01it/s, loss=0.0199][A
+Epoch 9/100:  96%|█████████▌| 94/98 [00:21<00:00,  5.67it/s, loss=0.0199][A
+Epoch 9/100:  97%|█████████▋| 95/98 [00:21<00:00,  6.49it/s, loss=0.0199][A
+Epoch 9/100:  98%|█████████▊| 96/98 [00:22<00:00,  7.17it/s, loss=0.0199][A
+Epoch 9/100:  99%|█████████▉| 97/98 [00:22<00:00,  7.75it/s, loss=0.0199][A
+Epoch 9/100: 100%|██████████| 98/98 [00:23<00:00,  2.89it/s, loss=0.0199][AEpoch 9/100: 100%|██████████| 98/98 [00:23<00:00,  4.26it/s, loss=0.0199]
+IMP:   0%|          | 0/92 [00:23<?, ?it/s, loss=0.0196]IMP:   1%|          | 1/92 [00:47<1:12:38, 47.90s/it, loss=0.0196]
+Epoch 10/100:   0%|          | 0/98 [00:00<?, ?it/s][A
+Epoch 10/100:   1%|          | 1/98 [00:00<01:18,  1.24it/s][A
+Epoch 10/100:   2%|▏         | 2/98 [00:01<00:43,  2.21it/s][A
+Epoch 10/100:   3%|▎         | 3/98 [00:01<00:31,  2.97it/s][A
+Epoch 10/100:   4%|▍         | 4/98 [00:01<00:26,  3.54it/s][A
+Epoch 10/100:   5%|▌         | 5/98 [00:01<00:23,  3.98it/s][A
+Epoch 10/100:   6%|▌         | 6/98 [00:01<00:21,  4.25it/s][A
+Epoch 10/100:   7%|▋         | 7/98 [00:02<00:20,  4.47it/s][A
+Epoch 10/100:   8%|▊         | 8/98 [00:02<00:19,  4.63it/s][A
+Epoch 10/100:   9%|▉         | 9/98 [00:02<00:18,  4.73it/s][A
+Epoch 10/100:  10%|█         | 10/98 [00:02<00:18,  4.85it/s][A
+Epoch 10/100:  11%|█         | 11/98 [00:02<00:17,  4.89it/s][A
+Epoch 10/100:  12%|█▏        | 12/98 [00:03<00:17,  4.92it/s][A
+Epoch 10/100:  13%|█▎        | 13/98 [00:03<00:17,  4.88it/s][A
+Epoch 10/100:  14%|█▍        | 14/98 [00:03<00:16,  4.95it/s][A
+Epoch 10/100:  15%|█▌        | 15/98 [00:03<00:16,  5.00it/s][A
+Epoch 10/100:  16%|█▋        | 16/98 [00:03<00:16,  4.93it/s][A
+Epoch 10/100:  17%|█▋        | 17/98 [00:04<00:18,  4.37it/s][A
+Epoch 10/100:  18%|█▊        | 18/98 [00:04<00:17,  4.49it/s][A
+Epoch 10/100:  19%|█▉        | 19/98 [00:04<00:19,  4.14it/s][A
+Epoch 10/100:  19%|█▉        | 19/98 [00:04<00:19,  4.14it/s, loss=0.0181][A
+Epoch 10/100:  20%|██        | 20/98 [00:04<00:17,  4.36it/s, loss=0.0181][A
+Epoch 10/100:  21%|██▏       | 21/98 [00:04<00:16,  4.54it/s, loss=0.0181][A
+Epoch 10/100:  22%|██▏       | 22/98 [00:05<00:14,  5.26it/s, loss=0.0181][A
+Epoch 10/100:  23%|██▎       | 23/98 [00:05<00:16,  4.60it/s, loss=0.0181][A
+Epoch 10/100:  24%|██▍       | 24/98 [00:05<00:15,  4.72it/s, loss=0.0181][A
+Epoch 10/100:  26%|██▌       | 25/98 [00:05<00:15,  4.72it/s, loss=0.0181][A
+Epoch 10/100:  27%|██▋       | 26/98 [00:06<00:15,  4.75it/s, loss=0.0181][A
+Epoch 10/100:  28%|██▊       | 27/98 [00:06<00:16,  4.31it/s, loss=0.0181][A
+Epoch 10/100:  29%|██▊       | 28/98 [00:06<00:13,  5.06it/s, loss=0.0181][A
+Epoch 10/100:  30%|██▉       | 29/98 [00:06<00:15,  4.49it/s, loss=0.0181][A
+Epoch 10/100:  31%|███       | 30/98 [00:06<00:14,  4.63it/s, loss=0.0181][A
+Epoch 10/100:  32%|███▏      | 31/98 [00:07<00:14,  4.74it/s, loss=0.0181][A
+Epoch 10/100:  33%|███▎      | 32/98 [00:07<00:13,  4.79it/s, loss=0.0181][A
+Epoch 10/100:  34%|███▎      | 33/98 [00:07<00:13,  4.87it/s, loss=0.0181][A
+Epoch 10/100:  35%|███▍      | 34/98 [00:07<00:11,  5.60it/s, loss=0.0181][A
+Epoch 10/100:  36%|███▌      | 35/98 [00:07<00:11,  5.41it/s, loss=0.0181][A
+Epoch 10/100:  37%|███▋      | 36/98 [00:08<00:13,  4.66it/s, loss=0.0181][A
+Epoch 10/100:  38%|███▊      | 37/98 [00:08<00:12,  4.72it/s, loss=0.0181][A
+Epoch 10/100:  39%|███▉      | 38/98 [00:08<00:12,  4.75it/s, loss=0.0181][A
+Epoch 10/100:  40%|███▉      | 39/98 [00:08<00:12,  4.80it/s, loss=0.0181][A
+Epoch 10/100:  40%|███▉      | 39/98 [00:08<00:12,  4.80it/s, loss=0.0175][A
+Epoch 10/100:  41%|████      | 40/98 [00:08<00:13,  4.32it/s, loss=0.0175][A
+Epoch 10/100:  42%|████▏     | 41/98 [00:09<00:11,  5.08it/s, loss=0.0175][A
+Epoch 10/100:  43%|████▎     | 42/98 [00:09<00:11,  5.03it/s, loss=0.0175][A
+Epoch 10/100:  44%|████▍     | 43/98 [00:09<00:12,  4.48it/s, loss=0.0175][A
+Epoch 10/100:  45%|████▍     | 44/98 [00:09<00:11,  4.62it/s, loss=0.0175][A
+Epoch 10/100:  46%|████▌     | 45/98 [00:09<00:11,  4.73it/s, loss=0.0175][A
+Epoch 10/100:  47%|████▋     | 46/98 [00:10<00:09,  5.46it/s, loss=0.0175][A
+Epoch 10/100:  48%|████▊     | 47/98 [00:10<00:10,  4.69it/s, loss=0.0175][A
+Epoch 10/100:  49%|████▉     | 48/98 [00:10<00:09,  5.42it/s, loss=0.0175][A
+Epoch 10/100:  50%|█████     | 49/98 [00:10<00:09,  5.27it/s, loss=0.0175][A
+Epoch 10/100:  51%|█████     | 50/98 [00:10<00:09,  5.24it/s, loss=0.0175][A
+Epoch 10/100:  52%|█████▏    | 51/98 [00:11<00:09,  5.12it/s, loss=0.0175][A
+Epoch 10/100:  53%|█████▎    | 52/98 [00:11<00:10,  4.49it/s, loss=0.0175][A
+Epoch 10/100:  54%|█████▍    | 53/98 [00:11<00:10,  4.10it/s, loss=0.0175][A
+Epoch 10/100:  55%|█████▌    | 54/98 [00:11<00:10,  4.33it/s, loss=0.0175][A
+Epoch 10/100:  56%|█████▌    | 55/98 [00:12<00:08,  5.05it/s, loss=0.0175][A
+Epoch 10/100:  57%|█████▋    | 56/98 [00:12<00:08,  5.05it/s, loss=0.0175][A
+Epoch 10/100:  58%|█████▊    | 57/98 [00:12<00:08,  5.03it/s, loss=0.0175][A
+Epoch 10/100:  59%|█████▉    | 58/98 [00:12<00:08,  4.47it/s, loss=0.0175][A
+Epoch 10/100:  60%|██████    | 59/98 [00:12<00:08,  4.63it/s, loss=0.0175][A
+Epoch 10/100:  60%|██████    | 59/98 [00:13<00:08,  4.63it/s, loss=0.0169][A
+Epoch 10/100:  61%|██████    | 60/98 [00:13<00:08,  4.71it/s, loss=0.0169][A
+Epoch 10/100:  62%|██████▏   | 61/98 [00:13<00:07,  4.82it/s, loss=0.0169][A
+Epoch 10/100:  63%|██████▎   | 62/98 [00:13<00:07,  4.84it/s, loss=0.0169][A
+Epoch 10/100:  64%|██████▍   | 63/98 [00:13<00:07,  4.85it/s, loss=0.0169][A
+Epoch 10/100:  65%|██████▌   | 64/98 [00:13<00:07,  4.84it/s, loss=0.0169][A
+Epoch 10/100:  66%|██████▋   | 65/98 [00:14<00:06,  4.92it/s, loss=0.0169][A
+Epoch 10/100:  67%|██████▋   | 66/98 [00:14<00:06,  4.97it/s, loss=0.0169][A
+Epoch 10/100:  68%|██████▊   | 67/98 [00:14<00:06,  4.99it/s, loss=0.0169][A
+Epoch 10/100:  69%|██████▉   | 68/98 [00:14<00:06,  4.95it/s, loss=0.0169][A
+Epoch 10/100:  70%|███████   | 69/98 [00:14<00:05,  4.98it/s, loss=0.0169][A
+Epoch 10/100:  71%|███████▏  | 70/98 [00:15<00:05,  5.00it/s, loss=0.0169][A
+Epoch 10/100:  72%|███████▏  | 71/98 [00:15<00:05,  5.02it/s, loss=0.0169][A
+Epoch 10/100:  73%|███████▎  | 72/98 [00:15<00:05,  4.96it/s, loss=0.0169][A
+Epoch 10/100:  74%|███████▍  | 73/98 [00:15<00:05,  4.99it/s, loss=0.0169][A
+Epoch 10/100:  76%|███████▌  | 74/98 [00:15<00:04,  5.01it/s, loss=0.0169][A
+Epoch 10/100:  77%|███████▋  | 75/98 [00:16<00:05,  4.38it/s, loss=0.0169][A
+Epoch 10/100:  78%|███████▊  | 76/98 [00:16<00:04,  4.50it/s, loss=0.0169][A
+Epoch 10/100:  79%|███████▊  | 77/98 [00:16<00:04,  4.65it/s, loss=0.0169][A
+Epoch 10/100:  80%|███████▉  | 78/98 [00:16<00:04,  4.74it/s, loss=0.0169][A
+Epoch 10/100:  81%|████████  | 79/98 [00:17<00:03,  4.82it/s, loss=0.0169][A
+Epoch 10/100:  81%|████████  | 79/98 [00:17<00:03,  4.82it/s, loss=0.0165][A
+Epoch 10/100:  82%|████████▏ | 80/98 [00:17<00:04,  4.32it/s, loss=0.0165][A
+Epoch 10/100:  83%|████████▎ | 81/98 [00:17<00:03,  5.10it/s, loss=0.0165][A
+Epoch 10/100:  84%|████████▎ | 82/98 [00:17<00:03,  5.01it/s, loss=0.0165][A
+Epoch 10/100:  85%|████████▍ | 83/98 [00:17<00:03,  4.40it/s, loss=0.0165][A
+Epoch 10/100:  86%|████████▌ | 84/98 [00:18<00:03,  4.59it/s, loss=0.0165][A
+Epoch 10/100:  87%|████████▋ | 85/98 [00:18<00:02,  4.69it/s, loss=0.0165][A
+Epoch 10/100:  88%|████████▊ | 86/98 [00:18<00:02,  4.78it/s, loss=0.0165][A
+Epoch 10/100:  89%|████████▉ | 87/98 [00:18<00:02,  3.74it/s, loss=0.0165][A
+Epoch 10/100:  90%|████████▉ | 88/98 [00:19<00:02,  4.06it/s, loss=0.0165][A
+Epoch 10/100:  91%|█████████ | 89/98 [00:19<00:02,  4.30it/s, loss=0.0165][A
+Epoch 10/100:  92%|█████████▏| 90/98 [00:19<00:01,  4.50it/s, loss=0.0165][A
+Epoch 10/100:  93%|█████████▎| 91/98 [00:19<00:01,  4.11it/s, loss=0.0165][A
+Epoch 10/100:  94%|█████████▍| 92/98 [00:19<00:01,  4.84it/s, loss=0.0165][A
+Epoch 10/100:  95%|█████████▍| 93/98 [00:20<00:00,  5.05it/s, loss=0.0165][A
+Epoch 10/100:  96%|█████████▌| 94/98 [00:20<00:00,  5.83it/s, loss=0.0165][A
+Epoch 10/100:  97%|█████████▋| 95/98 [00:20<00:00,  4.74it/s, loss=0.0165][A
+Epoch 10/100:  98%|█████████▊| 96/98 [00:20<00:00,  5.58it/s, loss=0.0165][A
+Epoch 10/100:  99%|█████████▉| 97/98 [00:20<00:00,  6.38it/s, loss=0.0165][A
+Epoch 10/100: 100%|██████████| 98/98 [00:20<00:00,  6.91it/s, loss=0.0165][AEpoch 10/100: 100%|██████████| 98/98 [00:20<00:00,  4.70it/s, loss=0.0165]
+IMP:   1%|          | 1/92 [01:08<1:12:38, 47.90s/it, loss=0.0163]IMP:   2%|▏         | 2/92 [01:16<54:56, 36.62s/it, loss=0.0163]  
+Epoch 11/100:   0%|          | 0/98 [00:00<?, ?it/s][A
+Epoch 11/100:   1%|          | 1/98 [00:00<01:25,  1.14it/s][A
+Epoch 11/100:   2%|▏         | 2/98 [00:01<00:50,  1.88it/s][A
+Epoch 11/100:   3%|▎         | 3/98 [00:01<00:36,  2.63it/s][A
+Epoch 11/100:   4%|▍         | 4/98 [00:01<00:29,  3.22it/s][A
+Epoch 11/100:   5%|▌         | 5/98 [00:01<00:28,  3.28it/s][A
+Epoch 11/100:   6%|▌         | 6/98 [00:01<00:22,  4.15it/s][A
+Epoch 11/100:   7%|▋         | 7/98 [00:02<00:20,  4.45it/s][A
+Epoch 11/100:   8%|▊         | 8/98 [00:02<00:19,  4.59it/s][A
+Epoch 11/100:   9%|▉         | 9/98 [00:02<00:18,  4.71it/s][A
+Epoch 11/100:  10%|█         | 10/98 [00:02<00:18,  4.82it/s][A
+Epoch 11/100:  11%|█         | 11/98 [00:02<00:17,  4.85it/s][A
+Epoch 11/100:  12%|█▏        | 12/98 [00:03<00:17,  4.89it/s][A
+Epoch 11/100:  13%|█▎        | 13/98 [00:03<00:17,  4.92it/s][A
+Epoch 11/100:  14%|█▍        | 14/98 [00:03<00:17,  4.94it/s][A
+Epoch 11/100:  15%|█▌        | 15/98 [00:03<00:16,  5.00it/s][A
+Epoch 11/100:  16%|█▋        | 16/98 [00:03<00:16,  4.99it/s][A
+Epoch 11/100:  17%|█▋        | 17/98 [00:04<00:16,  4.98it/s][A
+Epoch 11/100:  18%|█▊        | 18/98 [00:04<00:15,  5.01it/s][A
+Epoch 11/100:  19%|█▉        | 19/98 [00:04<00:15,  5.00it/s][A
+Epoch 11/100:  19%|█▉        | 19/98 [00:04<00:15,  5.00it/s, loss=0.0147][A
+Epoch 11/100:  20%|██        | 20/98 [00:04<00:17,  4.40it/s, loss=0.0147][A
+Epoch 11/100:  21%|██▏       | 21/98 [00:04<00:14,  5.18it/s, loss=0.0147][A
+Epoch 11/100:  22%|██▏       | 22/98 [00:05<00:14,  5.13it/s, loss=0.0147][A
+Epoch 11/100:  23%|██▎       | 23/98 [00:05<00:14,  5.11it/s, loss=0.0147][A
+Epoch 11/100:  24%|██▍       | 24/98 [00:05<00:14,  5.05it/s, loss=0.0147][A
+Epoch 11/100:  26%|██▌       | 25/98 [00:05<00:14,  5.00it/s, loss=0.0147][A
+Epoch 11/100:  27%|██▋       | 26/98 [00:05<00:14,  5.05it/s, loss=0.0147][A
+Epoch 11/100:  28%|██▊       | 27/98 [00:06<00:14,  5.07it/s, loss=0.0147][A
+Epoch 11/100:  29%|██▊       | 28/98 [00:06<00:13,  5.04it/s, loss=0.0147][A
+Epoch 11/100:  30%|██▉       | 29/98 [00:06<00:15,  4.36it/s, loss=0.0147][A
+Epoch 11/100:  31%|███       | 30/98 [00:06<00:14,  4.53it/s, loss=0.0147][A
+Epoch 11/100:  32%|███▏      | 31/98 [00:07<00:14,  4.66it/s, loss=0.0147][A
+Epoch 11/100:  33%|███▎      | 32/98 [00:07<00:13,  4.74it/s, loss=0.0147][A
+Epoch 11/100:  34%|███▎      | 33/98 [00:07<00:15,  4.24it/s, loss=0.0147][A
+Epoch 11/100:  35%|███▍      | 34/98 [00:07<00:14,  4.40it/s, loss=0.0147][A
+Epoch 11/100:  36%|███▌      | 35/98 [00:07<00:13,  4.59it/s, loss=0.0147][A
+Epoch 11/100:  37%|███▋      | 36/98 [00:08<00:14,  4.16it/s, loss=0.0147][A
+Epoch 11/100:  38%|███▊      | 37/98 [00:08<00:12,  4.90it/s, loss=0.0147][A
+Epoch 11/100:  39%|███▉      | 38/98 [00:08<00:11,  5.01it/s, loss=0.0147][A
+Epoch 11/100:  40%|███▉      | 39/98 [00:08<00:11,  5.01it/s, loss=0.0147][A
+Epoch 11/100:  40%|███▉      | 39/98 [00:09<00:11,  5.01it/s, loss=0.0149][A
+Epoch 11/100:  41%|████      | 40/98 [00:09<00:13,  4.41it/s, loss=0.0149][A
+Epoch 11/100:  42%|████▏     | 41/98 [00:09<00:12,  4.54it/s, loss=0.0149][A
+Epoch 11/100:  43%|████▎     | 42/98 [00:09<00:12,  4.63it/s, loss=0.0149][A
+Epoch 11/100:  44%|████▍     | 43/98 [00:09<00:13,  4.18it/s, loss=0.0149][A
+Epoch 11/100:  45%|████▍     | 44/98 [00:09<00:12,  4.42it/s, loss=0.0149][A
+Epoch 11/100:  46%|████▌     | 45/98 [00:10<00:10,  5.16it/s, loss=0.0149][A
+Epoch 11/100:  47%|████▋     | 46/98 [00:10<00:10,  5.19it/s, loss=0.0149][A
+Epoch 11/100:  48%|████▊     | 47/98 [00:10<00:10,  5.09it/s, loss=0.0149][A
+Epoch 11/100:  49%|████▉     | 48/98 [00:10<00:11,  4.48it/s, loss=0.0149][A
+Epoch 11/100:  50%|█████     | 49/98 [00:10<00:10,  4.61it/s, loss=0.0149][A
+Epoch 11/100:  51%|█████     | 50/98 [00:11<00:08,  5.37it/s, loss=0.0149][A
+Epoch 11/100:  52%|█████▏    | 51/98 [00:11<00:08,  5.28it/s, loss=0.0149][A
+Epoch 11/100:  53%|█████▎    | 52/98 [00:11<00:10,  4.54it/s, loss=0.0149][A
+Epoch 11/100:  54%|█████▍    | 53/98 [00:11<00:10,  4.12it/s, loss=0.0149][A
+Epoch 11/100:  55%|█████▌    | 54/98 [00:11<00:08,  4.91it/s, loss=0.0149][A
+Epoch 11/100:  56%|█████▌    | 55/98 [00:12<00:08,  4.94it/s, loss=0.0149][A
+Epoch 11/100:  57%|█████▋    | 56/98 [00:12<00:08,  4.94it/s, loss=0.0149][A
+Epoch 11/100:  58%|█████▊    | 57/98 [00:12<00:09,  4.38it/s, loss=0.0149][A
+Epoch 11/100:  59%|█████▉    | 58/98 [00:12<00:08,  4.51it/s, loss=0.0149][A
+Epoch 11/100:  60%|██████    | 59/98 [00:13<00:08,  4.63it/s, loss=0.0149][A
+Epoch 11/100:  60%|██████    | 59/98 [00:13<00:08,  4.63it/s, loss=0.0156][A
+Epoch 11/100:  61%|██████    | 60/98 [00:13<00:09,  4.21it/s, loss=0.0156][A
+Epoch 11/100:  62%|██████▏   | 61/98 [00:13<00:08,  4.42it/s, loss=0.0156][A
+Epoch 11/100:  63%|██████▎   | 62/98 [00:13<00:06,  5.19it/s, loss=0.0156][A
+Epoch 11/100:  64%|██████▍   | 63/98 [00:13<00:06,  5.19it/s, loss=0.0156][A
+Epoch 11/100:  65%|██████▌   | 64/98 [00:14<00:06,  5.13it/s, loss=0.0156][A
+Epoch 11/100:  66%|██████▋   | 65/98 [00:14<00:07,  4.44it/s, loss=0.0156][A
+Epoch 11/100:  67%|██████▋   | 66/98 [00:14<00:07,  4.54it/s, loss=0.0156][A
+Epoch 11/100:  68%|██████▊   | 67/98 [00:14<00:06,  4.67it/s, loss=0.0156][A
+Epoch 11/100:  69%|██████▉   | 68/98 [00:14<00:06,  4.76it/s, loss=0.0156][A
+Epoch 11/100:  70%|███████   | 69/98 [00:15<00:06,  4.83it/s, loss=0.0156][A
+Epoch 11/100:  71%|███████▏  | 70/98 [00:15<00:05,  4.87it/s, loss=0.0156][A
+Epoch 11/100:  72%|███████▏  | 71/98 [00:15<00:05,  4.94it/s, loss=0.0156][A
+Epoch 11/100:  73%|███████▎  | 72/98 [00:15<00:05,  4.97it/s, loss=0.0156][A
+Epoch 11/100:  74%|███████▍  | 73/98 [00:16<00:05,  4.36it/s, loss=0.0156][A
+Epoch 11/100:  76%|███████▌  | 74/98 [00:16<00:05,  4.54it/s, loss=0.0156][A
+Epoch 11/100:  77%|███████▋  | 75/98 [00:16<00:04,  4.69it/s, loss=0.0156][A
+Epoch 11/100:  78%|███████▊  | 76/98 [00:16<00:04,  5.47it/s, loss=0.0156][A
+Epoch 11/100:  79%|███████▊  | 77/98 [00:16<00:04,  4.61it/s, loss=0.0156][A
+Epoch 11/100:  80%|███████▉  | 78/98 [00:17<00:04,  4.72it/s, loss=0.0156][A
+Epoch 11/100:  81%|████████  | 79/98 [00:17<00:03,  4.77it/s, loss=0.0156][A
+Epoch 11/100:  81%|████████  | 79/98 [00:17<00:03,  4.77it/s, loss=0.0149][A
+Epoch 11/100:  82%|████████▏ | 80/98 [00:17<00:04,  4.29it/s, loss=0.0149][A
+Epoch 11/100:  83%|████████▎ | 81/98 [00:17<00:03,  5.07it/s, loss=0.0149][A
+Epoch 11/100:  84%|████████▎ | 82/98 [00:17<00:03,  5.09it/s, loss=0.0149][A
+Epoch 11/100:  85%|████████▍ | 83/98 [00:18<00:02,  5.03it/s, loss=0.0149][A
+Epoch 11/100:  86%|████████▌ | 84/98 [00:18<00:02,  5.04it/s, loss=0.0149][A
+Epoch 11/100:  87%|████████▋ | 85/98 [00:18<00:02,  4.40it/s, loss=0.0149][A
+Epoch 11/100:  88%|████████▊ | 86/98 [00:18<00:02,  4.52it/s, loss=0.0149][A
+Epoch 11/100:  89%|████████▉ | 87/98 [00:18<00:02,  4.66it/s, loss=0.0149][A
+Epoch 11/100:  90%|████████▉ | 88/98 [00:19<00:02,  4.74it/s, loss=0.0149][A
+Epoch 11/100:  91%|█████████ | 89/98 [00:19<00:01,  4.84it/s, loss=0.0149][A
+Epoch 11/100:  92%|█████████▏| 90/98 [00:19<00:01,  4.86it/s, loss=0.0149][A
+Epoch 11/100:  93%|█████████▎| 91/98 [00:19<00:01,  4.96it/s, loss=0.0149][A
+Epoch 11/100:  94%|█████████▍| 92/98 [00:19<00:01,  4.99it/s, loss=0.0149][A
+Epoch 11/100:  95%|█████████▍| 93/98 [00:20<00:00,  5.69it/s, loss=0.0149][A
+Epoch 11/100:  96%|█████████▌| 94/98 [00:20<00:00,  6.43it/s, loss=0.0149][A
+Epoch 11/100:  97%|█████████▋| 95/98 [00:20<00:00,  7.15it/s, loss=0.0149][A
+Epoch 11/100:  98%|█████████▊| 96/98 [00:20<00:00,  7.71it/s, loss=0.0149][A
+Epoch 11/100:  99%|█████████▉| 97/98 [00:20<00:00,  8.13it/s, loss=0.0149][A
+Epoch 11/100: 100%|██████████| 98/98 [00:20<00:00,  8.31it/s, loss=0.0149][AEpoch 11/100: 100%|██████████| 98/98 [00:20<00:00,  4.75it/s, loss=0.0149]
+IMP:   2%|▏         | 2/92 [01:37<54:56, 36.62s/it, loss=0.0152]IMP:   3%|▎         | 3/92 [02:00<59:15, 39.95s/it, loss=0.0152]
+Epoch 12/100:   0%|          | 0/98 [00:00<?, ?it/s][A
+Epoch 12/100:   1%|          | 1/98 [00:00<01:33,  1.03it/s][A
+Epoch 12/100:   2%|▏         | 2/98 [00:01<00:44,  2.16it/s][A
+Epoch 12/100:   3%|▎         | 3/98 [00:01<00:32,  2.92it/s][A
+Epoch 12/100:   4%|▍         | 4/98 [00:01<00:26,  3.49it/s][A
+Epoch 12/100:   5%|▌         | 5/98 [00:01<00:23,  3.92it/s][A
+Epoch 12/100:   6%|▌         | 6/98 [00:01<00:21,  4.20it/s][A
+Epoch 12/100:   7%|▋         | 7/98 [00:02<00:20,  4.46it/s][A
+Epoch 12/100:   8%|▊         | 8/98 [00:02<00:21,  4.09it/s][A
+Epoch 12/100:   9%|▉         | 9/98 [00:02<00:18,  4.89it/s][A
+Epoch 12/100:  10%|█         | 10/98 [00:02<00:17,  4.91it/s][A
+Epoch 12/100:  11%|█         | 11/98 [00:02<00:17,  4.94it/s][A
+Epoch 12/100:  12%|█▏        | 12/98 [00:03<00:17,  4.96it/s][A
+Epoch 12/100:  13%|█▎        | 13/98 [00:03<00:19,  4.43it/s][A
+Epoch 12/100:  14%|█▍        | 14/98 [00:03<00:21,  3.96it/s][A
+Epoch 12/100:  15%|█▌        | 15/98 [00:03<00:19,  4.21it/s][A
+Epoch 12/100:  16%|█▋        | 16/98 [00:04<00:20,  3.96it/s][A
+Epoch 12/100:  17%|█▋        | 17/98 [00:04<00:19,  4.20it/s][A
+Epoch 12/100:  18%|█▊        | 18/98 [00:04<00:25,  3.19it/s][A
+Epoch 12/100:  19%|█▉        | 19/98 [00:04<00:20,  3.90it/s][A
+Epoch 12/100:  19%|█▉        | 19/98 [00:05<00:20,  3.90it/s, loss=0.0156][A
+Epoch 12/100:  20%|██        | 20/98 [00:05<00:20,  3.78it/s, loss=0.0156][A
+Epoch 12/100:  21%|██▏       | 21/98 [00:05<00:18,  4.06it/s, loss=0.0156][A
+Epoch 12/100:  22%|██▏       | 22/98 [00:05<00:22,  3.42it/s, loss=0.0156][A
+Epoch 12/100:  23%|██▎       | 23/98 [00:06<00:20,  3.75it/s, loss=0.0156][A
+Epoch 12/100:  24%|██▍       | 24/98 [00:06<00:20,  3.66it/s, loss=0.0156][A
+Epoch 12/100:  26%|██▌       | 25/98 [00:06<00:18,  3.99it/s, loss=0.0156][A
+Epoch 12/100:  27%|██▋       | 26/98 [00:06<00:19,  3.75it/s, loss=0.0156][A
+Epoch 12/100:  28%|██▊       | 27/98 [00:07<00:17,  4.03it/s, loss=0.0156][A
+Epoch 12/100:  29%|██▊       | 28/98 [00:07<00:16,  4.27it/s, loss=0.0156][A
+Epoch 12/100:  30%|██▉       | 29/98 [00:07<00:15,  4.42it/s, loss=0.0156][A
+Epoch 12/100:  31%|███       | 30/98 [00:07<00:14,  4.59it/s, loss=0.0156][A
+Epoch 12/100:  32%|███▏      | 31/98 [00:07<00:14,  4.71it/s, loss=0.0156][A
+Epoch 12/100:  33%|███▎      | 32/98 [00:08<00:13,  4.78it/s, loss=0.0156][A
+Epoch 12/100:  34%|███▎      | 33/98 [00:08<00:13,  4.86it/s, loss=0.0156][A
+Epoch 12/100:  35%|███▍      | 34/98 [00:08<00:13,  4.91it/s, loss=0.0156][A
+Epoch 12/100:  36%|███▌      | 35/98 [00:08<00:12,  4.93it/s, loss=0.0156][A
+Epoch 12/100:  37%|███▋      | 36/98 [00:08<00:12,  4.95it/s, loss=0.0156][A
+Epoch 12/100:  38%|███▊      | 37/98 [00:09<00:12,  4.95it/s, loss=0.0156][A
+Epoch 12/100:  39%|███▉      | 38/98 [00:09<00:12,  4.96it/s, loss=0.0156][A
+Epoch 12/100:  40%|███▉      | 39/98 [00:09<00:11,  4.98it/s, loss=0.0156][A
+Epoch 12/100:  40%|███▉      | 39/98 [00:09<00:11,  4.98it/s, loss=0.0149][A
+Epoch 12/100:  41%|████      | 40/98 [00:09<00:13,  4.44it/s, loss=0.0149][A
+Epoch 12/100:  42%|████▏     | 41/98 [00:09<00:12,  4.55it/s, loss=0.0149][A
+Epoch 12/100:  43%|████▎     | 42/98 [00:10<00:12,  4.65it/s, loss=0.0149][A
+Epoch 12/100:  44%|████▍     | 43/98 [00:10<00:11,  4.75it/s, loss=0.0149][A
+Epoch 12/100:  45%|████▍     | 44/98 [00:10<00:11,  4.82it/s, loss=0.0149][A
+Epoch 12/100:  46%|████▌     | 45/98 [00:10<00:11,  4.81it/s, loss=0.0149][A
+Epoch 12/100:  47%|████▋     | 46/98 [00:10<00:10,  4.94it/s, loss=0.0149][A
+Epoch 12/100:  48%|████▊     | 47/98 [00:11<00:10,  4.96it/s, loss=0.0149][A
+Epoch 12/100:  49%|████▉     | 48/98 [00:11<00:10,  4.98it/s, loss=0.0149][A
+Epoch 12/100:  50%|█████     | 49/98 [00:11<00:11,  4.33it/s, loss=0.0149][A
+Epoch 12/100:  51%|█████     | 50/98 [00:11<00:10,  4.52it/s, loss=0.0149][A
+Epoch 12/100:  52%|█████▏    | 51/98 [00:12<00:10,  4.63it/s, loss=0.0149][A
+Epoch 12/100:  53%|█████▎    | 52/98 [00:12<00:09,  4.73it/s, loss=0.0149][A
+Epoch 12/100:  54%|█████▍    | 53/98 [00:12<00:10,  4.27it/s, loss=0.0149][A
+Epoch 12/100:  55%|█████▌    | 54/98 [00:12<00:08,  5.06it/s, loss=0.0149][A
+Epoch 12/100:  56%|█████▌    | 55/98 [00:12<00:08,  5.04it/s, loss=0.0149][A
+Epoch 12/100:  57%|█████▋    | 56/98 [00:13<00:08,  5.02it/s, loss=0.0149][A
+Epoch 12/100:  58%|█████▊    | 57/98 [00:13<00:09,  4.42it/s, loss=0.0149][A
+Epoch 12/100:  59%|█████▉    | 58/98 [00:13<00:07,  5.24it/s, loss=0.0149][A
+Epoch 12/100:  60%|██████    | 59/98 [00:13<00:07,  5.16it/s, loss=0.0149][A
+Epoch 12/100:  60%|██████    | 59/98 [00:13<00:07,  5.16it/s, loss=0.0145][A
+Epoch 12/100:  61%|██████    | 60/98 [00:13<00:08,  4.50it/s, loss=0.0145][A
+Epoch 12/100:  62%|██████▏   | 61/98 [00:14<00:08,  4.58it/s, loss=0.0145][A
+Epoch 12/100:  63%|██████▎   | 62/98 [00:14<00:07,  4.69it/s, loss=0.0145][A
+Epoch 12/100:  64%|██████▍   | 63/98 [00:14<00:07,  4.76it/s, loss=0.0145][A
+Epoch 12/100:  65%|██████▌   | 64/98 [00:14<00:07,  4.83it/s, loss=0.0145][A
+Epoch 12/100:  66%|██████▋   | 65/98 [00:14<00:06,  4.83it/s, loss=0.0145][A
+Epoch 12/100:  67%|██████▋   | 66/98 [00:15<00:06,  4.94it/s, loss=0.0145][A
+Epoch 12/100:  68%|██████▊   | 67/98 [00:15<00:06,  4.96it/s, loss=0.0145][A
+Epoch 12/100:  69%|██████▉   | 68/98 [00:15<00:06,  4.98it/s, loss=0.0145][A
+Epoch 12/100:  70%|███████   | 69/98 [00:15<00:06,  4.39it/s, loss=0.0145][A
+Epoch 12/100:  71%|███████▏  | 70/98 [00:15<00:05,  5.19it/s, loss=0.0145][A
+Epoch 12/100:  72%|███████▏  | 71/98 [00:16<00:05,  5.13it/s, loss=0.0145][A
+Epoch 12/100:  73%|███████▎  | 72/98 [00:16<00:05,  5.09it/s, loss=0.0145][A
+Epoch 12/100:  74%|███████▍  | 73/98 [00:16<00:05,  4.45it/s, loss=0.0145][A
+Epoch 12/100:  76%|███████▌  | 74/98 [00:16<00:05,  4.60it/s, loss=0.0145][A
+Epoch 12/100:  77%|███████▋  | 75/98 [00:17<00:04,  4.74it/s, loss=0.0145][A
+Epoch 12/100:  78%|███████▊  | 76/98 [00:17<00:04,  5.49it/s, loss=0.0145][A
+Epoch 12/100:  79%|███████▊  | 77/98 [00:17<00:04,  4.63it/s, loss=0.0145][A
+Epoch 12/100:  80%|███████▉  | 78/98 [00:17<00:04,  4.74it/s, loss=0.0145][A
+Epoch 12/100:  81%|████████  | 79/98 [00:17<00:03,  4.81it/s, loss=0.0145][A
+Epoch 12/100:  81%|████████  | 79/98 [00:18<00:03,  4.81it/s, loss=0.0141][A
+Epoch 12/100:  82%|████████▏ | 80/98 [00:18<00:04,  4.25it/s, loss=0.0141][A
+Epoch 12/100:  83%|████████▎ | 81/98 [00:18<00:03,  4.49it/s, loss=0.0141][A
+Epoch 12/100:  84%|████████▎ | 82/98 [00:18<00:03,  4.62it/s, loss=0.0141][A
+Epoch 12/100:  85%|████████▍ | 83/98 [00:18<00:03,  4.68it/s, loss=0.0141][A
+Epoch 12/100:  86%|████████▌ | 84/98 [00:18<00:02,  4.77it/s, loss=0.0141][A
+Epoch 12/100:  87%|████████▋ | 85/98 [00:19<00:02,  4.84it/s, loss=0.0141][A
+Epoch 12/100:  88%|████████▊ | 86/98 [00:19<00:02,  4.86it/s, loss=0.0141][A
+Epoch 12/100:  89%|████████▉ | 87/98 [00:19<00:02,  4.34it/s, loss=0.0141][A
+Epoch 12/100:  90%|████████▉ | 88/98 [00:19<00:02,  4.45it/s, loss=0.0141][A
+Epoch 12/100:  91%|█████████ | 89/98 [00:20<00:01,  4.62it/s, loss=0.0141][A
+Epoch 12/100:  92%|█████████▏| 90/98 [00:20<00:01,  4.73it/s, loss=0.0141][A
+Epoch 12/100:  93%|█████████▎| 91/98 [00:20<00:01,  4.79it/s, loss=0.0141][A
+Epoch 12/100:  94%|█████████▍| 92/98 [00:20<00:01,  4.78it/s, loss=0.0141][A
+Epoch 12/100:  95%|█████████▍| 93/98 [00:21<00:00,  5.01it/s, loss=0.0141][A
+Epoch 12/100:  96%|█████████▌| 94/98 [00:21<00:01,  3.25it/s, loss=0.0141][A
+Epoch 12/100:  97%|█████████▋| 95/98 [00:21<00:00,  4.06it/s, loss=0.0141][A
+Epoch 12/100:  98%|█████████▊| 96/98 [00:21<00:00,  4.90it/s, loss=0.0141][A
+Epoch 12/100:  99%|█████████▉| 97/98 [00:21<00:00,  5.77it/s, loss=0.0141][A
+Epoch 12/100: 100%|██████████| 98/98 [00:21<00:00,  6.42it/s, loss=0.0141][AEpoch 12/100: 100%|██████████| 98/98 [00:21<00:00,  4.49it/s, loss=0.0141]
+IMP:   3%|▎         | 3/92 [02:22<59:15, 39.95s/it, loss=0.0143]IMP:   4%|▍         | 4/92 [02:27<51:19, 35.00s/it, loss=0.0143]
+Epoch 13/100:   0%|          | 0/98 [00:00<?, ?it/s][A
+Epoch 13/100:   1%|          | 1/98 [00:01<01:53,  1.17s/it][A
+Epoch 13/100:   2%|▏         | 2/98 [00:01<00:56,  1.68it/s][A
+Epoch 13/100:   3%|▎         | 3/98 [00:01<00:39,  2.41it/s][A
+Epoch 13/100:   4%|▍         | 4/98 [00:01<00:31,  3.01it/s][A
+Epoch 13/100:   5%|▌         | 5/98 [00:01<00:26,  3.50it/s][A
+Epoch 13/100:   6%|▌         | 6/98 [00:02<00:23,  3.92it/s][A
+Epoch 13/100:   7%|▋         | 7/98 [00:02<00:24,  3.77it/s][A
+Epoch 13/100:   8%|▊         | 8/98 [00:02<00:22,  4.09it/s][A
+Epoch 13/100:   9%|▉         | 9/98 [00:03<00:29,  3.06it/s][A
+Epoch 13/100:  10%|█         | 10/98 [00:03<00:25,  3.44it/s][A
+Epoch 13/100:  11%|█         | 11/98 [00:03<00:22,  3.82it/s][A
+Epoch 13/100:  12%|█▏        | 12/98 [00:03<00:20,  4.11it/s][A
+Epoch 13/100:  13%|█▎        | 13/98 [00:03<00:19,  4.36it/s][A
+Epoch 13/100:  14%|█▍        | 14/98 [00:04<00:18,  4.56it/s][A
+Epoch 13/100:  15%|█▌        | 15/98 [00:04<00:17,  4.66it/s][A
+Epoch 13/100:  16%|█▋        | 16/98 [00:04<00:17,  4.78it/s][A
+Epoch 13/100:  17%|█▋        | 17/98 [00:04<00:16,  4.82it/s][A
+Epoch 13/100:  18%|█▊        | 18/98 [00:04<00:16,  4.88it/s][A
+Epoch 13/100:  19%|█▉        | 19/98 [00:05<00:15,  4.94it/s][A
+Epoch 13/100:  19%|█▉        | 19/98 [00:05<00:15,  4.94it/s, loss=0.0129][A
+Epoch 13/100:  20%|██        | 20/98 [00:05<00:17,  4.37it/s, loss=0.0129][A
+Epoch 13/100:  21%|██▏       | 21/98 [00:05<00:16,  4.54it/s, loss=0.0129][A
+Epoch 13/100:  22%|██▏       | 22/98 [00:05<00:14,  5.30it/s, loss=0.0129][A
+Epoch 13/100:  23%|██▎       | 23/98 [00:05<00:14,  5.27it/s, loss=0.0129][A
+Epoch 13/100:  24%|██▍       | 24/98 [00:06<00:14,  5.17it/s, loss=0.0129][A
+Epoch 13/100:  26%|██▌       | 25/98 [00:06<00:14,  5.12it/s, loss=0.0129][A
+Epoch 13/100:  27%|██▋       | 26/98 [00:06<00:14,  5.09it/s, loss=0.0129][A
+Epoch 13/100:  28%|██▊       | 27/98 [00:06<00:13,  5.07it/s, loss=0.0129][A
+Epoch 13/100:  29%|██▊       | 28/98 [00:07<00:16,  4.34it/s, loss=0.0129][A
+Epoch 13/100:  30%|██▉       | 29/98 [00:07<00:15,  4.55it/s, loss=0.0129][A
+Epoch 13/100:  31%|███       | 30/98 [00:07<00:14,  4.66it/s, loss=0.0129][A
+Epoch 13/100:  32%|███▏      | 31/98 [00:07<00:14,  4.76it/s, loss=0.0129][A
+Epoch 13/100:  33%|███▎      | 32/98 [00:07<00:15,  4.27it/s, loss=0.0129][A
+Epoch 13/100:  34%|███▎      | 33/98 [00:08<00:14,  4.47it/s, loss=0.0129][A
+Epoch 13/100:  35%|███▍      | 34/98 [00:08<00:12,  5.23it/s, loss=0.0129][A
+Epoch 13/100:  36%|███▌      | 35/98 [00:08<00:13,  4.55it/s, loss=0.0129][A
+Epoch 13/100:  37%|███▋      | 36/98 [00:09<00:19,  3.25it/s, loss=0.0129][A
+Epoch 13/100:  38%|███▊      | 37/98 [00:09<00:16,  3.64it/s, loss=0.0129][A
+Epoch 13/100:  39%|███▉      | 38/98 [00:09<00:15,  3.99it/s, loss=0.0129][A
+Epoch 13/100:  40%|███▉      | 39/98 [00:09<00:14,  4.21it/s, loss=0.0129][A
+Epoch 13/100:  40%|███▉      | 39/98 [00:10<00:14,  4.21it/s, loss=0.0132][A
+Epoch 13/100:  41%|████      | 40/98 [00:10<00:18,  3.21it/s, loss=0.0132][A
+Epoch 13/100:  42%|████▏     | 41/98 [00:10<00:14,  4.03it/s, loss=0.0132][A
+Epoch 13/100:  43%|████▎     | 42/98 [00:10<00:11,  4.81it/s, loss=0.0132][A
+Epoch 13/100:  44%|████▍     | 43/98 [00:10<00:11,  4.85it/s, loss=0.0132][A
+Epoch 13/100:  45%|████▍     | 44/98 [00:10<00:14,  3.80it/s, loss=0.0132][A
+Epoch 13/100:  46%|████▌     | 45/98 [00:11<00:12,  4.12it/s, loss=0.0132][A
+Epoch 13/100:  47%|████▋     | 46/98 [00:11<00:11,  4.35it/s, loss=0.0132][A
+Epoch 13/100:  48%|████▊     | 47/98 [00:11<00:11,  4.48it/s, loss=0.0132][A
+Epoch 13/100:  49%|████▉     | 48/98 [00:11<00:12,  4.09it/s, loss=0.0132][A
+Epoch 13/100:  50%|█████     | 49/98 [00:12<00:11,  4.33it/s, loss=0.0132][A
+Epoch 13/100:  51%|█████     | 50/98 [00:12<00:10,  4.49it/s, loss=0.0132][A
+Epoch 13/100:  52%|█████▏    | 51/98 [00:12<00:10,  4.62it/s, loss=0.0132][A
+Epoch 13/100:  53%|█████▎    | 52/98 [00:12<00:10,  4.18it/s, loss=0.0132][A
+Epoch 13/100:  54%|█████▍    | 53/98 [00:12<00:10,  4.39it/s, loss=0.0132][A
+Epoch 13/100:  55%|█████▌    | 54/98 [00:13<00:09,  4.55it/s, loss=0.0132][A
+Epoch 13/100:  56%|█████▌    | 55/98 [00:13<00:09,  4.67it/s, loss=0.0132][A
+Epoch 13/100:  57%|█████▋    | 56/98 [00:13<00:10,  4.08it/s, loss=0.0132][A
+Epoch 13/100:  58%|█████▊    | 57/98 [00:13<00:09,  4.42it/s, loss=0.0132][A
+Epoch 13/100:  59%|█████▉    | 58/98 [00:14<00:08,  4.58it/s, loss=0.0132][A
+Epoch 13/100:  60%|██████    | 59/98 [00:14<00:08,  4.66it/s, loss=0.0132][A
+Epoch 13/100:  60%|██████    | 59/98 [00:14<00:08,  4.66it/s, loss=0.0133][A
+Epoch 13/100:  61%|██████    | 60/98 [00:14<00:10,  3.77it/s, loss=0.0133][A
+Epoch 13/100:  62%|██████▏   | 61/98 [00:14<00:08,  4.56it/s, loss=0.0133][A
+Epoch 13/100:  63%|██████▎   | 62/98 [00:14<00:07,  4.71it/s, loss=0.0133][A
+Epoch 13/100:  64%|██████▍   | 63/98 [00:15<00:07,  4.73it/s, loss=0.0133][A
+Epoch 13/100:  65%|██████▌   | 64/98 [00:15<00:08,  4.17it/s, loss=0.0133][A
+Epoch 13/100:  66%|██████▋   | 65/98 [00:15<00:07,  4.45it/s, loss=0.0133][A
+Epoch 13/100:  67%|██████▋   | 66/98 [00:15<00:06,  4.63it/s, loss=0.0133][A
+Epoch 13/100:  68%|██████▊   | 67/98 [00:16<00:06,  4.71it/s, loss=0.0133][A
+Epoch 13/100:  69%|██████▉   | 68/98 [00:16<00:07,  4.08it/s, loss=0.0133][A
+Epoch 13/100:  70%|███████   | 69/98 [00:16<00:06,  4.45it/s, loss=0.0133][A
+Epoch 13/100:  71%|███████▏  | 70/98 [00:16<00:06,  4.61it/s, loss=0.0133][A
+Epoch 13/100:  72%|███████▏  | 71/98 [00:16<00:05,  4.70it/s, loss=0.0133][A
+Epoch 13/100:  73%|███████▎  | 72/98 [00:17<00:06,  4.24it/s, loss=0.0133][A
+Epoch 13/100:  74%|███████▍  | 73/98 [00:17<00:05,  4.98it/s, loss=0.0133][A
+Epoch 13/100:  76%|███████▌  | 74/98 [00:17<00:04,  5.09it/s, loss=0.0133][A
+Epoch 13/100:  77%|███████▋  | 75/98 [00:17<00:04,  5.02it/s, loss=0.0133][A
+Epoch 13/100:  78%|███████▊  | 76/98 [00:17<00:04,  5.02it/s, loss=0.0133][A
+Epoch 13/100:  79%|███████▊  | 77/98 [00:18<00:04,  5.01it/s, loss=0.0133][A
+Epoch 13/100:  80%|███████▉  | 78/98 [00:18<00:03,  5.01it/s, loss=0.0133][A
+Epoch 13/100:  81%|████████  | 79/98 [00:18<00:03,  5.00it/s, loss=0.0133][A
+Epoch 13/100:  81%|████████  | 79/98 [00:18<00:03,  5.00it/s, loss=0.0133][A
+Epoch 13/100:  82%|████████▏ | 80/98 [00:18<00:04,  4.42it/s, loss=0.0133][A
+Epoch 13/100:  83%|████████▎ | 81/98 [00:18<00:03,  5.23it/s, loss=0.0133][A
+Epoch 13/100:  84%|████████▎ | 82/98 [00:19<00:03,  5.13it/s, loss=0.0133][A
+Epoch 13/100:  85%|████████▍ | 83/98 [00:19<00:02,  5.10it/s, loss=0.0133][A
+Epoch 13/100:  86%|████████▌ | 84/98 [00:19<00:03,  4.45it/s, loss=0.0133][A
+Epoch 13/100:  87%|████████▋ | 85/98 [00:19<00:02,  4.55it/s, loss=0.0133][A
+Epoch 13/100:  88%|████████▊ | 86/98 [00:20<00:02,  4.67it/s, loss=0.0133][A
+Epoch 13/100:  89%|████████▉ | 87/98 [00:20<00:02,  4.79it/s, loss=0.0133][A
+Epoch 13/100:  90%|████████▉ | 88/98 [00:20<00:02,  4.82it/s, loss=0.0133][A
+Epoch 13/100:  91%|█████████ | 89/98 [00:20<00:01,  4.91it/s, loss=0.0133][A
+Epoch 13/100:  92%|█████████▏| 90/98 [00:20<00:01,  4.91it/s, loss=0.0133][A
+Epoch 13/100:  93%|█████████▎| 91/98 [00:21<00:01,  4.96it/s, loss=0.0133][A
+Epoch 13/100:  94%|█████████▍| 92/98 [00:21<00:01,  5.04it/s, loss=0.0133][A
+Epoch 13/100:  96%|█████████▌| 94/98 [00:21<00:00,  7.21it/s, loss=0.0133][A
+Epoch 13/100:  97%|█████████▋| 95/98 [00:21<00:00,  7.66it/s, loss=0.0133][A
+Epoch 13/100:  98%|█████████▊| 96/98 [00:21<00:00,  8.06it/s, loss=0.0133][A
+Epoch 13/100:  99%|█████████▉| 97/98 [00:21<00:00,  8.43it/s, loss=0.0133][A
+Epoch 13/100: 100%|██████████| 98/98 [00:21<00:00,  8.53it/s, loss=0.0133][AEpoch 13/100: 100%|██████████| 98/98 [00:21<00:00,  4.49it/s, loss=0.0133]
+IMP:   4%|▍         | 4/92 [02:49<51:19, 35.00s/it, loss=0.0135]IMP:   5%|▌         | 5/92 [02:53<46:00, 31.73s/it, loss=0.0135]
+Epoch 14/100:   0%|          | 0/98 [00:00<?, ?it/s][A
+Epoch 14/100:   1%|          | 1/98 [00:00<01:11,  1.35it/s][A
+Epoch 14/100:   2%|▏         | 2/98 [00:00<00:40,  2.38it/s][A
+Epoch 14/100:   3%|▎         | 3/98 [00:01<00:30,  3.12it/s][A
+Epoch 14/100:   4%|▍         | 4/98 [00:01<00:28,  3.24it/s][A
+Epoch 14/100:   5%|▌         | 5/98 [00:01<00:25,  3.72it/s][A
+Epoch 14/100:   6%|▌         | 6/98 [00:01<00:22,  4.06it/s][A
+Epoch 14/100:   7%|▋         | 7/98 [00:02<00:21,  4.32it/s][A
+Epoch 14/100:   8%|▊         | 8/98 [00:02<00:19,  4.52it/s][A
+Epoch 14/100:   9%|▉         | 9/98 [00:02<00:19,  4.63it/s][A
+Epoch 14/100:  10%|█         | 10/98 [00:02<00:18,  4.67it/s][A
+Epoch 14/100:  11%|█         | 11/98 [00:02<00:18,  4.82it/s][A
+Epoch 14/100:  12%|█▏        | 12/98 [00:03<00:22,  3.78it/s][A
+Epoch 14/100:  13%|█▎        | 13/98 [00:03<00:20,  4.07it/s][A
+Epoch 14/100:  14%|█▍        | 14/98 [00:03<00:19,  4.27it/s][A
