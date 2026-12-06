@@ -380,10 +380,47 @@ def measure_loader_floor(loader, device, power_interval: int = 1):
 # Iterative Magnitude Pruning (IMP) Training Loop
 # =========================================================
 
-def train_imp(model, train_loader, device, epochs, target_sparsity, save_path, checkpoint_path=None, power_interval: int = 1):
-    """Trains on-the-fly using Iterative Magnitude Pruning with SLURM-safe checkpointing."""
-    print(f"\n[INFO] Starting Iterative Magnitude Pruning (IMP) for {epochs} epochs...")
-    
+def magnitude_prune_mask(model, prev_mask, frac):
+    """Textbook IMP mask step: zero the smallest-magnitude `frac` of the weights
+    that survive `prev_mask` (global magnitude across Conv2d/Linear weights).
+
+    prev_mask=None means dense. Returns (new_mask, sparsity) with the mask keyed
+    by module name; the mask is strictly nested inside the previous one."""
+    named = [(n, m) for n, m in model.named_modules()
+             if isinstance(m, (nn.Conv2d, nn.Linear))]
+    scores = []
+    for name, module in named:
+        w = module.weight.detach().abs().flatten()
+        keep = (prev_mask[name].to(w.device).flatten() if prev_mask is not None
+                else torch.ones_like(w, dtype=torch.bool))
+        scores.append(w[keep])
+    all_scores = torch.cat(scores)
+    n_prune = max(1, int(all_scores.numel() * float(frac)))
+    if n_prune >= all_scores.numel():
+        return {}, 1.0
+    threshold = torch.kthvalue(all_scores, n_prune).values
+    new_mask, total, kept = {}, 0, 0
+    for name, module in named:
+        w = module.weight.detach().abs()
+        # masks may have been created on another device than the current model
+        keep = (prev_mask[name].to(w.device) if prev_mask is not None
+                else torch.ones_like(w, dtype=torch.bool))
+        new_mask[name] = keep & (w > threshold)  # ties at the threshold are pruned
+        total += new_mask[name].numel()
+        kept += int(new_mask[name].sum())
+    return new_mask, 1.0 - kept / total if total else 1.0
+
+
+def train_imp(model, train_loader, device, epochs, mask, save_path, meta=None,
+              checkpoint_path=None, power_interval: int = 1):
+    """One IMP round: retrain from the baseline with a FIXED `mask` (weights
+    outside the mask stay zero), SLURM-safe checkpointing every epoch.
+
+    The artifact stores the mask and `meta` so a round is reused only when it
+    matches exactly (round/sparsity/epochs); anything else is retrained."""
+    print(f"\n[INFO] Starting IMP round ({epochs} epochs, sparsity "
+          f"{1.0 - sum(int(m.sum()) for m in mask.values()) / sum(m.numel() for m in mask.values()):.4f})...")
+
     # Default checkpoint path based on save_path if none is provided
     if checkpoint_path is None:
         base, ext = os.path.splitext(save_path)
@@ -391,33 +428,25 @@ def train_imp(model, train_loader, device, epochs, target_sparsity, save_path, c
 
     # 1. Move model to device BEFORE initializing pruning and optimizer
     model.to(device)
-    
-    # 2. If final model already exists, load and return immediately
+
+    # 2. If a matching final artifact already exists, load and return immediately.
+    #    Mismatched metadata (older recipe/round) must NOT be silently reused.
     if os.path.exists(save_path):
-        print(f"[INFO] Final trained model already exists at {save_path}. Loading and skipping training...")
         ckpt = torch.load(save_path, map_location=device)
-        model.load_state_dict(ckpt['model_state_dict'])
-        model.eval()
-        return model
+        if ckpt.get('meta') == meta and ckpt.get('mask') is not None:
+            print(f"[INFO] Final trained model already exists at {save_path}. Loading and skipping training...")
+            model.load_state_dict(ckpt['model_state_dict'])
+            model.eval()
+            return model, {k: v.to(device) for k, v in ckpt['mask'].items()}
+        print(f"[WARN] {save_path} exists but its metadata does not match this round — retraining.")
 
-    # 3. Collect parameters to prune
-    parameters_to_prune = []
-    for module in model.modules():
-        if isinstance(module, (nn.Conv2d, nn.Linear)):
-            parameters_to_prune.append((module, 'weight'))
-            
-    pruning_steps = max(1, int(epochs * 0.75))
-    incremental_amount = 1.0 - (1.0 - target_sparsity) ** (1.0 / pruning_steps)
-    print(f"[INFO] Compounding prune rate: {incremental_amount * 100:.2f}% per step over {pruning_steps} steps.")
+    # 3. Apply the round's FIXED mask before the optimizer so it tracks the
+    #    trainable `weight_orig` leaf tensors and resume state_dicts match.
+    for name, module in model.named_modules():
+        if isinstance(module, (nn.Conv2d, nn.Linear)) and name in mask:
+            prune.custom_from_mask(module, 'weight', mask=mask[name].to(device))
 
-    # 4. Initialize pruning structures (`weight_orig` and `weight_mask`) BEFORE creating the optimizer.
-    # This ensures the optimizer tracks the trainable `weight_orig` leaf tensors and allows 
-    # load_state_dict() to match the pruned keys when resuming from a checkpoint.
-    for module, name in parameters_to_prune:
-        if not prune.is_pruned(module):
-            prune.identity(module, name)
-
-    # 5. Initialize optimizer and loss AFTER pruning hooks are attached
+    # 4. Initialize optimizer and loss AFTER pruning hooks are attached
     optimizer = torch.optim.SGD(model.parameters(), lr=0.01, momentum=0.9, weight_decay=5e-4)
     criterion = nn.CrossEntropyLoss()
 
@@ -446,12 +475,8 @@ def train_imp(model, train_loader, device, epochs, target_sparsity, save_path, c
                 desc="IMP",
             )
             for epoch in epoch_pbar:
-                if epoch < pruning_steps:
-                    prune.global_unstructured(
-                        parameters_to_prune,
-                        pruning_method=prune.L1Unstructured,
-                        amount=incremental_amount
-                    )
+                # The mask is FIXED for the whole round (textbook IMP: retrain,
+                # then prune by magnitude between rounds) — nothing to do here.
 
                 loss_sum = torch.zeros((), device=device)
                 batch_pbar = tqdm(
@@ -519,14 +544,16 @@ def train_imp(model, train_loader, device, epochs, target_sparsity, save_path, c
     print(f"[INFO] IMP total training energy: {avg_watts:.2f}W avg, {total_joules:.2f}J total ({total_time:.2f}s)")
 
     # 8. Make pruning permanent (`weight_orig` * `weight_mask` -> `weight`)
-    for module, name in parameters_to_prune:
-        if prune.is_pruned(module):
-            prune.remove(module, name)
+    for name, module in model.named_modules():
+        if isinstance(module, (nn.Conv2d, nn.Linear)) and prune.is_pruned(module):
+            prune.remove(module, 'weight')
         
-    # 9. Save final clean weights and remove temporary resume checkpoint.
+    # 9. Save final clean weights + the round's mask/metadata, remove resume checkpoint.
     # Atomic write: a kill mid-save must not leave a corrupt final artifact.
     temp_final_path = f"{save_path}.{os.getpid()}.tmp"
-    torch.save({'model_state_dict': model.state_dict()}, temp_final_path)
+    torch.save({'model_state_dict': model.state_dict(),
+                'mask': {k: v.cpu() for k, v in mask.items()},
+                'meta': meta}, temp_final_path)
     os.replace(temp_final_path, save_path)
     print(f"[INFO] Final IMP model saved to {save_path}\n")
     
@@ -538,7 +565,7 @@ def train_imp(model, train_loader, device, epochs, target_sparsity, save_path, c
     if torch.cuda.is_available():
         torch.cuda.empty_cache()
         
-    return model
+    return model, mask
 
 
 def evaluate_test_accuracy(model, test_loader, device):
@@ -559,67 +586,107 @@ def evaluate_test_accuracy(model, test_loader, device):
     return correct / total, len(pred_classes) <= 1
 
 
+def nearest_equal_budget(rows, target_sparsity):
+    """Post-hoc reporting helper: the sweep row whose sparsity is nearest the
+    collapse's parameter reduction (an equal-budget comparison point)."""
+    round_rows = [r for r in rows if r.get("source") != "legacy"]
+    if not round_rows:
+        return None
+    return min(round_rows, key=lambda r: abs(r["sparsity"] - float(target_sparsity)))["sparsity"]
+
+
 def run_imp_lottery(model_before, train_loader, test_loader, device, epochs,
-                    checkpoint_dir, ckpt_stem, target_sparsity,
-                    power_interval=1, sweep_step=0.05, collapse_drop=0.05, on_rows=None):
-    """IMP lottery-ticket sweep: train at the collapse-matched sparsity, then keep
-    pruning deeper in `sweep_step` increments until test accuracy falls more than
-    `collapse_drop` below the best level seen (fraction: 0.05 = 5pp). There is no
-    sparsity ceiling; the only bound is that the next level must leave something
-    to prune (sparsity >= 1.0 is not a model).
+                    checkpoint_dir, ckpt_stem, round_frac=0.20,
+                    power_interval=1, collapse_drop=0.05, on_rows=None,
+                    legacy_artifacts=()):
+    """True IMP sweep, independent of the collapse arm: each round rewinds to
+    `model_before`, retrains `epochs` epochs with the current mask, then prunes
+    the smallest-magnitude `round_frac` of the SURVIVING weights (sparsity ladder
+    1-(1-round_frac)^k: 0.20, 0.36, 0.49, ...). Masks are strictly nested.
 
-    Level 0 is the matched-sparsity artifact (`{ckpt_stem}.pt` — reused, not
-    retrained, when it already exists), deeper levels land in `{ckpt_stem}_sp{XX}.pt`.
-    The lottery ticket = deepest level within `collapse_drop` of the best level.
+    The sweep stops when a round's test accuracy falls more than `collapse_drop`
+    below the best round seen (fraction: 0.05 = 5pp), or the model is degenerate
+    (single-class). Rounds persist as `{ckpt_stem}_r{XX}_ep{epochs}.pt`, reused
+    only on an exact (mask, sparsity, epochs) metadata match.
 
-    Returns (ticket_model, ticket_sparsity, rows) with
-    rows = [{sparsity, acc_test, chosen, best}]: `chosen` is the deepest survivor
-    (the arm measured downstream), `best` the deepest level with the highest
-    accuracy (ties favor more compression).
-    `on_rows(rows)` is called after every level so callers can persist progress
-    incrementally — a job killed mid-sweep keeps the finished levels on disk.
+    `legacy_artifacts`: paths to previously trained models (other recipes) — each
+    gets one cheap test read and lands in `rows` as `source='legacy'`, excluded
+    from `chosen`/`best` (extra curve points only).
+
+    Returns (ticket_model, ticket_sparsity, rows) with rows =
+    [{sparsity, acc_test, chosen, best, source}]: `chosen` is the deepest survivor
+    (the arm measured downstream), `best` the deepest round with the highest
+    accuracy (ties favor more compression). `on_rows(rows)` is called after every
+    round so a job killed mid-sweep keeps the finished rounds on disk.
     """
-    sweep_step = float(sweep_step)
-    if sweep_step <= 0:
-        raise ValueError(f"sweep_step must be > 0, got {sweep_step}")
+    round_frac = float(round_frac)
+    if not 0.0 < round_frac < 1.0:
+        raise ValueError(f"round_frac must be in (0, 1), got {round_frac}")
     collapse_drop = max(float(collapse_drop), 0.0)
 
     rows = []
+    for path in sorted(set(legacy_artifacts)):
+        try:
+            ckpt = torch.load(path, map_location=device)
+            model = deepcopy(model_before)
+            model.load_state_dict(ckpt['model_state_dict'])
+            acc, _ = evaluate_test_accuracy(model, test_loader, device)
+            del model
+            torch.cuda.empty_cache()
+            zeros = tot = 0
+            for m in ckpt['model_state_dict'].values():
+                if torch.is_tensor(m) and m.dim() > 0:
+                    tot += m.numel()
+                    zeros += int((m == 0).sum())
+            rows.append({"sparsity": round(1.0 - zeros / tot, 4) if tot else 0.0,
+                         "acc_test": acc, "chosen": False, "best": False, "source": "legacy"})
+            print(f"[INFO] IMP legacy point: {os.path.basename(path)} "
+                  f"-> sparsity {rows[-1]['sparsity']:.4f}, test acc {acc:.4f}")
+        except Exception as e:
+            print(f"[WARN] Could not evaluate legacy artifact {path}: {e}")
+
     ticket_model, ticket_sparsity = None, None
-    sparsity = round(float(target_sparsity), 4)
+    mask, prev_model = None, model_before
+    round_idx = 0
     while True:
-        suffix = "" if not rows else f"_sp{int(round(sparsity * 100)):02d}"
-        save_path = os.path.join(checkpoint_dir, f"{ckpt_stem}{suffix}.pt")
+        round_idx += 1
+        mask, sparsity = magnitude_prune_mask(prev_model, mask, round_frac)
+        if not mask:  # nothing left to prune — don't train an empty model
+            break
+        meta = {"kind": "imp_round", "round": round_idx, "round_frac": round_frac,
+                "sparsity": round(sparsity, 4), "epochs": int(epochs)}
+        save_path = os.path.join(
+            checkpoint_dir, f"{ckpt_stem}_r{round_idx:02d}_ep{int(epochs)}.pt")
         inherit_from_default_universe(save_path)
-        model = train_imp(
+        model, mask = train_imp(
             model=deepcopy(model_before), train_loader=train_loader, device=device,
-            epochs=epochs, target_sparsity=sparsity, save_path=save_path,
+            epochs=epochs, mask=mask, save_path=save_path, meta=meta,
             power_interval=power_interval)
         acc, degenerate = evaluate_test_accuracy(model, test_loader, device)
         model.to("cpu")
         torch.cuda.empty_cache()
 
-        best_acc = max((r["acc_test"] for r in rows), default=acc)
+        sweep_rows = [r for r in rows if r["source"] != "legacy"]
+        best_acc = max((r["acc_test"] for r in sweep_rows), default=acc)
         # A single-class model is broken, not measured: it stops the sweep at
-        # once — otherwise a degenerate level 0 (best at chance) can never
-        # collapse and the sweep trains levels until sparsity runs out.
+        # once — otherwise a degenerate round can never collapse below best and
+        # the sweep would train rounds until sparsity runs out.
         collapsed = acc < best_acc - collapse_drop or degenerate
-        rows.append({"sparsity": sparsity, "acc_test": acc, "chosen": False, "best": False})
+        rows.append({"sparsity": round(sparsity, 4), "acc_test": acc,
+                     "chosen": False, "best": False, "source": "round"})
         collapse_tag = "  [COLLAPSE: single-class]" if (collapsed and degenerate) else ("  [COLLAPSE]" if collapsed else "")
-        print(f"[INFO] IMP sweep: sparsity {sparsity:.4f} -> test acc {acc:.4f}{collapse_tag}")
+        print(f"[INFO] IMP round {round_idx}: sparsity {sparsity:.4f} -> test acc {acc:.4f}{collapse_tag}")
         if not collapsed or ticket_model is None:
-            ticket_model, ticket_sparsity = model, sparsity
-        best_overall = max(r["acc_test"] for r in rows)
-        best_sparsity = max(r["sparsity"] for r in rows if r["acc_test"] == best_overall)
+            ticket_model, ticket_sparsity, prev_model = model, round(sparsity, 4), model
+        sweep_rows = [r for r in rows if r["source"] != "legacy"]
+        best_overall = max(r["acc_test"] for r in sweep_rows)
+        best_sparsity = max(r["sparsity"] for r in sweep_rows if r["acc_test"] == best_overall)
         for row in rows:
-            row["chosen"] = row["sparsity"] == ticket_sparsity
-            row["best"] = row["sparsity"] == best_sparsity
+            row["chosen"] = row["source"] != "legacy" and row["sparsity"] == ticket_sparsity
+            row["best"] = row["source"] != "legacy" and row["sparsity"] == best_sparsity
         if on_rows is not None:
             on_rows(rows)
         if collapsed:
-            break
-        sparsity = round(sparsity + sweep_step, 4)
-        if sparsity >= 1.0:  # nothing left to prune — don't train an empty model
             break
 
     return ticket_model, ticket_sparsity, rows

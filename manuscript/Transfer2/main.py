@@ -206,8 +206,9 @@ def process_checkpoint(model_before_path, checkpoints, args, device, quant=False
     print(f"[INFO] Whole-model load completed in {time.time() - load_start_time:.2f}s")
     recalibrate_bn(full_collapsed_model_ready, train_loader, device)
 
-    # 5. Calculate Dynamic Sparsity & Handle IMP Unstructured Pruning
-    print("[INFO] Calculating dynamic sparsity to match collapse...")
+    # 5. Calculate the collapse's parameter reduction — reporting only: the IMP
+    # arm is textbook IMP on its own sparsity ladder and never sees this number.
+    print("[INFO] Calculating collapse parameter reduction (equal-budget reporting)...")
     original_param_count = sum(p.numel() for p in model_before.parameters())
     collapsed_param_count = sum(p.numel() for p in full_collapsed_model_ready.parameters())
     target_sparsity = 1.0 - (collapsed_param_count / original_param_count)
@@ -219,7 +220,7 @@ def process_checkpoint(model_before_path, checkpoints, args, device, quant=False
     full_collapsed_model_ready.to("cpu")
     torch.cuda.empty_cache()
     
-    print(f"[INFO] Target unstructured sparsity calculated at: {target_sparsity * 100:.2f}%")
+    print(f"[INFO] Collapse parameter reduction (for the equal-budget row only): {target_sparsity * 100:.2f}%")
 
     # IMP epochs derive from the checkpoint's own directory naming (epochs token);
     # --post acts only as an explicit override.
@@ -236,38 +237,48 @@ def process_checkpoint(model_before_path, checkpoints, args, device, quant=False
         # borrowed scorerall before: keep derived baselines (IMP/structural) in the default universe
         checkpoint_dir = checkpoint_dir.replace("_scorerall", "")
     qs = ""  # PTQ: IMP/structural baselines are shared across fp32/fp16 — quant converts at measurement time
-    ckpt_stem = f"final_JF_Unstructured_IMP{qs}_post{imp_epochs}"
+    ckpt_stem = f"final_JF_Unstructured_IMP{qs}_ep{args.imp_epochs}"
     sweep_stem = os.path.splitext(os.path.basename(args.output))[0]
-    sweep_fields = ["model", "dataset", "pre_epochs", "post_epochs",
-                    "sparsity", "acc_test", "chosen", "best"]
+    sweep_fields = ["model", "dataset", "pre_epochs", "post_epochs", "imp_epochs",
+                    "sparsity", "acc_test", "chosen", "best", "equal_budget", "source"]
 
     def _record_sweep_rows(sweep_rows):
-        # Snapshot after every level so a mid-sweep kill keeps the finished
-        # levels' curve on disk instead of losing it to the end-of-sweep write.
+        # Snapshot after every round so a mid-sweep kill keeps the finished
+        # rounds' curve on disk instead of losing it to the end-of-sweep write.
+        # equal_budget (post-hoc): the round whose sparsity is nearest the
+        # collapse's parameter reduction — reporting only, never trains anything.
+        eq_key = nearest_equal_budget(sweep_rows, target_sparsity)
         _merge_long_csv(f"imp_sweep_{sweep_stem}.csv", [
             {"model": model_name, "dataset": dataset_name,
              "pre_epochs": parse_epoch_tokens(model_before_path)[1],
-             "post_epochs": imp_epochs, **r} for r in sweep_rows],
-            sweep_fields, key=("model", "dataset", "pre_epochs", "post_epochs", "sparsity"))
+             "post_epochs": imp_epochs, "imp_epochs": args.imp_epochs,
+             "equal_budget": (r.get("source") != "legacy"
+                              and r["sparsity"] == eq_key), **r} for r in sweep_rows],
+            sweep_fields, key=("model", "dataset", "pre_epochs", "post_epochs", "sparsity", "source"))
 
-    # IMP lottery-ticket sweep: level 0 trains at the collapse-matched sparsity
-    # (an existing artifact is reused, not retrained), then IMP keeps going in
-    # --imp-sweep-step increments until accuracy collapses. The deepest surviving
-    # level is the model measured below — IMP is never handicapped at the
-    # matched sparsity. Finished levels persist as `*_sp{XX}.pt` artifacts.
+    # True IMP sweep, independent of the collapse: each round rewinds to
+    # model_before, retrains --imp-epochs epochs with the current nested mask,
+    # then prunes the smallest-magnitude --imp-round-frac of the surviving
+    # weights (0.20 -> 0.36 -> 0.49 -> ...). Stops at collapse (5pp below best
+    # or single-class); the deepest survivor is the model measured below.
+    # Old artifacts from the retired param-matched recipe are evaluated once
+    # each as `source='legacy'` curve points (never chosen/best).
+    _legacy = [p for p in glob.glob(os.path.join(checkpoint_dir, "final_JF_Unstructured_IMP*.pt"))
+               if not os.path.basename(p).startswith(os.path.basename(ckpt_stem))
+               and "resume_ckpt" not in p and not p.endswith(".tmp")]
     unstructured_pruning_model, unstructured_sparsity, _ = run_imp_lottery(
         model_before=model_before,
         train_loader=train_loader,
         test_loader=test_loader,
         device=device,
-        epochs=imp_epochs,
+        epochs=args.imp_epochs,
         checkpoint_dir=checkpoint_dir,
         ckpt_stem=ckpt_stem,
-        target_sparsity=float(target_sparsity),
+        round_frac=args.imp_round_frac,
         power_interval=args.power_interval,
-        sweep_step=args.imp_sweep_step,
         collapse_drop=args.imp_collapse_drop,
         on_rows=_record_sweep_rows if not quant else None,
+        legacy_artifacts=_legacy,
     )
     unstructured_pruning_model.to("cpu")
     torch.cuda.empty_cache()
@@ -702,12 +713,15 @@ def main():
                              "(see the 'rep' column); deterministic steps (CKA, adversarial, "
                              "calibration) run once. Use ~10 so plot-side medians can reject "
                              "noisy power samples. Default 1 keeps historical behavior.")
-    parser.add_argument("--imp-sweep-step", type=float, default=0.05,
-                        help="Sparsity increment of the IMP lottery-ticket sweep beyond the "
-                             "collapse-matched level (default: 0.05).")
+    parser.add_argument("--imp-epochs", type=int, default=150,
+                        help="Retraining epochs per IMP round (default: 150). Independent of "
+                             "--post; every round checkpoints per epoch and can resume.")
+    parser.add_argument("--imp-round-frac", type=float, default=0.20,
+                        help="Fraction of the surviving weights pruned at the end of each IMP "
+                             "round (default: 0.20 -> sparsity ladder 0.20, 0.36, 0.49, ...).")
     parser.add_argument("--imp-collapse-drop", type=float, default=0.05,
-                        help="Test-accuracy drop below the best sweep level that counts as "
-                             "IMP collapse (fraction: 0.05 = 5pp). The deepest level above it is "
+                        help="Test-accuracy drop below the best round that counts as "
+                             "IMP collapse (fraction: 0.05 = 5pp). The deepest round above it is "
                              "the lottery ticket measured downstream (default: 0.05).")
     args = parser.parse_args()
 

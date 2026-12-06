@@ -131,8 +131,44 @@ def load_and_compute_deltas():
         df[f'peakmem_ratio_{m}'] = df[f'peak_mem_mb_{m}'] / df['peak_mem_mb_original'].replace(0, np.nan)
         df[f'featmap_ratio_{m}'] = df[f'feature_maps_mb_{m}'] / df['feature_maps_mb_original'].replace(0, np.nan)
 
+    # IMP ticket bookkeeping from the sweep CSVs: plot_13 shows the chosen ticket
+    # (and the best-accuracy level) even before that config's measurement rows land.
+    sw = _imp_sweep_sparsity()
+    if sw is not None:
+        df = df.merge(sw, on=['model', 'dataset', 'pre_epochs', 'post_epochs'], how='outer')
+        if 'quant' in df.columns:
+            df['quant'] = df['quant'].fillna(False).astype(bool)
+        if 'pruned_imp' not in df.columns:
+            df['pruned_imp'] = np.nan
+        # chosen = deepest surviving level (the measured arm); stale rows without a
+        # sweep CSV fall back to their measured sparsity, which was their ticket.
+        df['pruned_imp'] = df['sweep_chosen_sparsity'].fillna(df['pruned_imp'])
+        df['pruned_imp_best'] = df['sweep_best_sparsity'].fillna(df['pruned_imp'])
+
     all_models = sorted(list(set(df['model'].dropna().unique()).union(CANONICAL_MODELS)))
     return df, all_models
+
+def _imp_sweep_sparsity():
+    """Chosen and best ticket sparsity per config from imp_sweep_*.csv, if any exist."""
+    frames = []
+    for f in glob.glob("imp_sweep_*.csv"):
+        try:
+            s = pd.read_csv(f)
+        except Exception:
+            continue
+        if not s.empty:
+            frames.append(s)
+    if not frames:
+        return None
+    sw = pd.concat(frames, ignore_index=True)
+    for c in ('chosen', 'best'):
+        sw[c] = sw[c].astype(str).str.strip().str.lower().eq('true')
+    key = ['model', 'dataset', 'pre_epochs', 'post_epochs']
+    ch = (sw[sw['chosen']][key + ['sparsity']]
+          .rename(columns={'sparsity': 'sweep_chosen_sparsity'}).drop_duplicates(key))
+    be = (sw[sw['best']][key + ['sparsity']]
+          .rename(columns={'sparsity': 'sweep_best_sparsity'}).drop_duplicates(key))
+    return ch.merge(be, on=key, how='outer')
 
 def highlight_missing_models(ax, all_models, missing_models):
     """Draws red indicators and colors x-tick labels red for models completely missing data."""
@@ -403,9 +439,10 @@ def plot_cka_heatmap(df, filename):
     print(f"Saved '{filename}'")
 
 def draw_pruning_panel(ax, df_fp32, all_models, title, legend):
-    """Fraction of the original model removed per arm (removed dead Structural column)."""
-    cols = ['pruned_imp', 'pruned_collapse']
-    labels = ['IMP (Target Param Sparsity)', 'Collapsed (Storage Reduction)']
+    """Fraction of the original model removed per arm (removed dead Structural column).
+    IMP shows its chosen ticket (deepest survivor) and its best-accuracy level."""
+    cols = ['pruned_imp_best', 'pruned_imp', 'pruned_collapse']
+    labels = ['IMP (Best Level)', 'IMP (Chosen Ticket)', 'Collapsed (Storage Reduction)']
     dr = draw_bar_panel(ax, df_fp32, all_models, cols, labels, title, legend=legend)
     pad_shared_ylim(ax)
     annotate_bars(ax, dr[cols], "{val:.1%}")
