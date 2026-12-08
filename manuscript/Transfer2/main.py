@@ -759,6 +759,10 @@ def main():
     print(f"Output File: {args.output}")
     if torch.cuda.is_available():
         print(f"CUDA device: {torch.cuda.get_device_name(0)}")
+    gpu_name = torch.cuda.get_device_name(0) if torch.cuda.is_available() else "CPU"
+    if gpu_name != "NVIDIA A40":
+        raise SystemExit(f"[FATAL] {gpu_name}: every measurement must run on an "
+                         "NVIDIA A40 — refusing to run")
     print("=" * 70)
 
     results = []
