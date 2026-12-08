@@ -635,6 +635,9 @@ def run_imp_lottery(model_before, train_loader, test_loader, device, epochs,
             ckpt = torch.load(path, map_location=device)
             model = deepcopy(model_before)
             model.load_state_dict(ckpt['model_state_dict'])
+            # legacy artifacts can carry broken BN running stats (eval() at
+            # chance) — same recal treatment as every other measured arm
+            recalibrate_bn(model, train_loader, device)
             acc, _ = evaluate_test_accuracy(model, test_loader, device)
             del model
             torch.cuda.empty_cache()
