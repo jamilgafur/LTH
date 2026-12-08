@@ -164,9 +164,13 @@ def _imp_sweep_sparsity():
     for c in ('chosen', 'best'):
         sw[c] = sw[c].astype(str).str.strip().str.lower().eq('true')
     key = ['model', 'dataset', 'pre_epochs', 'post_epochs']
-    ch = (sw[sw['chosen']][key + ['sparsity']]
+    # shortcut: legacy rows can carry stale chosen/best alongside a true-IMP run's
+    # rows in the same file; prefer source='round', upgrade when _merge_long_csv
+    # demotes replaced rows instead, then drop the sort
+    sw['_round'] = sw['source'].astype(str).str.strip().str.lower().eq('round')
+    ch = (sw[sw['chosen']].sort_values('_round', ascending=False)[key + ['sparsity']]
           .rename(columns={'sparsity': 'sweep_chosen_sparsity'}).drop_duplicates(key))
-    be = (sw[sw['best']][key + ['sparsity']]
+    be = (sw[sw['best']].sort_values('_round', ascending=False)[key + ['sparsity']]
           .rename(columns={'sparsity': 'sweep_best_sparsity'}).drop_duplicates(key))
     return ch.merge(be, on=key, how='outer')
 

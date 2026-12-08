@@ -220,6 +220,7 @@ def recalibrate_bn(model: nn.Module, train_loader, device, num_batches: int = 10
         return model
     model.to(device)  # callers may hand us a CPU-offloaded model (measure() frees VRAM)
     was_training = model.training
+    saved_momentum = [m.momentum for m in bn_layers]
     for m in bn_layers:
         m.reset_running_stats()
         m.momentum = None  # exact cumulative average, independent of batch order
@@ -232,6 +233,10 @@ def recalibrate_bn(model: nn.Module, train_loader, device, num_batches: int = 10
             it = iter(train_loader)
             x, _ = next(it)
         model(x.to(device))
+    # restore momentum: leaving it None would make any later training (IMP
+    # rounds) accumulate stats across a moving model and collapse at eval()
+    for m, mom in zip(bn_layers, saved_momentum):
+        m.momentum = mom
     model.train(was_training)
     print(f"[INFO] BN running stats recalibrated over {num_batches} batches "
           f"({len(bn_layers)} BN layers).")
@@ -662,6 +667,9 @@ def run_imp_lottery(model_before, train_loader, test_loader, device, epochs,
             model=deepcopy(model_before), train_loader=train_loader, device=device,
             epochs=epochs, mask=mask, save_path=save_path, meta=meta,
             power_interval=power_interval)
+        # the round's BN running stats are stale (reused artifacts bake in the old
+        # cumulative-average stats) — same recal treatment as the other arms
+        recalibrate_bn(model, train_loader, device)
         acc, degenerate = evaluate_test_accuracy(model, test_loader, device)
         model.to("cpu")
         torch.cuda.empty_cache()

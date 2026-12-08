@@ -468,3 +468,17 @@ def test_nearest_equal_budget_level():
     assert u2.nearest_equal_budget(rows, 0.35) == 0.36
     assert u2.nearest_equal_budget(rows, 0.9) == 0.488
     assert u2.nearest_equal_budget([], 0.3) is None
+
+
+def test_recalibrate_bn_restores_momentum():
+    """Round-1 chance-accuracy bug: recalibrate_bn left momentum=None on every BN
+    layer, so IMP rounds trained on a deepcopy of the recalibrated baseline kept
+    cumulative-average running stats across a moving model and collapsed to
+    single-class at eval()."""
+    model = nn.Sequential(nn.Conv2d(3, 4, 3, padding=1), nn.BatchNorm2d(4), nn.ReLU())
+    loader = DataLoader(TensorDataset(torch.randn(8, 3, 8, 8),
+                                      torch.zeros(8, dtype=torch.long)), batch_size=4)
+    before = model[1].momentum
+    u2.recalibrate_bn(model, loader, torch.device("cpu"), num_batches=2)
+    assert model[1].momentum == before
+    assert model[1].num_batches_tracked > 0
