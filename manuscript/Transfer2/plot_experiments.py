@@ -57,6 +57,10 @@ def load_and_compute_deltas():
     if 'status' in df.columns:
         df = df[df['status'].isna() | (df['status'] != 'no_collapsed_regions')].reset_index(drop=True)
 
+    if df.empty:
+        print("No measured rows yet — only verdict placeholders (ladders still training).")
+        return None, []
+
     # Convert numeric columns (excluding string metadata columns so 'precision' is preserved)
     str_cols = {'model', 'dataset', 'model_before', 'gpu_name', 'quant', 'precision', 'status', 'ood_source'}
     num_cols = [col for col in df.columns if col not in str_cols]
