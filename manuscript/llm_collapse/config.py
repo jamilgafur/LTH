@@ -62,7 +62,7 @@ class RunConfig:
     seed: int = 42
     stack: Optional[str] = None         # decoder stack path (e.g. 'decoder.block')
     device: str = "auto"                # auto | cpu | cuda
-    dtype: str = "float32"            # float32 | float16 | bfloat16
+    dtype: Optional[str] = None         # float32 | float16 | bfloat16 (default: registry)
     out_dir: str = "runs"
     run_name: Optional[str] = None
     skip_existing: bool = False
@@ -78,6 +78,9 @@ class RunConfig:
         name = f"{self.model}_{self.span_policy}_{tail}_{merge}"
         if self.replacement:
             name += f"_{self.replacement.split('.')[-1]}"
+        # budget in the name: runs of the same arm with different recovery
+        # training / eval budgets are different data points, never one folder
+        name += f"_ft{self.finetune_steps}_ev{self.eval_windows}"
         if self.seed != 42:  # default-seed runs keep their historical names
             name += f"_s{self.seed}"
         return name.replace("/", "-")

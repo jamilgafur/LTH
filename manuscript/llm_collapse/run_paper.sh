@@ -136,7 +136,7 @@ run_sweep() {
               --model "$MODEL" --span-policy "$POLICY" \
               "${EXTRA[@]}" \
               --finetune-steps "$STEPS" --eval-windows "$EVAL_WINDOWS" \
-              --bench-tasks "$BENCH_TASKS" --seed "$SEED" \
+              --bench-tasks "${BENCH_TASKS// /,}" --seed "$SEED" \
               --device "$DEVICE" --skip-existing \
             || say "FAILED $NAME (sweep continues; re-run to retry)"
         fi

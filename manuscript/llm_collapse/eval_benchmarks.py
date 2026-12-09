@@ -100,6 +100,15 @@ def perplexity(model, tokenizer, texts: Sequence[str], max_length: int = 512
     return {"nll": nll, "ppl": math.exp(min(nll, 20.0)), "tokens": total_tok}
 
 
+def _metric(metrics: dict, name: str):
+    """Metric lookup across lm-eval versions: >=0.4.5 keys metrics
+    '<metric>,<filter>' (e.g. 'acc_norm,none'), older releases use '<metric>'."""
+    for k, v in metrics.items():
+        if k == name or k.startswith(f"{name},"):
+            return v
+    return None
+
+
 def zero_shot(model, tokenizer, tasks: Sequence[str] = DEFAULT_TASKS,
               limit: Optional[int] = None) -> Dict:
     """Zero-shot accuracy via lm-evaluation-harness; {"skipped": reason} when
@@ -110,17 +119,30 @@ def zero_shot(model, tokenizer, tasks: Sequence[str] = DEFAULT_TASKS,
     except ImportError as exc:
         return {"skipped": f"lm-eval-harness not installed ({exc})"}
     try:
-        lm = HFLM(pretrained=model, tokenizer=tokenizer)
+        # batch_size="auto": lm-eval scores batch 1 by default (60k forwards
+        # for the 5-task suite); auto finds the largest batch that fits
+        lm = HFLM(pretrained=model, tokenizer=tokenizer, batch_size="auto")
         res = lm_eval.simple_evaluate(model=lm, tasks=list(tasks),
                                       limit=limit, num_fewshot=0)
         out = {}
         for task, m in res["results"].items():
-            v = m.get("acc_norm", m.get("acc", None))
-            out[task] = {"acc": v, "acc_norm": m.get("acc_norm"),
-                         "stderr": m.get("acc_norm_stderr", m.get("acc_stderr"))}
+            acc_norm = _metric(m, "acc_norm")
+            acc = acc_norm if acc_norm is not None else _metric(m, "acc")
+            err_key = "acc_norm_stderr" if acc_norm is not None else "acc_stderr"
+            out[task] = {"acc": acc, "acc_norm": acc_norm,
+                         "stderr": _metric(m, err_key)}
         return out
     except Exception as exc:  # task download failures etc. -- never kill a run
         return {"skipped": f"{type(exc).__name__}: {exc}"}
+
+
+def hellaswag_acc(zs: Optional[dict]) -> Optional[float]:
+    """HellaSwag accuracy from a zero-shot task block (acc_norm preferred),
+    None when that task is missing or was skipped. Never falls back to
+    another task's number."""
+    task = (zs or {}).get("hellaswag") or {}
+    acc_norm = task.get("acc_norm")
+    return acc_norm if acc_norm is not None else task.get("acc")
 
 
 def run_benchmarks(model, tokenizer, source: str = "wikitext2",

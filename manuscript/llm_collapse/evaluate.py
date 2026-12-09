@@ -2,7 +2,6 @@
 # Perplexity over held-out corpus windows, per-layer relevance (which
 # contiguous span to collapse), the parameter footprint for the paper table,
 # and qualitative generations.
-import math
 import sys
 from pathlib import Path
 from typing import Dict, List, Tuple
@@ -13,26 +12,7 @@ import torch
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from pyPrune.collapseMethods import count_params, find_decoder_stack
-
-
-@torch.no_grad()
-def perplexity(model, tokenizer, texts: List[str], max_length: int = 128) -> Dict[str, float]:
-    """Mean next-token NLL and perplexity over the texts."""
-    device = next(model.parameters()).device
-    total_nll, total_tok = 0.0, 0
-    for text in texts:
-        ids = tokenizer.encode(text)[:max_length]
-        if len(ids) < 2:
-            continue
-        inp = torch.tensor([ids], dtype=torch.long, device=device)
-        out = model(input_ids=inp, labels=inp)
-        n = inp.shape[1] - 1  # causal shift
-        total_nll += out.loss.item() * n
-        total_tok += n
-    if total_tok == 0:
-        raise ValueError("No evaluable tokens; texts are too short.")
-    nll = total_nll / total_tok
-    return {"nll": nll, "ppl": math.exp(min(nll, 20.0)), "tokens": total_tok}
+from eval_benchmarks import perplexity  # noqa: F401  (single implementation lives there)
 
 
 @torch.no_grad()
@@ -126,7 +106,7 @@ def benchmark(model, tokenizer, text: str, max_length: int = 128,
         peak_mb = (torch.cuda.max_memory_allocated() / 1e6
                    if device.type == "cuda" else 0.0)
     return {"forward_ms": round(mean, 3), "forward_ms_std": round(std, 3),
-            "prefill_ms": round(mean, 3), "repeats": runs,
+            "repeats": runs,
             "decode_toks_per_s": round(max_new_tokens / gen_s, 2),
             "peak_mem_mb": round(peak_mb, 1), "tokens": int(ids.shape[1])}
 

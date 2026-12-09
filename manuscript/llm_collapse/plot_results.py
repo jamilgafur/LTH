@@ -13,7 +13,11 @@ import matplotlib.pyplot as plt
 def collect(runs_dir: Path):
     rows = []
     for report in sorted(runs_dir.glob("*/report.json")):
-        data = json.loads(report.read_text())
+        try:
+            data = json.loads(report.read_text())
+        except (OSError, ValueError) as e:
+            print(f"[plot] skip {report}: {e}")
+            continue
         cfg, base, coll = data["config"], data["baseline"], data["collapsed"]
         spans = data["collapse"]["spans"]
         hs = data.get("heuristics", {}).get("spans", [])

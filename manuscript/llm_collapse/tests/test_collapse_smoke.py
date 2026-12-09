@@ -52,6 +52,27 @@ def test_finetune_runs_and_reports():
     assert report["final_loss"] is not None and torch.isfinite(torch.tensor(report["final_loss"]))
 
 
+def test_finetune_resumes_from_checkpoint(tmp_path):
+    # a killed job must not lose training progress: 2 steps, "die", resume to 4
+    # and land exactly where an uninterrupted 4-step run lands
+    texts = load_corpus(CORPUS)[:4]
+    ckpt = tmp_path / "finetune_ckpt.pt"
+
+    ref, rtok = tiny_model()
+    ref_report = finetune(ref, rtok, texts, steps=4, lr=1e-3, max_length=32)
+
+    model, tok = tiny_model()
+    finetune(model, tok, texts, steps=2, lr=1e-3, max_length=32,
+             ckpt_path=ckpt, ckpt_every=1)
+    model, tok = tiny_model()  # simulated restart: fresh model, old checkpoint
+    resumed = finetune(model, tok, texts, steps=4, lr=1e-3, max_length=32,
+                       ckpt_path=ckpt, ckpt_every=1)
+    assert resumed["resumed_from"] == 2
+    assert resumed["steps"] == 4
+    assert resumed["losses"] == pytest.approx(ref_report["losses"])
+    assert ckpt.exists()  # kept until run_experiment.py writes report.json
+
+
 def test_end_to_end_run_record(tmp_path):
     cfg = RunConfig(model="toy-lm", span_policy="relevance", collapse_width=2,
                     merge="mean", finetune_steps=2, max_length=32,
@@ -70,6 +91,7 @@ def test_end_to_end_run_record(tmp_path):
     report = json.loads((tmp_path / cfg.name() / "report.json").read_text())
     assert report["param_reduction"] == pytest.approx(metrics["param_reduction"])
     assert (tmp_path / cfg.name() / "config.json").exists()
+    assert not list((tmp_path / cfg.name()).glob("*_ckpt.pt"))  # cleaned up
 
 
 def test_skip_existing_is_idempotent(tmp_path):
@@ -81,3 +103,20 @@ def test_skip_existing_is_idempotent(tmp_path):
     first = run_experiment.run(cfg)
     second = run_experiment.run(RunConfig(**{**cfg.to_dict(), "skip_existing": True}))
     assert first["delta_ppl"] == second["delta_ppl"]
+
+
+def test_skip_existing_reruns_when_the_config_changed(tmp_path):
+    # same folder name, different training config -> the old report must not
+    # be reused as the answer for the new one
+    cfg = RunConfig(model="toy-lm", span_policy="relevance",
+                    collapse_width=1, collapse_start=0,
+                    finetune_steps=0, max_length=32, eval_windows=4,
+                    max_new_tokens=2, device="cpu", out_dir=str(tmp_path),
+                    corpus=CORPUS)
+    run_experiment.run(cfg)
+    changed = RunConfig(**{**cfg.to_dict(), "skip_existing": True,
+                           "finetune_lr": 1e-3})
+    assert changed.name() == cfg.name()  # finetune_lr is not in the name
+    run_experiment.run(changed)
+    stored = json.loads((tmp_path / cfg.name() / "config.json").read_text())
+    assert stored["finetune_lr"] == 1e-3

@@ -66,9 +66,11 @@ $PY run_experiment.py --model opt-350m \
 **3. Read the result:** `runs/<name>/report.json` holds baseline vs. collapsed
 perplexity (on the **held-out** eval corpus, `eval_source`), zero-shot
 accuracy deltas, the collapsed spans, fine-tuning losses and before/after
-generations. The generations are the honest quality check. Runs of one config
-with different `--seed`s get a `_s<seed>` name suffix and aggregate as mean±std
-in the paper table.
+generations. The generations are the honest quality check. The run name
+carries the recovery budget (`_ft<steps>_ev<windows>`), so runs with
+different budgets never share a folder; runs of one config with different
+`--seed`s get a `_s<seed>` name suffix and aggregate as mean±std in the paper
+table.
 
 **4. The full sweep** (locally or on Slurm), then the paper table:
 

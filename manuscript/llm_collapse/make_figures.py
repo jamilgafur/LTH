@@ -17,6 +17,8 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
+from eval_benchmarks import hellaswag_acc
+
 HERE = Path(__file__).resolve().parent
 INCLUDE_TOY = False  # set by main() from --include-toy
 
@@ -37,35 +39,11 @@ def _load(path: Path):
         return None
 
 
-def _zs_acc(zs):
-    """Accuracy from a zero_shot block; None when absent or skipped."""
-    if not isinstance(zs, dict):
-        return None
-    if "acc" in zs:
-        return zs["acc"]
-    for key in ("hellaswag", "hella_swag"):
-        task = zs.get(key)
-        if isinstance(task, dict) and "acc" in task:
-            return task["acc"]
-    for task in zs.values():
-        if isinstance(task, dict) and "acc" in task:
-            return task["acc"]
-    return None
-
-
-def _heldout_ppl(bench):
-    """Held-out perplexity from a benchmarks arm block; None if missing."""
-    if not isinstance(bench, dict):
-        return None
-    held = bench.get("heldout")
-    return held.get("ppl") if isinstance(held, dict) else None
-
-
 def _bench_metrics(side: dict):
     """Benchmark metrics that exist for one side (old runs only time forward)."""
     b = (side or {}).get("benchmark", {}) or {}
     out = {}
-    for key in ("decode_toks_per_s", "peak_mem_mb", "forward_ms", "prefill_ms"):
+    for key in ("decode_toks_per_s", "peak_mem_mb", "forward_ms"):
         if isinstance(b.get(key), (int, float)):
             out[key] = b[key]
     return out
@@ -108,8 +86,7 @@ def collapse_records(runs: Path):
             "fwd_ms_saved": (d.get("resource_reduction", {}) or {}).get("forward_ms"),
             "bench_before": _bench_metrics(base),
             "bench_after": _bench_metrics(coll),
-            "hellaswag": _zs_acc((d.get("zero_shot", {}) or {}).get("collapsed")),
-            "heldout": _heldout_ppl(d.get("benchmarks", {}).get("collapsed")),
+            "hellaswag": hellaswag_acc((d.get("zero_shot", {}) or {}).get("collapsed")),
             "losses": ft.get("losses"),
         })
     return recs
@@ -118,11 +95,13 @@ def collapse_records(runs: Path):
 # ------------------------------------------------------------------ helpers
 
 def pick(records):
-    """Paper runs first; fall back to toy/non-paper runs when there are none."""
+    """Paper runs first; fall back to toy runs when there are none. Real runs
+    whose perplexity is not held out are never plotted: that is memorization,
+    not quality (see the module docstring)."""
     if INCLUDE_TOY:
         return records
     paper = [r for r in records if not r["is_toy"] and r["held_out"]]
-    return paper if paper else records
+    return paper if paper else [r for r in records if r["is_toy"]]
 
 
 def toy_note(*groups):
@@ -338,21 +317,21 @@ def write_table(stem, caption, headers, rows, out_dir):
 
 
 def table1_main(recs, out_dir):
-    """Main collapse comparison, mean ± std over seeds."""
+    """Main collapse comparison, mean ± std over seeds. Strictly paper runs:
+    a table must never fall back to toy or non-held-out numbers."""
     rows = []
-    for (model, arm), g in sorted(grouped(pick(recs), lambda r: (r["model"], r["arm"])).items()):
+    paper = [r for r in recs if not r["is_toy"] and r["held_out"]]
+    for (model, arm), g in sorted(grouped(paper, lambda r: (r["model"], r["arm"])).items()):
         cells = [model, arm]
         for field, fmt in (("ppl_before", "{:.2f}"), ("ppl_after", "{:.2f}"),
                            ("delta_ppl", "{:.2f}"), ("params_saved", "{:.1%}"),
-                           ("fwd_ms_saved", "{:.1%}"), ("heldout", "{:.2f}"),
-                           ("hellaswag", "{:.3f}")):
+                           ("fwd_ms_saved", "{:.1%}"), ("hellaswag", "{:.3f}")):
             m, s = mean_std([r.get(field) for r in g])
             cells.append(fmt_pm(m, s, fmt) if m is not None else "-")
         cells.append(str(len(g)))
         rows.append(cells)
     headers = ["model", "arm", "ppl before", "ppl after", "delta ppl",
-               "params saved", "fwd ms saved", "heldout ppl after",
-               "hellaswag acc after", "seeds n"]
+               "params saved", "fwd ms saved", "hellaswag acc after", "seeds n"]
     write_table("table1_main", "Layer collapse compression: quality vs. savings "
                 "(mean ± std over seeds).", headers, rows, out_dir)
 

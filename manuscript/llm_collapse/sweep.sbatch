@@ -2,18 +2,20 @@
 #SBATCH --job-name=llm_collapse
 #SBATCH --output=logs/%x_%A_%a.out
 #SBATCH --error=logs/%x_%A_%a.err
-#SBATCH --partition=gpu
+#SBATCH --partition=gpupreempt
+#SBATCH --qos=gpupreempt
 #SBATCH --gpus-per-task=1
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=16
 #SBATCH --mem=64G
-#SBATCH --time=24:00:00
+#SBATCH --time=1:00:00
 
 # One job = one (model x merge/replacement x finetune) sweep point.
 # Submitted by run_sweep.sh with SWEEP_* environment variables.
 # SWEEP_BENCH_TASKS is space-separated (sbatch --export splits on commas).
+# Set to "" to skip the benchmarks; only an UNSET variable gets the default.
 
-BENCH_TASKS="${SWEEP_BENCH_TASKS:-hellaswag arc_easy arc_challenge piqa winogrande}"
+BENCH_TASKS="${SWEEP_BENCH_TASKS-hellaswag arc_easy arc_challenge piqa winogrande}"
 
 set -euo pipefail
 cd "$SLURM_SUBMIT_DIR"

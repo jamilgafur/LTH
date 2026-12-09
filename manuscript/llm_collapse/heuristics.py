@@ -90,8 +90,10 @@ def _span_io(model, tokenizer, texts, span, max_length, bypass: bool = False,
 
     def end_hook(module, inp, out):
         y = out[0] if isinstance(out, tuple) else out
-        io_pairs.append((cache["x"], y.detach()))
         if not state["bypass"]:
+            # activation cache only matters for the scoring pass; the bypass
+            # pass just swaps the span output for its input (and keeps logits)
+            io_pairs.append((cache["x"], y.detach()))
             return None
         x = cache["x"]
         return (x,) + out[1:] if isinstance(out, tuple) else x

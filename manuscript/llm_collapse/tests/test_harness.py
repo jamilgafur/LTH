@@ -14,16 +14,46 @@ from config import RunConfig
 import run_experiment
 from evaluate import benchmark
 from model_io import load_model
-from eval_benchmarks import held_out_flag, load_heldout_texts, run_benchmarks
+from eval_benchmarks import (held_out_flag, hellaswag_acc, load_heldout_texts,
+                             run_benchmarks)
+from eval_benchmarks import _metric
 
 CORPUS = str(HERE.parents[1] / "data" / "corpus.txt")
 
 
 def test_run_name_seed_and_mode_suffixes():
-    assert RunConfig().name().endswith("_mean") and "_s" not in RunConfig().name()
+    assert RunConfig().name() == "toy-lm_variance_tol0.25_mean_ft0_ev64"
     assert RunConfig(seed=43).name().endswith("_s43")
-    assert RunConfig(collapse_mode="drop").name().endswith("_drop")
+    assert RunConfig(collapse_mode="drop").name().endswith("_drop_ft0_ev64")
     assert RunConfig(span_policy="tiling").name().startswith("toy-lm_tiling_width2")
+
+
+def test_run_name_separates_training_budgets():
+    # different recovery / eval budgets are different data points, so they
+    # must never share one runs/<name>/ folder (--skip-existing would reuse
+    # the wrong report)
+    assert RunConfig(finetune_steps=500).name() != RunConfig(finetune_steps=50).name()
+    assert RunConfig(eval_windows=256).name() != RunConfig().name()
+    assert "ft500_ev256" in RunConfig(finetune_steps=500, eval_windows=256).name()
+
+
+def test_hellaswag_acc_is_task_exact():
+    assert hellaswag_acc({"hellaswag": {"acc": 0.3, "acc_norm": 0.35}}) == 0.35
+    assert hellaswag_acc({"hellaswag": {"acc": 0.3, "acc_norm": None}}) == 0.3
+    # a missing HellaSwag task must never surface another task's number
+    assert hellaswag_acc({"piqa": {"acc": 0.9}}) is None
+    assert hellaswag_acc(None) is None
+
+
+def test_metric_lookup_accepts_both_lm_eval_key_formats():
+    # lm-eval >=0.4.5 keys metrics '<metric>,<filter>'; older uses '<metric>'
+    new = {"acc,none": 0.3, "acc_norm,none": 0.35, "acc_norm_stderr,none": 0.01}
+    old = {"acc": 0.3, "acc_norm": 0.35, "acc_norm_stderr": 0.01}
+    for m in (new, old):
+        assert _metric(m, "acc") == 0.3
+        assert _metric(m, "acc_norm") == 0.35        # never returns plain acc
+        assert _metric(m, "acc_norm_stderr") == 0.01
+        assert _metric(m, "missing") is None
 
 
 def test_tiling_policy_covers_the_stack(tmp_path):

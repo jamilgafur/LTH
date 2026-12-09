@@ -92,3 +92,7 @@ python eval_benchmarks.py --model-path /path/to/hf-checkpoint
   `paper_assets/` figures, so a memorized ppl can never reach the paper.
 - quantized (4/8-bit) checkpoints are not supported: merge first, quantize
   after.
+- perplexity is reported as `exp(min(nll, 20))` (evaluate.py / eval_benchmarks.py):
+  the clamp keeps a diverged model from overflowing the number, so a model
+  that is completely lost shows ppl ~4.8e8, not infinity. The raw `nll` field
+  in each report is unclamped.

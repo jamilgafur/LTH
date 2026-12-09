@@ -99,15 +99,18 @@ def resolve_device(device: str) -> torch.device:
     return torch.device(device)
 
 
-def load_model(model_name: str, device: str = "auto", dtype: str = "float32") -> Tuple:
-    """Return (model, tokenizer, load_report) ready for inference."""
+def load_model(model_name: str, device: str = "auto", dtype: str = None,
+               seed: int = 0) -> Tuple:
+    """Return (model, tokenizer, load_report) ready for inference. `dtype`
+    overrides the registry entry when given; `seed` fixes the toy model's
+    random weights."""
     entry = get_model_config(model_name)
-    dtype = entry.get("dtype", dtype) if entry.get("build") != "toy" else dtype
+    dtype = dtype or entry.get("dtype", "float32")
     torch_dtype = DTYPES[dtype]
     dev = resolve_device(device)
 
     if entry.get("build") == "toy":
-        torch.manual_seed(0)  # reproducible random toy weights
+        torch.manual_seed(seed)  # reproducible random toy weights
         model = TinyLM().to(torch_dtype)
         tokenizer = ByteTokenizer()
     else:

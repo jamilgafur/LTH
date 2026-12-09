@@ -99,15 +99,29 @@ def parse_args() -> RunConfig:
 
 def run(cfg: RunConfig) -> dict:
     run_dir = Path(cfg.out_dir) / cfg.name()
+    stored = (json.loads((run_dir / "config.json").read_text())
+              if (run_dir / "config.json").exists() else {})
+    volatile = {"skip_existing", "out_dir", "run_name", "device",
+                "wandb", "wandb_project"}
+    same = ({k: v for k, v in stored.items() if k not in volatile}
+            == {k: v for k, v in cfg.to_dict().items() if k not in volatile})
     if cfg.skip_existing and (run_dir / "report.json").exists():
-        print(f"[skip] {run_dir} already complete")
-        return json.loads((run_dir / "report.json").read_text())
+        if same:
+            print(f"[skip] {run_dir} already complete")
+            return json.loads((run_dir / "report.json").read_text())
+        print(f"[skip] {run_dir} exists but was made with a different config -- re-running")
     run_dir.mkdir(parents=True, exist_ok=True)
+    if stored and not same:
+        # a training checkpoint from another config would resume the wrong run
+        for p in run_dir.glob("*_ckpt.pt"):
+            p.unlink()
     (run_dir / "config.json").write_text(json.dumps(cfg.to_dict(), indent=2))
+    pretrain_ckpt, finetune_ckpt = run_dir / "pretrain_ckpt.pt", run_dir / "finetune_ckpt.pt"
     wb = wandb_utils.init_run(cfg.wandb_project, cfg.name(), cfg.to_dict(), cfg.wandb)
 
     set_seed(cfg.seed)
-    model, tokenizer, load_report = load_model(cfg.model, cfg.device, cfg.dtype)
+    model, tokenizer, load_report = load_model(cfg.model, cfg.device, cfg.dtype,
+                                               seed=cfg.seed)
     texts = load_corpus(cfg.corpus)
     calib_texts = texts
     # held-out evaluation: never the recovery corpus (see eval_benchmarks.py)
@@ -127,7 +141,8 @@ def run(cfg: RunConfig) -> dict:
     if cfg.pretrain_steps:
         metrics["pretrain"] = finetune(model, tokenizer, calib_texts, cfg.pretrain_steps,
                                        cfg.finetune_lr, cfg.max_length, cfg.seed,
-                                       log_fn=wandb_utils.step_logger(wb, "pretrain/loss"))
+                                       log_fn=wandb_utils.step_logger(wb, "pretrain/loss"),
+                                       ckpt_path=pretrain_ckpt)
         print(f"[pretrain] {metrics['pretrain']}")
 
     # 1. baseline
@@ -229,7 +244,8 @@ def run(cfg: RunConfig) -> dict:
                                        cfg.max_length, cfg.seed,
                                        log_fn=wandb_utils.step_logger(wb, "finetune/loss"),
                                        trainable=(cfg.finetune_trainable.split(",")
-                                                  if cfg.finetune_trainable else None))
+                                                  if cfg.finetune_trainable else None),
+                                       ckpt_path=finetune_ckpt)
         print(f"[finetune] {metrics['finetune']}")
 
     # 5. re-evaluate the collapsed model
@@ -256,7 +272,9 @@ def run(cfg: RunConfig) -> dict:
           f"(delta {metrics['delta_ppl']:+.3f}), params -{metrics['param_reduction']:.1%}")
 
     (run_dir / "report.json").write_text(json.dumps(metrics, indent=2))
-    wandb_utils.log_scalars(wb, {k: v for k, v in metrics.items() if k != "samples"})
+    for p in (pretrain_ckpt, finetune_ckpt):
+        p.unlink(missing_ok=True)  # run complete: the snapshot is dead weight
+    wandb_utils.log_scalars(wb, metrics)  # non-numeric leaves (samples) are skipped
     wandb_utils.finish(wb)
     print(f"[done] {run_dir}")
     return metrics

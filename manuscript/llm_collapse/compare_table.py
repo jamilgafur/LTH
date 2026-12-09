@@ -16,9 +16,33 @@ import statistics
 from pathlib import Path
 from typing import Optional
 
+from eval_benchmarks import hellaswag_acc
+
 HERE = Path(__file__).resolve().parent
 COLUMNS = ["model", "arm", "seeds", "ppl_before", "ppl_after",
            "delta_ppl", "delta_hs", "params_saved", "size_saved", "fwd_ms_saved"]
+
+
+def _load(path: Path):
+    try:
+        return json.loads(path.read_text())
+    except (OSError, ValueError) as e:
+        print(f"[compare_table] skip {path}: {e}")
+        return None
+
+
+def _arm(d: dict) -> str:
+    """The experimental arm: what replaced the spans, how the spans were
+    chosen, and the recovery budget. Arms must never share a table row."""
+    cfg = d["config"]
+    return (f"{d['collapse']['merge']} ({cfg.get('span_policy', '?')}, "
+            f"ft{cfg.get('finetune_steps', 0)})")
+
+
+def _delta_hs(zs: dict) -> Optional[float]:
+    """HellaSwag accuracy change over the recovery training, or None."""
+    before, after = hellaswag_acc(zs.get("baseline")), hellaswag_acc(zs.get("collapsed"))
+    return after - before if after is not None and before is not None else None
 
 
 def _paper_row(path: Path, d: dict) -> Optional[str]:
@@ -33,17 +57,12 @@ def _paper_row(path: Path, d: dict) -> Optional[str]:
     return None
 
 
-def _hs_acc(state: dict) -> float:
-    """HellaSwag accuracy from a zero-shot block, or None."""
-    zs = state.get("zero_shot") or {}
-    hs = zs.get("hellaswag") or {}
-    return hs.get("acc_norm", hs.get("acc"))
-
-
 def collapse_rows(runs: Path):
     rows, skips = [], {}
     for report in sorted(runs.glob("*/report.json")):
-        d = json.loads(report.read_text())
+        d = _load(report)
+        if d is None:
+            continue
         reason = _paper_row(report, d)
         if reason:
             skips[reason] = skips.get(reason, 0) + 1
@@ -52,16 +71,12 @@ def collapse_rows(runs: Path):
         zs = d.get("zero_shot") or {}
         rows.append({
             "model": d["config"]["model"],
-            "arm": d["collapse"]["merge"],
+            "arm": _arm(d),
             "seed": d["config"].get("seed", 42),
             "ppl_before": d["baseline"]["perplexity"]["ppl"],
             "ppl_after": d["collapsed"]["perplexity"]["ppl"],
             "delta_ppl": d["delta_ppl"],
-            "delta_hs": (_hs_acc({"zero_shot": zs.get("collapsed")})
-                         - _hs_acc({"zero_shot": zs.get("baseline")})
-                         if _hs_acc({"zero_shot": zs.get("collapsed")}) is not None
-                         and _hs_acc({"zero_shot": zs.get("baseline")}) is not None
-                         else None),
+            "delta_hs": _delta_hs(zs),
             "params_saved": rr["params"],
             "size_saved": rr["size_mb"],
             "fwd_ms_saved": rr["forward_ms"],
@@ -93,7 +108,9 @@ def example_sections(after_key: str, globpat: str, runs: Path, limit: int = 220)
     One example per arm (first seed) so multi-seed runs do not repeat."""
     out, seen = [], set()
     for path in sorted(runs.glob(globpat)):
-        d = json.loads(path.read_text())
+        d = _load(path)
+        if d is None:
+            continue
         if _paper_row(path, d):
             continue
         key = (d["config"]["model"], path.parent.name.rsplit("_s", 1)[0])
