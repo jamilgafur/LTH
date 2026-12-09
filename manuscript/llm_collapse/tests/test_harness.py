@@ -81,16 +81,17 @@ def test_drop_mode_removes_the_span(tmp_path):
 
 
 def test_drop_never_removes_the_whole_stack(tmp_path):
-    # toy-lm's whole 6-layer stack is one variance group at tol 0.25:
-    # dropping it would remove every layer, so the span must be skipped
+    # budget disabled so both toy spans reach the drop path: dropping both
+    # would remove every layer, so the second must be skipped by the backstop
     cfg = RunConfig(model="toy-lm", span_policy="variance", variance_tol=0.25,
+                    budget_frac=1.0,
                     collapse_mode="drop", finetune_steps=0, max_length=32,
                     eval_windows=2, max_new_tokens=2, device="cpu",
                     out_dir=str(tmp_path), corpus=CORPUS,
                     eval_source=f"local:{CORPUS}", bench_tasks="")
     metrics = run_experiment.run(cfg)
     assert metrics["collapsed"]["footprint"]["layers"] >= 1
-    assert metrics["collapse"]["skipped_spans"] == [[0, 5]]
+    assert metrics["collapse"]["skipped_spans"] == [[0, 2]]
 
 
 def test_benchmark_reports_latency_and_memory():

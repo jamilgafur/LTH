@@ -110,7 +110,7 @@ def test_dense_to_moe_boundary_is_skipped_not_fatal():
     assert span_mergeable(model, (1, 2))
 
     analysis = analyze_spans(model, ByteTokenizer(), load_corpus(CORPUS)[:4],
-                             tol=100.0, max_length=32)  # one group over all layers
+                             tol=100.0, max_length=32, w_max=4)  # one span over all layers
     assert analysis["spans"][0]["span"] == [0, 3]
     assert analysis["spans"][0]["mergeable"] is False
 

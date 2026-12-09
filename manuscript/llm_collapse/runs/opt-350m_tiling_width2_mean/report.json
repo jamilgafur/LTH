@@ -1,0 +1,382 @@
+{
+  "config": {
+    "model": "opt-350m",
+    "span_policy": "tiling",
+    "variance_tol": 0.25,
+    "collapse_width": 2,
+    "collapse_start": null,
+    "collapse_mode": "merge",
+    "merge": "mean",
+    "replacement": null,
+    "pretrain_steps": 0,
+    "finetune_steps": 50,
+    "finetune_lr": 0.0001,
+    "finetune_trainable": null,
+    "corpus": "data/corpus.txt",
+    "max_length": 128,
+    "eval_source": "wikitext2",
+    "eval_windows": 32,
+    "eval_max_length": 512,
+    "bench_tasks": "",
+    "bench_limit": null,
+    "max_new_tokens": 32,
+    "seed": 42,
+    "stack": null,
+    "device": "cuda",
+    "dtype": "float32",
+    "out_dir": "runs",
+    "run_name": null,
+    "skip_existing": true,
+    "wandb": false,
+    "wandb_project": "lth-llm-collapse"
+  },
+  "load": {
+    "model": "opt-350m",
+    "dtype": "float16",
+    "device": "cuda",
+    "params": 331196416
+  },
+  "eval_source": {
+    "source": "wikitext2",
+    "windows_requested": 32,
+    "max_length": 512,
+    "dataset": "Salesforce/wikitext-2-raw-v1:test",
+    "windows": 32,
+    "held_out": true
+  },
+  "baseline": {
+    "perplexity": {
+      "nll": 3.5357144847512245,
+      "ppl": 34.31952673497495,
+      "tokens": 16352
+    },
+    "footprint": {
+      "params": 331196416,
+      "layers": 24,
+      "params_per_layer": 13799850.666666666,
+      "size_mb": 662.39
+    },
+    "benchmark": {
+      "forward_ms": 153.716,
+      "forward_ms_std": 0.427,
+      "prefill_ms": 153.716,
+      "repeats": 10,
+      "decode_toks_per_s": 49.19,
+      "peak_mem_mb": 686.9,
+      "tokens": 128
+    },
+    "samples": [
+      {
+        "prompt": "The quick brown fox jumps over the lazy ",
+        "completion": "</s>The quick brown fox jumps over the lazy ~~dog~~ cat.\nI think it's the cat that's lazy.</s>"
+      },
+      {
+        "prompt": "Water boils at one hundred degrees Celsi",
+        "completion": "</s>Water boils at one hundred degrees Celsi.\n\nThe water boils at one hundred degrees Celsi.\n\nThe water boils at one hundred degrees Celsi.\n\nThe water boils"
+      }
+    ]
+  },
+  "zero_shot": {},
+  "heuristics": {},
+  "collapse": {
+    "spans": [
+      [
+        0,
+        1
+      ],
+      [
+        2,
+        3
+      ],
+      [
+        4,
+        5
+      ],
+      [
+        6,
+        7
+      ],
+      [
+        8,
+        9
+      ],
+      [
+        10,
+        11
+      ],
+      [
+        12,
+        13
+      ],
+      [
+        14,
+        15
+      ],
+      [
+        16,
+        17
+      ],
+      [
+        18,
+        19
+      ],
+      [
+        20,
+        21
+      ],
+      [
+        22,
+        23
+      ]
+    ],
+    "mode": "merge",
+    "merge": "mean",
+    "stack": "model.decoder.layers",
+    "reports": [
+      {
+        "stack": "model.decoder.layers",
+        "layers_before": 24,
+        "layers_after": 23,
+        "collapsed": [
+          22,
+          23
+        ],
+        "merge": "mean",
+        "params_before": 331196416,
+        "params_after": 318600192
+      },
+      {
+        "stack": "model.decoder.layers",
+        "layers_before": 23,
+        "layers_after": 22,
+        "collapsed": [
+          20,
+          21
+        ],
+        "merge": "mean",
+        "params_before": 318600192,
+        "params_after": 306003968
+      },
+      {
+        "stack": "model.decoder.layers",
+        "layers_before": 22,
+        "layers_after": 21,
+        "collapsed": [
+          18,
+          19
+        ],
+        "merge": "mean",
+        "params_before": 306003968,
+        "params_after": 293407744
+      },
+      {
+        "stack": "model.decoder.layers",
+        "layers_before": 21,
+        "layers_after": 20,
+        "collapsed": [
+          16,
+          17
+        ],
+        "merge": "mean",
+        "params_before": 293407744,
+        "params_after": 280811520
+      },
+      {
+        "stack": "model.decoder.layers",
+        "layers_before": 20,
+        "layers_after": 19,
+        "collapsed": [
+          14,
+          15
+        ],
+        "merge": "mean",
+        "params_before": 280811520,
+        "params_after": 268215296
+      },
+      {
+        "stack": "model.decoder.layers",
+        "layers_before": 19,
+        "layers_after": 18,
+        "collapsed": [
+          12,
+          13
+        ],
+        "merge": "mean",
+        "params_before": 268215296,
+        "params_after": 255619072
+      },
+      {
+        "stack": "model.decoder.layers",
+        "layers_before": 18,
+        "layers_after": 17,
+        "collapsed": [
+          10,
+          11
+        ],
+        "merge": "mean",
+        "params_before": 255619072,
+        "params_after": 243022848
+      },
+      {
+        "stack": "model.decoder.layers",
+        "layers_before": 17,
+        "layers_after": 16,
+        "collapsed": [
+          8,
+          9
+        ],
+        "merge": "mean",
+        "params_before": 243022848,
+        "params_after": 230426624
+      },
+      {
+        "stack": "model.decoder.layers",
+        "layers_before": 16,
+        "layers_after": 15,
+        "collapsed": [
+          6,
+          7
+        ],
+        "merge": "mean",
+        "params_before": 230426624,
+        "params_after": 217830400
+      },
+      {
+        "stack": "model.decoder.layers",
+        "layers_before": 15,
+        "layers_after": 14,
+        "collapsed": [
+          4,
+          5
+        ],
+        "merge": "mean",
+        "params_before": 217830400,
+        "params_after": 205234176
+      },
+      {
+        "stack": "model.decoder.layers",
+        "layers_before": 14,
+        "layers_after": 13,
+        "collapsed": [
+          2,
+          3
+        ],
+        "merge": "mean",
+        "params_before": 205234176,
+        "params_after": 192637952
+      },
+      {
+        "stack": "model.decoder.layers",
+        "layers_before": 13,
+        "layers_after": 12,
+        "collapsed": [
+          0,
+          1
+        ],
+        "merge": "mean",
+        "params_before": 192637952,
+        "params_after": 180041728
+      }
+    ],
+    "layers_collapsed": 24,
+    "skipped_spans": []
+  },
+  "finetune": {
+    "steps": 50,
+    "lr": 0.0001,
+    "initial_loss": 7.429678440093994,
+    "final_loss": 5.663573741912842,
+    "losses": [
+      7.429678440093994,
+      8.683701515197754,
+      8.639538764953613,
+      7.171987056732178,
+      8.406904220581055,
+      7.640962600708008,
+      7.567613124847412,
+      7.9379730224609375,
+      8.132269859313965,
+      7.081891059875488,
+      7.083852767944336,
+      6.126749515533447,
+      4.318822383880615,
+      5.183990001678467,
+      5.959558486938477,
+      5.423930644989014,
+      7.468251705169678,
+      8.187713623046875,
+      0.44688817858695984,
+      9.790621757507324,
+      9.043190002441406,
+      3.997098445892334,
+      7.767848968505859,
+      1.4080718755722046,
+      7.600503444671631,
+      3.3369452953338623,
+      2.0312557220458984,
+      8.468545913696289,
+      6.4098615646362305,
+      2.7565815448760986,
+      7.660955905914307,
+      0.3536625802516937,
+      7.272892951965332,
+      3.4300503730773926,
+      3.3448455333709717,
+      2.994286060333252,
+      1.0375736951828003,
+      6.734322547912598,
+      0.7432525157928467,
+      8.048676490783691,
+      4.974723815917969,
+      1.0273463726043701,
+      7.371094226837158,
+      3.142024040222168,
+      7.468506813049316,
+      0.7838451266288757,
+      2.4550483226776123,
+      1.4477243423461914,
+      0.9955417513847351,
+      5.663573741912842
+    ],
+    "trained_params": 180041728
+  },
+  "collapsed": {
+    "perplexity": {
+      "nll": 13.189691066741943,
+      "ppl": 534822.9661592323,
+      "tokens": 16352
+    },
+    "footprint": {
+      "params": 180041728,
+      "layers": 12,
+      "params_per_layer": 15003477.333333334,
+      "size_mb": 360.08
+    },
+    "benchmark": {
+      "forward_ms": 82.371,
+      "forward_ms_std": 0.021,
+      "prefill_ms": 82.371,
+      "repeats": 10,
+      "decode_toks_per_s": 114.77,
+      "peak_mem_mb": 1341.4,
+      "tokens": 128
+    },
+    "samples": [
+      {
+        "prompt": "The quick brown fox jumps over the lazy ",
+        "completion": "</s>The quick brown fox jumps over the lazy ................................"
+      },
+      {
+        "prompt": "Water boils at one hundred degrees Celsi",
+        "completion": "</s>Water boils at one hundred degrees Celsi................................"
+      }
+    ]
+  },
+  "delta_ppl": 534788.6466324973,
+  "param_reduction": 0.45638986624782796,
+  "resource_reduction": {
+    "params": 0.45638986624782796,
+    "size_mb": 0.45639275955252945,
+    "forward_ms": 0.464135158343959
+  }
+}

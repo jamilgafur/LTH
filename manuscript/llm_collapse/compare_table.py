@@ -7,7 +7,8 @@
 # Usage: ../../.env/bin/python compare_table.py [--out comparison_table.md]
 # Toy/smoke/demo runs, runs whose perplexity is NOT held out (evaluated on the
 # recovery corpus -- memorization, not quality), and runs where nothing was
-# actually collapsed are skipped and counted in the output footnote.
+# actually collapsed (except the `none` control arm) are skipped and counted in
+# the output footnote.
 # `Δ HS acc` is the HellaSwag zero-shot accuracy change (mean over seeds) when
 # lm-eval-harness was available.
 import argparse
@@ -52,7 +53,9 @@ def _paper_row(path: Path, d: dict) -> Optional[str]:
         return "toy/smoke scaffolding"
     if not (d.get("eval_source") or {}).get("held_out"):
         return "perplexity not held out (eval on the recovery corpus or unrecorded)"
-    if not d.get("collapse", {}).get("layers_collapsed"):
+    if (not d.get("collapse", {}).get("layers_collapsed")
+            and cfg.get("span_policy") != "none"):
+        # the control arm collapses nothing on purpose; it stays in the table
         return "no layers were actually collapsed"
     return None
 
@@ -161,8 +164,8 @@ def main():
     args = p.parse_args()
     rows, skips = collapse_rows(HERE / "runs")
     if not rows:
-        print("[compare_table] no citable runs yet -- run the sweep first "
-              "(bash run_paper.sh --slurm)")
+        print("[compare_table] no citable runs yet -- submit the sweep first "
+              "(bash run_sweep.sh)")
     assert all(r["params_saved"] >= 0 for r in rows), "negative savings?"
     agg_rows = aggregate(rows)
     table = render(agg_rows)

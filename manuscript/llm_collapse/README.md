@@ -72,19 +72,18 @@ different budgets never share a folder; runs of one config with different
 `--seed`s get a `_s<seed>` name suffix and aggregate as mean±std in the paper
 table.
 
-**4. The full sweep** (locally or on Slurm), then the paper table:
+**4. The full sweep on the HPC**, then the paper table:
 
 ```bash
-bash run_all.sh cuda      # local sweep over models x policies
-bash run_sweep.sh         # same study as one Slurm job per (model x arm)
-$PY plot_results.py       # runs/summary.csv + runs/collapse_tradeoff.png
-python make_figures.py    # -> paper_assets/ (figures + LaTeX tables)
-python compare_table.py   # -> comparison_table.md
+bash run_sweep.sh          # submits one Slurm job per (model x arm)
+SCHECK=1 bash run_sweep.sh # dry run: print the sbatch commands only
+$PY plot_results.py        # runs/summary.csv + runs/collapse_tradeoff.png
+python make_figures.py     # -> paper_assets/ (figures + LaTeX tables)
+python compare_table.py    # -> comparison_table.md
 ```
 
-The paper pipeline (all arms x 3 seeds, benchmarks, figures, provenance
-manifest) is one command in this folder: `bash run_paper.sh` — see
-`REPRODUCE.md`.
+The scripts only **submit** to Slurm (`sweep.sbatch`); the sweep itself runs on
+the cluster and there is no local runner on purpose. See `REPRODUCE.md`.
 
 ## The two arms: merge vs. replacement
 
@@ -100,10 +99,13 @@ with mean-merge.
 
 ## Choosing the spans
 
-Spans are grouped by **activation similarity**: contiguous layers whose
-activation variances are within `--variance-tol` of their neighbor form one
-span (`--span-policy variance`, the default). The four scoring heuristics
-operate on hidden states:
+Spans are found **dynamically** (the CNN study's sliding-window rule, ported
+from `../Tranfer`): a layer joins the current run while its activation
+variance sits below the mean of the next 5 layers — a sliding local baseline,
+so no depth regime dominates another (`--span-policy variance`, the default;
+`--variance-tol` is the relative margin above that local mean, 0 = strict).
+Every run is then chunked into spans of at most 3 layers — the per-span dose
+cap. The four scoring heuristics operate on hidden states:
 
 | metric | what it measures |
 |---|---|
@@ -112,17 +114,32 @@ operate on hidden states:
 | Prediction Shift | KL of next-token distributions after a virtual bypass |
 | Collapse Score | `sim / (rel_var * (1 + kl))`, higher = safer |
 
+Candidate spans then go through an **acceptance gate**: a span is collapsed
+only if its width ≤ `--w-max`, its Prediction Shift ≤ `--kl-max` (the safety
+core — similarity is necessary but not sufficient; the catastrophic spans of
+the early runs had virtual-bypass KL > 6 nats), and its Collapse Score ≥
+`--score-min`. Survivors are ranked by the depth-gated score (stem-adjacent
+spans demoted) and taken greedily until the **dose budget** — at most
+`max(w-max, --budget-frac × layers)` collapsed layers per model. Every
+rejection is logged in the run's `heuristics.gate.rejected`.
+
 Baselines: `--span-policy relevance` (one span of `--collapse-width` layers
 with the smallest residual-update relevance, ShortGPT-style),
 `--span-policy random`, and `--span-policy tiling` (tile the whole stack with
 `--collapse-width` spans, no selection at all — tests whether selection
 matters). `--collapse-mode drop` removes the selected spans outright instead of
-merging them (the layer-drop contrast at matched spans).
+merging them (the layer-drop contrast at matched spans). The control arm
+`--span-policy none` collapses nothing but runs the identical recovery
+training + eval — it separates collapse damage from "just more training".
 
 ## Recovery training
 
 `--finetune-steps N` runs the single retraining phase after all collapses
-(`--pretrain-steps` trains before collapsing, for a fair base). Training runs
+(`--pretrain-steps` trains before collapsing, for a fair base). Recovery text
+comes from `--corpus`: `wikitext2` (the sweep's default) is the WikiText-2
+**train** split (~23k paragraphs) — the held-out eval uses the *test* split,
+so the two never share text. `data/corpus.txt` is a 40-line fixture for the
+test suite; recovery training on it measures memorization. Training runs
 in **fp32** (fp16 AdamW diverges). On models where full-parameter AdamW runs
 out of memory, train only norms+biases (BitFit):
 

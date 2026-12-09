@@ -13,8 +13,8 @@ HERE = Path(__file__).resolve()
 sys.path.insert(0, str(HERE.parents[1]))  # llm_collapse modules
 sys.path.insert(0, str(HERE.parents[3]))  # repo root: pyPrune
 
-from heuristics import (analyze_spans, collapse_score,
-                        group_by_variance_similarity, layer_activation_stats,
+from heuristics import (analyze_spans, collapse_score, gate_spans,
+                        group_by_sliding_window, layer_activation_stats,
                         span_redundancy, virtual_bypass_kl)
 from pyPrune.collapseMethods import collapse_only, find_decoder_stack
 from config import RunConfig
@@ -29,14 +29,20 @@ def tiny_model():
     return model, tok
 
 
-def test_grouping_by_similar_activation_variance():
-    var = [0.10, 0.11, 5.0, 5.1, 5.2, 0.2]
-    # 0.11 vs 5.0 and 5.2 vs 0.2 are dissimilar -> two runs of >= 2 layers
-    assert group_by_variance_similarity(var, tol=0.25) == [(0, 1), (2, 4)]
-    # everything similar -> one span over the whole stack
-    assert group_by_variance_similarity(var, tol=100.0) == [(0, 5)]
-    # no similar neighbours -> nothing to collapse
-    assert group_by_variance_similarity([0.1, 9.9], tol=0.25) == []
+def test_grouping_by_sliding_window_variance():
+    # the CNN study's dynamic rule: a layer joins the run while its variance
+    # sits below the mean of the next 5 layers (tol=0 = the exact Transfer
+    # rule), and runs are chunked into dose-bounded spans of <= w_max layers
+    var = [5.0, 5.0, 5.0, 1.0, 1.0, 1.0, 1.0, 1.0, 5.0]
+    # layers 3-7 are quiet vs their forward window; the spikes close the run
+    assert group_by_sliding_window(var, tol=0.0) == [(3, 5), (6, 7)]
+    # a flat profile is all boundary at tol=0, but joins under a margin ...
+    flat = [1.0] * 6
+    assert group_by_sliding_window(flat, tol=0.0) == []
+    assert group_by_sliding_window(flat, tol=0.25) == [(0, 2), (3, 5)]
+    # ... and even then the chunking bounds the dose per span
+    spans = group_by_sliding_window([1.0] * 12, tol=0.25)
+    assert spans and all(e - s + 1 <= 3 for s, e in spans)
 
 
 def test_span_scores_follow_cnn_formulas():
@@ -93,17 +99,43 @@ class GainLM(torch.nn.Module):
 
 def test_multiple_identified_spans_collapse_in_one_pass():
     # gains [1, 1, 2, 2, 1, 1] -> variance profile [1, 1, 4, 16, 16, 16]:
-    # two runs of similar activation variance -> two collapse spans
+    # layers 0-4 sit below their sliding-window mean -> one run, chunked by
+    # the dose cap (3) into two collapse spans (layer 5 closes the run: its
+    # tail fallback compares against the global mean)
     model = GainLM([1, 1, 2, 2, 1, 1])
     tok = ByteTokenizer()
     texts = load_corpus(CORPUS)[:4]
     analysis = analyze_spans(model, tok, texts, tol=0.25, max_length=32)
     spans = [tuple(s["span"]) for s in analysis["spans"]]
-    assert spans == [(0, 1), (3, 5)]
+    assert spans == [(0, 2), (3, 4)]
 
     collapsed = collapse_only(model=model, compression_set=spans, merge="mean")
     _, stack = find_decoder_stack(collapsed)
     assert len(stack) == 6 - sum(e - s for s, e in spans) == 3
+
+
+def test_acceptance_gate_gates_and_bounds_dose():
+    def span(s, e, kl=0.01, score=0.9):
+        return {"span": [s, e], "kl": kl, "score": score}
+
+    # the safety core: a destructive virtual bypass is rejected however good
+    # its score; the width cap and the score floor are hard gates too
+    ok, bad = gate_spans([span(2, 3, kl=6.3), span(4, 6), span(7, 8, score=-1.0)],
+                         n_layers=12, kl_max=1.0, w_max=2, score_min=0.0)
+    assert ok == []
+    assert {tuple(b["span"]): b["reason"] for b in bad} == \
+        {(2, 3): "kl", (4, 6): "width", (7, 8): "score"}
+
+    # dose budget: ranked by the depth-gated score (the deep span outranks
+    # the higher-scored stem span), width is spent greedily until the budget
+    # (max(w_max, 25% of 12) = 3 layers) is gone
+    ok, bad = gate_spans([span(0, 1, score=0.9), span(6, 7, score=0.5),
+                          span(9, 9, score=0.4)],
+                         n_layers=12, kl_max=1.0, w_max=2, score_min=0.0,
+                         budget_frac=0.25)
+    assert [s["span"] for s in ok] == [[6, 7], [9, 9]]
+    assert bad == [{"span": [0, 1], "reason": "budget"}]
+    assert sum(s["span"][1] - s["span"][0] + 1 for s in ok) <= 3
 
 
 def test_collapse_all_identified_spans_before_retraining(tmp_path, monkeypatch):
@@ -117,14 +149,17 @@ def test_collapse_all_identified_spans_before_retraining(tmp_path, monkeypatch):
     monkeypatch.setattr(run_experiment, "collapse_only", spy)
 
     cfg = RunConfig(model="toy-lm", span_policy="variance", variance_tol=0.25,
-                    finetune_steps=2, max_length=32, eval_windows=4,
-                    max_new_tokens=2, device="cpu", out_dir=str(tmp_path),
+                    budget_frac=1.0,  # disable the dose budget: this test is
+                    finetune_steps=2, max_length=32, eval_windows=4,  # about
+                    max_new_tokens=2, device="cpu", out_dir=str(tmp_path),  # the pass
                     corpus=CORPUS)
     metrics = run_experiment.run(cfg)
 
-    spans = [tuple(s["span"]) for s in metrics["heuristics"]["spans"]]
-    assert spans
-    # every identified span goes into ONE collapse pass ...
+    scored = [tuple(s["span"]) for s in metrics["heuristics"]["spans"]]
+    assert scored
+    spans = [tuple(s) for s in metrics["heuristics"]["gate"]["accepted"]]
+    assert spans == scored  # budget disabled -> the gate accepts every span
+    # every accepted span goes into ONE collapse pass ...
     assert captured["compression_set"] == spans
     assert metrics["collapse"]["spans"] == [list(s) for s in spans]
     # ... and the single retraining phase happens after it

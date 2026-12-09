@@ -46,13 +46,17 @@ def load_heldout_texts(source: str = "wikitext2", windows: int = 256,
     else:
         try:
             from datasets import load_dataset
-            ds = load_dataset("wikitext", "wikitext-2-raw-v1", split="test")
+            # hub ids must be namespaced: bare "wikitext" is rejected by
+            # current `datasets`, and the except below would silently fall
+            # back to the recovery corpus (a memorized ppl, not quality)
+            ds = load_dataset("Salesforce/wikitext", "wikitext-2-raw-v1",
+                              split="test")
             texts = [t for t in _chunk_text("\n".join(ds["text"]), chunk_chars)
                      if t.strip()]
-            meta["dataset"] = "wikitext/wikitext-2-raw-v1:test"
+            meta["dataset"] = "Salesforce/wikitext:wikitext-2-raw-v1:test"
         except Exception as exc:  # offline / missing dep -> honest fallback
             meta["fallback_used"] = f"{type(exc).__name__}: {exc}"
-            if fallback:
+            if fallback and Path(fallback).exists():
                 path = Path(fallback)
                 texts = [t for t in _chunk_text(path.read_text(), chunk_chars)
                          if t.strip()]

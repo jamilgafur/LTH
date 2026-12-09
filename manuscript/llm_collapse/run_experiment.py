@@ -29,7 +29,7 @@ from evaluate import (benchmark, best_window, footprint, generate_samples,
 from eval_benchmarks import held_out_flag, load_heldout_texts, zero_shot
 from finetune import finetune
 import wandb_utils
-from heuristics import analyze_spans, span_mergeable
+from heuristics import analyze_spans, gate_spans, span_mergeable
 
 
 def set_seed(seed: int) -> None:
@@ -45,15 +45,45 @@ def _load_replacement(spec: str):
     return getattr(importlib.import_module(mod_name), cls_name)
 
 
+PHASE_KEYS = ("pretrain", "baseline", "heuristics", "finetune", "collapse",
+              "collapsed", "zero_shot")
+
+
+def _load_progress(path: Path) -> dict:
+    try:
+        return json.loads(path.read_text())
+    except (OSError, ValueError):
+        return {}
+
+
+def _save_progress(path: Path, payload: dict) -> None:
+    # atomic swap: a kill during the write leaves the previous progress intact
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(payload))
+    tmp.replace(path)
+
+
 def parse_args() -> RunConfig:
     p = argparse.ArgumentParser(description="contiguous layer collapse for LLMs")
     defaults = RunConfig()
     p.add_argument("--model", default=defaults.model)
     p.add_argument("--span-policy", default=defaults.span_policy,
-                   choices=["variance", "relevance", "random", "tiling"])
+                   choices=["variance", "relevance", "random", "tiling", "none"],
+                   help="'none' = the control arm: collapse nothing but run "
+                        "the identical recovery training + eval")
     p.add_argument("--variance-tol", type=float, default=defaults.variance_tol)
     p.add_argument("--collapse-width", type=int, default=defaults.collapse_width)
     p.add_argument("--collapse-start", type=int, default=defaults.collapse_start)
+    p.add_argument("--w-max", type=int, default=defaults.w_max,
+                   help="dose cap per span (variance policy chunking)")
+    p.add_argument("--kl-max", type=float, default=defaults.kl_max,
+                   help="acceptance gate: max virtual-bypass KL in nats")
+    p.add_argument("--score-min", type=float, default=defaults.score_min,
+                   help="acceptance gate: min Collapse Score")
+    p.add_argument("--budget-frac", type=float, default=defaults.budget_frac,
+                   help="dose budget: max fraction of layers collapsed")
+    p.add_argument("--stem-frac", type=float, default=defaults.stem_frac,
+                   help="depth gate: stem fraction demoted in span ranking")
     p.add_argument("--collapse-mode", default=defaults.collapse_mode,
                    choices=["merge", "drop"],
                    help="'merge' collapses each span into one layer (ours); "
@@ -111,10 +141,12 @@ def run(cfg: RunConfig) -> dict:
             return json.loads((run_dir / "report.json").read_text())
         print(f"[skip] {run_dir} exists but was made with a different config -- re-running")
     run_dir.mkdir(parents=True, exist_ok=True)
+    phase_path = run_dir / "phase.json"  # phase progress (resume a killed job)
     if stored and not same:
         # a training checkpoint from another config would resume the wrong run
         for p in run_dir.glob("*_ckpt.pt"):
             p.unlink()
+        phase_path.unlink(missing_ok=True)
     (run_dir / "config.json").write_text(json.dumps(cfg.to_dict(), indent=2))
     pretrain_ckpt, finetune_ckpt = run_dir / "pretrain_ckpt.pt", run_dir / "finetune_ckpt.pt"
     wb = wandb_utils.init_run(cfg.wandb_project, cfg.name(), cfg.to_dict(), cfg.wandb)
@@ -137,38 +169,86 @@ def run(cfg: RunConfig) -> dict:
     metrics = {"config": cfg.to_dict(), "load": load_report,
                "eval_source": eval_meta}
 
+    # phase progress: a killed job (e.g. out of time on a preemptible queue)
+    # resubmitted with --skip-existing resumes after the last finished phase
+    spans, skipped, resumed = None, [], False
+    progress = _load_progress(phase_path) if same else {}
+    for k in PHASE_KEYS:
+        if k in progress:
+            metrics[k] = progress[k]
+    if "spans" in progress:
+        spans = [tuple(s) for s in progress["spans"]]
+        skipped = [tuple(s) for s in progress.get("skipped_spans", [])]
+        resumed = True
+    if progress:
+        print(f"[resume] {run_dir}: phases already done "
+              f"{sorted(k for k in progress if k in PHASE_KEYS)}")
+
+    def checkpoint():
+        payload = {k: metrics[k] for k in PHASE_KEYS if k in metrics}
+        if spans is not None:
+            payload["spans"] = [list(s) for s in spans]
+            payload["skipped_spans"] = [list(s) for s in skipped]
+        _save_progress(phase_path, payload)
+
     # 0. pretrain the baseline (random-init models are meaningless without this)
     if cfg.pretrain_steps:
-        metrics["pretrain"] = finetune(model, tokenizer, calib_texts, cfg.pretrain_steps,
-                                       cfg.finetune_lr, cfg.max_length, cfg.seed,
-                                       log_fn=wandb_utils.step_logger(wb, "pretrain/loss"),
-                                       ckpt_path=pretrain_ckpt)
-        print(f"[pretrain] {metrics['pretrain']}")
+        if "pretrain" in metrics and pretrain_ckpt.exists():
+            state = torch.load(pretrain_ckpt, map_location="cpu", weights_only=False)
+            model.load_state_dict(state["model"])
+            print("[resume] pretrain already done -- loaded its weight snapshot")
+        else:
+            metrics["pretrain"] = finetune(model, tokenizer, calib_texts, cfg.pretrain_steps,
+                                           cfg.finetune_lr, cfg.max_length, cfg.seed,
+                                           log_fn=wandb_utils.step_logger(wb, "pretrain/loss"),
+                                           ckpt_path=pretrain_ckpt)
+            print(f"[pretrain] {metrics['pretrain']}")
+            checkpoint()
 
     # 1. baseline
-    metrics["baseline"] = {
-        "perplexity": perplexity(model, tokenizer, eval_texts, cfg.eval_max_length),
-        "footprint": footprint(model, cfg.stack),
-        "benchmark": benchmark(model, tokenizer, eval_texts[0], cfg.max_length),
-        "samples": generate_samples(model, tokenizer, prompts, cfg.max_new_tokens),
-    }
     bench_tasks = [t.strip() for t in cfg.bench_tasks.split(",") if t.strip()]
-    metrics["zero_shot"] = {"baseline": zero_shot(model, tokenizer, bench_tasks,
-                                                  cfg.bench_limit)} if bench_tasks else {}
+    if "baseline" not in metrics:
+        metrics["baseline"] = {
+            "perplexity": perplexity(model, tokenizer, eval_texts, cfg.eval_max_length),
+            "footprint": footprint(model, cfg.stack),
+            "benchmark": benchmark(model, tokenizer, eval_texts[0], cfg.max_length),
+            "samples": generate_samples(model, tokenizer, prompts, cfg.max_new_tokens),
+        }
+        metrics["zero_shot"] = {"baseline": zero_shot(model, tokenizer, bench_tasks,
+                                                      cfg.bench_limit)} if bench_tasks else {}
+        checkpoint()
+    else:
+        print("[resume] baseline eval already done")
     print(f"[eval] baseline ppl={metrics['baseline']['perplexity']['ppl']:.3f} "
           f"params={metrics['baseline']['footprint']['params']:,} "
           f"layers={metrics['baseline']['footprint']['layers']}")
 
     # 2. identify the collapse spans with the Transfer heuristics
     stack_name, stack = find_decoder_stack(model, cfg.stack)
-    if cfg.span_policy == "variance":
-        # group contiguous layers with similar activation variance and score
-        # every group (relative variance / redundancy / virtual-bypass KL)
+    if resumed:
+        print(f"[resume] span identification already done -> {spans or '(none)'}")
+    elif cfg.span_policy == "variance":
+        # dynamic sliding-window grouping (Transfer rule) + per-span scoring
+        # (relative variance / redundancy / virtual-bypass KL), then the
+        # acceptance gate: width cap, kl <= kl_max, score >= score_min, and
+        # a global dose budget (rejections are logged, not silently dropped)
         analysis = analyze_spans(model, tokenizer, calib_texts,
                                  cfg.variance_tol, cfg.max_length,
-                                 stack_name=cfg.stack)
-        spans = [tuple(s["span"]) for s in analysis["spans"]]
+                                 stack_name=cfg.stack, w_max=cfg.w_max)
+        accepted, rejected = gate_spans(analysis["spans"], n_layers=len(stack),
+                                        kl_max=cfg.kl_max,
+                                        score_min=cfg.score_min,
+                                        budget_frac=cfg.budget_frac,
+                                        w_max=cfg.w_max,
+                                        stem_frac=cfg.stem_frac)
+        analysis["gate"] = {"accepted": [s["span"] for s in accepted],
+                            "rejected": rejected,
+                            "kl_max": cfg.kl_max, "score_min": cfg.score_min,
+                            "budget_frac": cfg.budget_frac}
+        spans = [tuple(s["span"]) for s in accepted]
         metrics["heuristics"] = analysis
+        if rejected:
+            print(f"[gate] rejected {rejected}")
     elif cfg.span_policy == "relevance":
         relevance = layer_relevance(model, tokenizer, calib_texts, cfg.max_length,
                                       stack_name=cfg.stack)
@@ -188,23 +268,32 @@ def run(cfg: RunConfig) -> dict:
                  for i in range(0, len(stack) - cfg.collapse_width + 1,
                                 cfg.collapse_width)]
         metrics["heuristics"] = {}
+    elif cfg.span_policy == "none":
+        # control arm: collapse nothing but run the identical recovery
+        # training + eval (separates collapse damage from "just training")
+        spans = []
+        metrics["heuristics"] = {}
     else:
         raise ValueError(f"unknown span policy {cfg.span_policy!r}")
 
     # spans crossing a structural boundary (MiMo/DeepSeek dense -> MoE)
     # cannot be mean-merged: skip them and collapse the rest
     keep = [s for s in spans if span_mergeable(model, s, cfg.stack)]
-    skipped = [s for s in spans if s not in keep]
+    # += keeps the restored skips of a resumed run (its spans are pre-filtered)
+    skipped += [s for s in spans if s not in keep]
     if skipped:
         print(f"[span] skipped unmergeable spans {skipped} "
               "(structurally different layers, e.g. a dense->MoE boundary)")
     spans = keep
     print(f"[span] policy={cfg.span_policy}: collapsing {spans or '(none)'}")
+    checkpoint()
 
     # 3. collapse ALL identified spans into one layer each, in a single pass
     #    (Transfer study: the whole compression set goes before retraining).
     #    --collapse-mode drop removes the spans outright instead (baseline).
-    if cfg.collapse_mode == "drop":
+    if cfg.span_policy == "none":
+        reports, merge_desc = [], "control"
+    elif cfg.collapse_mode == "drop":
         # remove spans outright, but never the entire stack: a span set that
         # would drop the last layer is skipped and reported
         reports, done, kept_layers = [], [], len(stack)
@@ -239,25 +328,33 @@ def run(cfg: RunConfig) -> dict:
 
     # 4. one post-collapse fine-tuning phase (recovery)
     if cfg.finetune_steps > 0:
-        metrics["finetune"] = finetune(model, tokenizer, calib_texts,
-                                       cfg.finetune_steps, cfg.finetune_lr,
-                                       cfg.max_length, cfg.seed,
-                                       log_fn=wandb_utils.step_logger(wb, "finetune/loss"),
-                                       trainable=(cfg.finetune_trainable.split(",")
-                                                  if cfg.finetune_trainable else None),
-                                       ckpt_path=finetune_ckpt)
-        print(f"[finetune] {metrics['finetune']}")
+        if "collapsed" in metrics:
+            print("[resume] recovery training + collapsed eval already done")
+        else:
+            metrics["finetune"] = finetune(model, tokenizer, calib_texts,
+                                           cfg.finetune_steps, cfg.finetune_lr,
+                                           cfg.max_length, cfg.seed,
+                                           log_fn=wandb_utils.step_logger(wb, "finetune/loss"),
+                                           trainable=(cfg.finetune_trainable.split(",")
+                                                      if cfg.finetune_trainable else None),
+                                           ckpt_path=finetune_ckpt)
+            print(f"[finetune] {metrics['finetune']}")
+            checkpoint()
 
     # 5. re-evaluate the collapsed model
-    metrics["collapsed"] = {
-        "perplexity": perplexity(model, tokenizer, eval_texts, cfg.eval_max_length),
-        "footprint": footprint(model, cfg.stack),
-        "benchmark": benchmark(model, tokenizer, eval_texts[0], cfg.max_length),
-        "samples": generate_samples(model, tokenizer, prompts, cfg.max_new_tokens),
-    }
-    if bench_tasks:
-        metrics["zero_shot"]["collapsed"] = zero_shot(model, tokenizer, bench_tasks,
-                                                      cfg.bench_limit)
+    if "collapsed" not in metrics:
+        metrics["collapsed"] = {
+            "perplexity": perplexity(model, tokenizer, eval_texts, cfg.eval_max_length),
+            "footprint": footprint(model, cfg.stack),
+            "benchmark": benchmark(model, tokenizer, eval_texts[0], cfg.max_length),
+            "samples": generate_samples(model, tokenizer, prompts, cfg.max_new_tokens),
+        }
+        if bench_tasks:
+            metrics["zero_shot"]["collapsed"] = zero_shot(model, tokenizer, bench_tasks,
+                                                          cfg.bench_limit)
+        checkpoint()
+    else:
+        print("[resume] collapsed eval already done")
     metrics["delta_ppl"] = (metrics["collapsed"]["perplexity"]["ppl"]
                             - metrics["baseline"]["perplexity"]["ppl"])
     metrics["param_reduction"] = (1.0 - metrics["collapsed"]["footprint"]["params"]
@@ -272,8 +369,8 @@ def run(cfg: RunConfig) -> dict:
           f"(delta {metrics['delta_ppl']:+.3f}), params -{metrics['param_reduction']:.1%}")
 
     (run_dir / "report.json").write_text(json.dumps(metrics, indent=2))
-    for p in (pretrain_ckpt, finetune_ckpt):
-        p.unlink(missing_ok=True)  # run complete: the snapshot is dead weight
+    for p in (pretrain_ckpt, finetune_ckpt, phase_path):
+        p.unlink(missing_ok=True)  # run complete: the snapshots are dead weight
     wandb_utils.log_scalars(wb, metrics)  # non-numeric leaves (samples) are skipped
     wandb_utils.finish(wb)
     print(f"[done] {run_dir}")

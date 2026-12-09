@@ -124,8 +124,20 @@ def load_model(model_name: str, device: str = "auto", dtype: str = None,
 
 
 def load_corpus(path: str = "data/corpus.txt") -> List[str]:
-    """Non-empty calibration / eval lines from the corpus file."""
-    lines = [ln.strip() for ln in Path(path).read_text().splitlines() if ln.strip()]
+    """Non-empty calibration / recovery lines. A path reads the file; the
+    name `wikitext2` takes the WikiText-2 TRAIN split (the held-out eval uses
+    the test split, so recovery training and evaluation never share text).
+    shortcut: the 40-line data/corpus.txt is a fixture for tests/toy runs
+    only -- recovery training on it is memorization, not recovery; the sweep
+    passes --corpus wikitext2, upgrade to a larger corpus (C4 samples) for
+    production-scale recovery."""
+    if path == "wikitext2":
+        from datasets import load_dataset  # heavy import, keep local
+        # hub ids must be namespaced: bare "wikitext" is rejected by `datasets`
+        ds = load_dataset("Salesforce/wikitext", "wikitext-2-raw-v1", split="train")
+        lines = [ln.strip() for ln in ds["text"] if ln.strip()]
+    else:
+        lines = [ln.strip() for ln in Path(path).read_text().splitlines() if ln.strip()]
     if not lines:
         raise ValueError(f"corpus {path} is empty")
     return lines

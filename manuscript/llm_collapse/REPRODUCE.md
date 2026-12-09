@@ -1,18 +1,17 @@
 # REPRODUCE — llm_collapse
 
-One-command reproduction of every table and figure in this study. This folder
-is self-contained: the only outside dependency is the `pyPrune` package, which
-is imported from the repository root (installed via `pip install -e ../..`, or
-found through `PYTHONPATH`, which `run_paper.sh` sets for you).
+Reproduction of every table and figure in this study: one Slurm submission
+(`run_sweep.sh`) plus three report commands. This folder is self-contained:
+the only outside dependency is the `pyPrune` package, imported from the
+repository root (the modules put the repo root on `sys.path`, so nothing
+needs installing).
 
 ## 0. Environment
 
 ```bash
 # repository root
 python3 -m venv .env && . .env/bin/activate
-pip install -r requirements.txt -r manuscript/llm_collapse/requirements.lock.txt
-# requirements.lock.txt is the exact pip freeze the paper numbers were
-# produced with (torch 2.8, transformers 4.57, datasets, lm-eval 0.4.9)
+pip install -r requirements.txt
 export WANDB_API_KEY=...   # optional; runs work without wandb
 ```
 
@@ -23,37 +22,49 @@ cached by `datasets`/HF; offline machines fall back to the recorded local
 corpus (`eval_source` in each run's report) — paper runs must NOT use the
 fallback.
 
-## 1. Full pipeline
+## 1. Full pipeline (HPC)
 
 ```bash
 cd manuscript/llm_collapse
-bash run_paper.sh --quick            # whole pipeline on CPU toy model first
-bash run_paper.sh --slurm            # real sweep, one job per model x arm x seed
-# or locally:
-bash run_paper.sh --device cuda
+python -m pytest tests/ -q          # offline smoke tests, before any GPU time
+bash run_sweep.sh                   # submits the sweep to Slurm (one job per model x arm)
+SCHECK=1 bash run_sweep.sh          # dry run: print the sbatch commands only
 ```
 
-Stages (`--stage`): `manifest` (git SHA, pip freeze, GPU -> paper_assets/),
-`smoke` (tests, offline, before any GPU time), `run` (the sweep), `report`
-(tables + figures). Every CLI is `--skip-existing`, so re-running resumes.
+There is no local runner on purpose: the sweep only runs on the cluster
+(`sweep.sbatch`), and the scripts only submit. Jobs are `--skip-existing`, so
+re-submitting resumes: finished runs are skipped, and a job killed mid-run
+(e.g. by the queue's time limit) picks up after its last finished phase
+(`runs/<name>/phase.json`; `score_damage.py` keeps per-span progress in
+`paper_assets/score_damage/<model>/progress.json`). After the jobs finish,
+build the tables and figures from `runs/` (any machine that has the folder):
+
+```bash
+python compare_table.py --out comparison_table.md
+python make_figures.py     # -> paper_assets/ (figures + LaTeX tables)
+python plot_results.py     # runs/summary.csv + runs/collapse_tradeoff.png
+```
 
 ## 2. What is run
 
-`--seeds 42,43,44` (default) per configuration; table cells are mean±std over
-seeds. Held-out evaluation: WikiText-2 test perplexity + HellaSwag / ARC-e /
-ARC-c / PIQA / WinoGrande zero-shot accuracy (`eval_benchmarks.py`), never the
-recovery corpus.
+One job per configuration; `SWEEP_SEED=43 bash run_sweep.sh` (or `--seed`)
+adds seeds — table cells are mean±std over seeds. Held-out evaluation:
+WikiText-2 test perplexity + HellaSwag / ARC-e / ARC-c / PIQA / WinoGrande
+zero-shot accuracy (`eval_benchmarks.py`), never the recovery corpus.
 
 | arm | meaning |
 |---|---|
-| `variance:mean` | ours — similarity-selected spans, weight merge |
+| `variance:mean` | ours — dynamic sliding-window spans, acceptance gate + dose budget, weight merge |
+| `none:control` | control arm — no collapse, identical recovery training + eval |
 | `variance:drop` | our spans removed outright (merge-vs-drop contrast) |
 | `tiling:mean` | full-coverage merge, no selection (selection test) |
 | `relevance:mean` | ShortGPT-style lowest-influence span |
-| `random:mean` | random-span control |
+| `random:mean` | random-span baseline |
 | `variance:replacement` | ours + cheap replacement layer (`replacements.CheapLayer`) |
 
-All arms share one recovery budget (`--finetune-steps`).
+All arms share one recovery budget (`--finetune-steps`) and one recovery
+corpus (`--corpus wikitext2` = WikiText-2 **train**; the eval is the *test*
+split, so eval never sees recovery text).
 
 ## 3. Reproducing one artifact
 
@@ -75,8 +86,7 @@ python eval_benchmarks.py --model-path /path/to/hf-checkpoint
 
 ## 4. Provenance
 
-- `paper_assets/manifest_<stamp>.txt` per pipeline invocation: git commit,
-  dirty-file count, pip freeze, GPU/driver, exact seeds and device.
+- Slurm logs under `logs/` record the exact command line each job ran.
 - each run dir: `config.json` (every flag), `report.json` (every number),
   `eval_source` (which held-out corpus produced the ppl).
 - runs log to W&B project `lth-llm-collapse` (`SWEEP_WANDB=0` to disable;

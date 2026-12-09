@@ -94,6 +94,47 @@ def test_end_to_end_run_record(tmp_path):
     assert not list((tmp_path / cfg.name()).glob("*_ckpt.pt"))  # cleaned up
 
 
+def test_killed_job_resumes_from_phase_progress(tmp_path, monkeypatch, capsys):
+    # a job killed out of time leaves phase.json but no report.json; the
+    # resubmitted run must resume after the finished phases -- the baseline
+    # eval comes back from the cache instead of being recomputed
+    cfg = RunConfig(model="toy-lm", span_policy="relevance", collapse_width=2,
+                    merge="mean", finetune_steps=2, max_length=32,
+                    eval_windows=4, eval_max_length=32, max_new_tokens=4,
+                    device="cpu", out_dir=str(tmp_path), corpus=CORPUS,
+                    eval_source=f"local:{CORPUS}", bench_tasks="")
+    real_ppl = run_experiment.perplexity
+    calls = {"n": 0}
+
+    def dying_ppl(*a, **kw):
+        calls["n"] += 1
+        if calls["n"] >= 2:  # 2nd call = the collapsed eval: die "out of time"
+            raise RuntimeError("simulated kill")
+        return real_ppl(*a, **kw)
+
+    monkeypatch.setattr(run_experiment, "perplexity", dying_ppl)
+    with pytest.raises(RuntimeError, match="simulated kill"):
+        run_experiment.run(cfg)
+    run_dir = tmp_path / cfg.name()
+    assert (run_dir / "phase.json").exists()       # progress was saved ...
+    assert not (run_dir / "report.json").exists()  # ... but the run never finished
+
+    def counting_ppl(*a, **kw):
+        calls["n"] += 1
+        return real_ppl(*a, **kw)
+
+    monkeypatch.setattr(run_experiment, "perplexity", counting_ppl)
+    calls["n"] = 0
+    capsys.readouterr()
+    out = run_experiment.run(cfg)
+    log = capsys.readouterr().out
+    assert "[resume]" in log and "baseline eval already done" in log
+    assert calls["n"] == 1  # only the collapsed eval ran; baseline was cached
+    assert (run_dir / "report.json").exists()
+    assert out["finetune"]["resumed_from"] == 2  # training picked up its snapshot
+    assert not (run_dir / "phase.json").exists()  # completed: progress cleaned up
+
+
 def test_skip_existing_is_idempotent(tmp_path):
     cfg = RunConfig(model="toy-lm", span_policy="relevance",
                     collapse_width=1, collapse_start=0,

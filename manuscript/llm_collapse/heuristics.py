@@ -56,20 +56,38 @@ def layer_activation_stats(model, tokenizer, texts: Sequence[str],
             "mean": [m / c for m, c in zip(means_, counts)]}
 
 
-def group_by_variance_similarity(var: Sequence[float], tol: float = 0.25
-                                 ) -> List[Tuple[int, int]]:
-    """Contiguous runs of layers with similar activation variance: neighbours
-    join the same run while their variance ratio <= 1 + tol. Runs of >= 2
-    layers are the collapse candidates (contiguous, like the CNN blocks)."""
-    spans, start = [], 0
-    for i in range(1, len(var)):
-        lo, hi = sorted((var[i - 1], var[i]))
-        if hi > (1.0 + tol) * (lo + 1e-12):
-            if i - start >= 2:
-                spans.append((start, i - 1))
-            start = i
-    if len(var) - start >= 2:
-        spans.append((start, len(var) - 1))
+def group_by_sliding_window(var: Sequence[float], window: int = 5,
+                            w_max: int = 3, tol: float = 0.0
+                            ) -> List[Tuple[int, int]]:
+    """Dynamic span identification, ported 1:1 from the CNN study
+    (manuscript/Tranfer `get_dynamic_experiment_config`: "sliding window (5)
+    and chunking (3)"). A layer joins the current run while its activation
+    variance sits BELOW the mean of the next `window` layers (the sliding
+    local baseline -- dynamic, so no depth regime dominates another); `tol`
+    lets a layer exceed that local mean by a relative margin, so tol=0 is
+    the exact Transfer rule. Every run is then chunked into dose-bounded
+    spans of at most `w_max` layers; single layers are not collapsible."""
+    n = len(var)
+    global_mean = (sum(var) / n) if n else 1e-12
+    runs, current = [], []
+    for i in range(n):
+        ahead = var[i + 1:i + 1 + window]
+        mean = sum(ahead) / len(ahead) if len(ahead) else global_mean
+        safe = mean if mean > 0 else 1e-12
+        h = max(min((var[i] - safe) / safe, 1.0), -1.0)
+        if h < tol:
+            current.append(i)
+        elif current:
+            runs.append(current)
+            current = []
+    if current:
+        runs.append(current)
+    spans = []
+    for run in runs:
+        for k in range(0, len(run), w_max):  # chunking: dose control
+            chunk = run[k:k + w_max]
+            if len(chunk) >= 2:
+                spans.append((chunk[0], chunk[-1]))
     return spans
 
 
@@ -169,25 +187,88 @@ def span_mergeable(model, span, stack_name=None) -> bool:
     return True
 
 
-def analyze_spans(model, tokenizer, texts: Sequence[str], tol: float = 0.25,
-                  max_length: int = 128, stack_name=None) -> dict:
-    """Full identification pass: activation stats -> variance-similar groups ->
-    per-span Relative Variance / Block Redundancy / Prediction Shift /
-    Collapse Score. Collapsing every identified span is the caller's job."""
-    stats = layer_activation_stats(model, tokenizer, texts, max_length, stack_name)
-    var = stats["var"]
+def score_spans(model, tokenizer, texts: Sequence[str], spans: Sequence[Tuple[int, int]],
+                max_length: int = 128, stack_name=None,
+                var: Sequence[float] = None) -> List[dict]:
+    """Per-span Relative Variance / Block Redundancy / Prediction Shift /
+    Collapse Score for ANY candidate spans (the identification source does
+    not matter -- every arm is scored by the same heuristics). `var` reuses
+    an existing per-layer variance profile instead of a new calibration pass."""
+    if var is None:
+        var = layer_activation_stats(model, tokenizer, texts, max_length,
+                                     stack_name)["var"]
     global_median_var = sorted(var)[len(var) // 2]
-    spans = []
-    for start, end in group_by_variance_similarity(var, tol):
+    out = []
+    for start, end in spans:
         block_var = sorted(var[start:end + 1])[(end - start) // 2]
         rel_var = block_var / global_median_var if global_median_var > 0 else 1.0
         redundancy = span_redundancy(model, tokenizer, texts, (start, end), max_length,
-                                          stack_name=stack_name)
+                                     stack_name=stack_name)
         kl = virtual_bypass_kl(model, tokenizer, texts, (start, end), max_length,
-                                   stack_name=stack_name)
-        spans.append({"span": [start, end], "rel_var": rel_var,
-                      "redundancy": redundancy, "kl": kl,
-                      "score": collapse_score(redundancy, rel_var, kl),
-                      "mergeable": span_mergeable(model, (start, end), stack_name)})
+                               stack_name=stack_name)
+        out.append({"span": [start, end], "rel_var": rel_var,
+                    "redundancy": redundancy, "kl": kl,
+                    "score": collapse_score(redundancy, rel_var, kl),
+                    "mergeable": span_mergeable(model, (start, end), stack_name)})
+    return out
+
+
+def gate_spans(spans: List[dict], n_layers: int, kl_max: float = 1.0,
+               score_min: float = 0.0, budget_frac: float = 0.25,
+               w_max: int = 3, stem_frac: float = 0.1
+               ) -> Tuple[List[dict], List[dict]]:
+    """Acceptance gate (paper sec. 4.3) plus the global dose budget.
+
+    A candidate survives only if its width <= w_max, its virtual-bypass
+    prediction shift kl <= kl_max (the safety core: similarity is necessary
+    but not sufficient), and its score >= score_min. Survivors are then taken
+    greedily by Transfer's depth-gated score (sigmoid depth gate demotes
+    stem-adjacent spans instead of banning them) until the dose budget --
+    at most max(w_max, budget_frac * n_layers) collapsed layers -- is spent.
+    Returns (accepted in depth order, rejection log for the report)."""
+    import math
+    stem = max(1, round(stem_frac * n_layers))
+    budget = max(w_max, int(budget_frac * n_layers))
+
+    def gated_score(s):
+        rel_depth = (s["span"][0] + 1) / n_layers
+        depth_gate = 1.0 / (1.0 + math.exp(-20.0 * (rel_depth - stem / n_layers)))
+        return s["score"] * depth_gate
+
+    accepted, rejected, used = [], [], 0
+    for s in sorted(spans, key=gated_score, reverse=True):
+        w = s["span"][1] - s["span"][0] + 1
+        if w > w_max:
+            reason = "width"
+        elif s["kl"] > kl_max:
+            reason = "kl"
+        elif s["score"] < score_min:
+            reason = "score"
+        elif used + w > budget:
+            reason = "budget"
+        else:
+            accepted.append(s)
+            used += w
+            continue
+        rejected.append({"span": list(s["span"]), "reason": reason})
+    accepted.sort(key=lambda s: s["span"])
+    return accepted, rejected
+
+
+def analyze_spans(model, tokenizer, texts: Sequence[str], tol: float = 0.25,
+                  max_length: int = 128, stack_name=None,
+                  window: int = 5, w_max: int = 3) -> dict:
+    """Full identification pass: activation stats -> sliding-window runs
+    (Transfer dynamic rule) -> per-span Relative Variance / Block Redundancy /
+    Prediction Shift / Collapse Score. Collapsing every identified span is
+    the caller's job."""
+    stats = layer_activation_stats(model, tokenizer, texts, max_length, stack_name)
+    var = stats["var"]
+    global_median_var = sorted(var)[len(var) // 2]
+    spans = score_spans(model, tokenizer, texts,
+                        group_by_sliding_window(var, window=window, w_max=w_max,
+                                                tol=tol),
+                        max_length, stack_name, var=var)
     return {"global_median_var": global_median_var, "tol": tol,
+            "window": window, "w_max": w_max,
             "layers": stats, "spans": spans}

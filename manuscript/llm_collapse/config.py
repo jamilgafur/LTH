@@ -38,8 +38,14 @@ class RunConfig:
     """Everything one paper run needs. Maps 1:1 onto runs/<run_name>/ output."""
     model: str = "toy-lm"
     span_policy: str = "variance"     # variance | relevance | random | tiling
-    variance_tol: float = 0.25        # variance-similarity grouping tolerance
+                                      # | none (control arm: collapse nothing)
+    variance_tol: float = 0.25        # margin above the sliding-window local mean
     collapse_width: int = 2           # span width (relevance/random/tiling policies)
+    w_max: int = 3                    # dose cap per span (variance policy chunking)
+    kl_max: float = 1.0               # acceptance gate: max virtual-bypass KL (nats)
+    score_min: float = 0.0            # acceptance gate: min Collapse Score
+    budget_frac: float = 0.25         # dose budget: max fraction of layers collapsed
+    stem_frac: float = 0.1            # depth gate: stem fraction (soft score demotion)
     collapse_start: Optional[int] = None  # fixed span start (default: auto)
     collapse_mode: str = "merge"      # merge: one collapsed layer per span
                                       # drop: remove the span outright (baseline)
@@ -72,8 +78,9 @@ class RunConfig:
     def name(self) -> str:
         if self.run_name:
             return self.run_name
-        tail = f"tol{self.variance_tol}" if self.span_policy == "variance" \
-            else f"width{self.collapse_width}"
+        tail = "control" if self.span_policy == "none" else \
+            (f"tol{self.variance_tol}" if self.span_policy == "variance"
+             else f"width{self.collapse_width}")
         merge = "drop" if self.collapse_mode == "drop" else self.merge
         name = f"{self.model}_{self.span_policy}_{tail}_{merge}"
         if self.replacement:
@@ -83,6 +90,8 @@ class RunConfig:
         name += f"_ft{self.finetune_steps}_ev{self.eval_windows}"
         if self.seed != 42:  # default-seed runs keep their historical names
             name += f"_s{self.seed}"
+        if (self.kl_max, self.score_min, self.budget_frac, self.w_max) != (1.0, 0.0, 0.25, 3):
+            name += f"_g{self.kl_max}-{self.score_min}-b{self.budget_frac}-w{self.w_max}"
         return name.replace("/", "-")
 
     def to_dict(self) -> dict:
