@@ -22,11 +22,20 @@ CORPUS = str(HERE.parents[1] / "data" / "corpus.txt")
 
 
 def test_run_name_seed_and_mode_suffixes():
-    assert RunConfig().name() == "toy-lm_variance_tol0.25_mean_ft0_ev64"
+    assert RunConfig().name() == "toy-lm_variance_tol0.25_mean_ft0_ev64_fit300_tail0.15"
     assert RunConfig(seed=43).name().endswith("_s43")
     assert RunConfig(finetune_trainable="norm,bias").name().endswith("_norm-bias")
-    assert RunConfig(collapse_mode="drop").name().endswith("_drop_ft0_ev64")
+    assert RunConfig(collapse_mode="drop").name().endswith("_drop_ft0_ev64_fit300_tail0.15")
     assert RunConfig(span_policy="tiling").name().startswith("toy-lm_tiling_width2")
+
+
+def test_run_name_marks_algorithm_changes():
+    # the improved algorithm (per-layer fit, tail-gated spans) must never
+    # share a runs/<name>/ folder with a historical blind-merge run
+    assert RunConfig(fit_steps=0, tail_frac=0).name() == \
+        "toy-lm_variance_tol0.25_mean_ft0_ev64"
+    assert "_fit300" in RunConfig().name() and "_tail0.15" in RunConfig().name()
+    assert RunConfig().name() != RunConfig(fit_steps=0, tail_frac=0).name()
 
 
 def test_run_name_separates_training_budgets():

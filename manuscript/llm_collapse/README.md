@@ -25,9 +25,11 @@ recovery training, evaluation, sweeps.
 3  IDENTIFY   heuristics.analyze_spans()     find contiguous layer spans whose
                                              activations look alike (see below)
 4  COLLAPSE   pyPrune.collapse_only()        every span -> ONE layer in a single pass
-5  FINETUNE   finetune.finetune()            short recovery training (fp32)
-6  EVALUATE   evaluate.perplexity()          same measurements as step 2
-7  REPORT     runs/<name>/report.json        delta_ppl, param reduction, generations
+5  FIT        finetune.fit_collapsed()      each collapsed layer learns the span's
+                                             input->output map (not a blind merge)
+6  FINETUNE   finetune.finetune()            short recovery training (fp32)
+7  EVALUATE   evaluate.perplexity()          same measurements as step 2
+8  REPORT     runs/<name>/report.json        delta_ppl, param reduction, generations
 ```
 
 Evaluation is **held out**: perplexity runs on WikiText-2 windows (or the
@@ -68,7 +70,9 @@ perplexity (on the **held-out** eval corpus, `eval_source`), zero-shot
 accuracy deltas, the collapsed spans, fine-tuning losses and before/after
 generations. The generations are the honest quality check. The run name
 carries the recovery budget (`_ft<steps>_ev<windows>`), so runs with
-different budgets never share a folder; runs of one config with different
+different budgets never share a folder; algorithm changes are self-naming
+too (`_fit<steps>` = per-layer fit, `_tail<frac>` = tail-gated spans, `0`
+reproduces the historical blind-merge arm); runs of one config with different
 `--seed`s get a `_s<seed>` name suffix and aggregate as mean±std in the paper
 table.
 
@@ -119,7 +123,9 @@ only if its width ≤ `--w-max`, its Prediction Shift ≤ `--kl-max` (the safety
 core — similarity is necessary but not sufficient; the catastrophic spans of
 the early runs had virtual-bypass KL > 6 nats), and its Collapse Score ≥
 `--score-min`. Survivors are ranked by the depth-gated score (stem-adjacent
-spans demoted) and taken greedily until the **dose budget** — at most
+spans and spans touching the stack top — `--tail-frac`, where the damage probe
+shows collapse costs several times more — demoted) and taken greedily until
+the **dose budget** — at most
 `max(w-max, --budget-frac × layers)` collapsed layers per model. Every
 rejection is logged in the run's `heuristics.gate.rejected`.
 

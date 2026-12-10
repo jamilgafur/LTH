@@ -36,8 +36,13 @@ def _arm(d: dict) -> str:
     """The experimental arm: what replaced the spans, how the spans were
     chosen, and the recovery budget. Arms must never share a table row."""
     cfg = d["config"]
-    return (f"{d['collapse']['merge']} ({cfg.get('span_policy', '?')}, "
-            f"ft{cfg.get('finetune_steps', 0)})")
+    arm = (f"{d['collapse']['merge']} ({cfg.get('span_policy', '?')}, "
+           f"ft{cfg.get('finetune_steps', 0)}")
+    if cfg.get("fit_steps"):
+        arm += f", fit{cfg['fit_steps']}"
+    if cfg.get("tail_frac"):
+        arm += f", tail{cfg['tail_frac']}"
+    return arm + ")"
 
 
 def _delta_hs(zs: dict) -> Optional[float]:
@@ -51,6 +56,11 @@ def _paper_row(path: Path, d: dict) -> Optional[str]:
     cfg = d["config"]
     if cfg["model"].startswith("toy") or path.parent.name.startswith(("smoke", "demo")):
         return "toy/smoke scaffolding"
+    stored = path.parent / "config.json"
+    if stored.exists() and json.loads(stored.read_text()) != d.get("config"):
+        # a zombie: the report of an older run left next to a rewritten
+        # config.json (a re-run killed before its own report was written)
+        return "report does not match its config.json (stale report)"
     if not (d.get("eval_source") or {}).get("held_out"):
         return "perplexity not held out (eval on the recovery corpus or unrecorded)"
     if (not d.get("collapse", {}).get("layers_collapsed")

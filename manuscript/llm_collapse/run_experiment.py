@@ -14,6 +14,7 @@ import json
 import random
 import sys
 from pathlib import Path
+from typing import List
 
 # repo root on sys.path so `pyPrune` imports without installation
 # (eval_benchmarks.py lives in this study folder)
@@ -28,7 +29,7 @@ from model_io import load_corpus, load_model, resolve_device
 from evaluate import (benchmark, best_window, footprint, generate_samples,
                       layer_relevance, perplexity)
 from eval_benchmarks import held_out_flag, load_heldout_texts, zero_shot
-from finetune import finetune
+from finetune import finetune, fit_collapsed
 import wandb_utils
 from heuristics import analyze_spans, gate_spans, span_mergeable
 
@@ -46,8 +47,20 @@ def _load_replacement(spec: str):
     return getattr(importlib.import_module(mod_name), cls_name)
 
 
-PHASE_KEYS = ("pretrain", "baseline", "heuristics", "finetune", "collapse",
+PHASE_KEYS = ("pretrain", "baseline", "heuristics", "fit", "finetune", "collapse",
               "collapsed", "zero_shot")
+
+
+def collapsed_param_names(model, stack_name, spans) -> List[str]:
+    """Module-name prefixes (e.g. 'model.layers.9.') of the layers installed in
+    place of `spans`, for finetune()'s trainable filter. The trailing dot keeps
+    'layers.1.' from also matching 'layers.10.'."""
+    _, stack = find_decoder_stack(model, stack_name)
+    want, off = set(), 0
+    for s, e in sorted(spans):
+        want.add(id(stack[s - off]))
+        off += e - s
+    return [f"{n}." for n, m in model.named_modules() if id(m) in want]
 
 
 def _load_progress(path: Path) -> dict:
@@ -85,6 +98,14 @@ def parse_args() -> RunConfig:
                    help="dose budget: max fraction of layers collapsed")
     p.add_argument("--stem-frac", type=float, default=defaults.stem_frac,
                    help="depth gate: stem fraction demoted in span ranking")
+    p.add_argument("--tail-frac", type=float, default=defaults.tail_frac,
+                   help="depth gate: stack-top fraction demoted in span ranking "
+                        "(0 = historical behavior, no tail protection)")
+    p.add_argument("--fit-steps", type=int, default=defaults.fit_steps,
+                   help="fit each collapsed layer to the span it replaces before "
+                        "recovery (0 = blind weight merge, historical arm)")
+    p.add_argument("--fit-lr", type=float, default=defaults.fit_lr,
+                   help="AdamW lr of the per-layer fit")
     p.add_argument("--collapse-mode", default=defaults.collapse_mode,
                    choices=["merge", "drop"],
                    help="'merge' collapses each span into one layer (ours); "
@@ -146,10 +167,13 @@ def run(cfg: RunConfig) -> dict:
     run_dir.mkdir(parents=True, exist_ok=True)
     phase_path = run_dir / "phase.json"  # phase progress (resume a killed job)
     if stored and not same:
-        # a training checkpoint from another config would resume the wrong run
+        # a training checkpoint or report from another config would resume or
+        # answer the wrong run: a killed re-run must not leave the old
+        # report.json behind for --skip-existing to later call "complete"
         for p in run_dir.glob("*_ckpt.pt"):
             p.unlink()
         phase_path.unlink(missing_ok=True)
+        (run_dir / "report.json").unlink(missing_ok=True)
     (run_dir / "config.json").write_text(json.dumps(cfg.to_dict(), indent=2))
     pretrain_ckpt, finetune_ckpt = run_dir / "pretrain_ckpt.pt", run_dir / "finetune_ckpt.pt"
     wb = wandb_utils.init_run(cfg.wandb_project, cfg.name(), cfg.to_dict(), cfg.wandb)
@@ -247,7 +271,8 @@ def run(cfg: RunConfig) -> dict:
                                         score_min=cfg.score_min,
                                         budget_frac=cfg.budget_frac,
                                         w_max=cfg.w_max,
-                                        stem_frac=cfg.stem_frac)
+                                        stem_frac=cfg.stem_frac,
+                                        tail_frac=cfg.tail_frac)
         analysis["gate"] = {"accepted": [s["span"] for s in accepted],
                             "rejected": rejected,
                             "kl_max": cfg.kl_max, "score_min": cfg.score_min,
@@ -301,7 +326,11 @@ def run(cfg: RunConfig) -> dict:
     #    The distillation teacher is snapshotted NOW: after the merge the
     #    pre-collapse weights no longer exist anywhere.
     teacher = None
-    if cfg.finetune_steps > 0 and cfg.distill_lambda > 0:
+    needs_fit = cfg.fit_steps > 0 and spans and cfg.collapse_mode != "drop"
+    if needs_fit or (cfg.finetune_steps > 0 and cfg.distill_lambda > 0):
+        # fit_collapsed needs the span's true inputs/outputs, and distillation
+        # needs the pre-collapse logits: after the merge those weights no
+        # longer exist anywhere
         teacher = copy.deepcopy(model)
     if cfg.span_policy == "none":
         reports, merge_desc = [], "control"
@@ -338,17 +367,36 @@ def run(cfg: RunConfig) -> dict:
         "skipped_spans": [list(s) for s in skipped],
     }
 
+    # 3b. fit every collapsed layer to the span it replaces (Transfer's
+    #     function-preserving surrogate init; see finetune.fit_collapsed).
+    #     Not part of the phase-progress cache: it is deterministic and the
+    #     finetune checkpoint, when present, overwrites its weights anyway.
+    if needs_fit and "collapsed" not in metrics:
+        metrics["fit"] = fit_collapsed(model, teacher, tokenizer, texts, spans,
+                                       cfg.fit_steps, cfg.fit_lr, cfg.max_length,
+                                       cfg.seed,
+                                       log_fn=wandb_utils.step_logger(wb, "fit/loss"),
+                                       stack_name=cfg.stack)
+        print(f"[fit] initial={metrics['fit']['initial_loss']:.4f} "
+              f"final={metrics['fit']['final_loss']:.4f} "
+              f"trained={metrics['fit']['trained_params']:,}")
+
     # 4. one post-collapse fine-tuning phase (recovery)
     if cfg.finetune_steps > 0:
         if "collapsed" in metrics:
             print("[resume] recovery training + collapsed eval already done")
         else:
+            trainable = (cfg.finetune_trainable.split(",")
+                         if cfg.finetune_trainable else None)
+            if trainable is not None and needs_fit:
+                # the collapsed layers are the surgery site: a restricted
+                # recovery (e.g. norm,bias) must still be allowed to tune them
+                trainable = trainable + collapsed_param_names(model, cfg.stack, spans)
             metrics["finetune"] = finetune(model, tokenizer, texts,
                                            cfg.finetune_steps, cfg.finetune_lr,
                                            cfg.max_length, cfg.seed,
                                            log_fn=wandb_utils.step_logger(wb, "finetune/loss"),
-                                           trainable=(cfg.finetune_trainable.split(",")
-                                                      if cfg.finetune_trainable else None),
+                                           trainable=trainable,
                                            ckpt_path=finetune_ckpt,
                                            teacher=teacher,
                                            distill_lambda=cfg.distill_lambda)

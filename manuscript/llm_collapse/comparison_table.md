@@ -8,8 +8,8 @@ Perplexity is measured on the **held-out** evaluation corpus after recovery trai
 | opt-350m | drop (variance, ft500) | 1 | 30.76 | 48.66 | 17.91 | -1.0% | 22.8% | 22.8% | 23.9% |
 | opt-350m | mean (random, ft500) | 1 | 30.76 | 35.98 | 5.22 | -2.0% | 3.8% | 3.8% | 0.4% |
 | opt-350m | mean (relevance, ft500) | 1 | 30.76 | 34.58 | 3.83 | +0.0% | 3.8% | 3.8% | -0.2% |
-| opt-350m | mean (tiling, ft500) | 1 | 30.76 | 756.34 | 725.59 | -22.0% | 45.6% | 45.6% | 45.1% |
 | opt-350m | mean (variance, ft500) | 1 | 30.76 | 46.86 | 16.11 | -4.0% | 15.2% | 15.2% | 15.1% |
+| opt-350m | mean (variance, ft500, fit300, tail0.15) | 1 | 30.76 | 44.78 | 14.03 | -1.0% | 15.2% | 15.2% | 14.4% |
 | opt-350m | replacement:replacements.CheapLayer (variance, ft500) | 1 | 30.76 | 64.20 | 33.44 | -4.0% | 22.2% | 22.2% | 22.5% |
 | pythia-410m | control (none, ft500) | 1 | 21.48 | 29.07 | 7.59 | +2.0% | 0.0% | 0.0% | 4.6% |
 | pythia-410m | drop (variance, ft500) | 1 | 21.48 | 43.23 | 21.75 | -4.0% | 15.5% | 15.5% | 16.8% |
@@ -18,12 +18,13 @@ Perplexity is measured on the **held-out** evaluation corpus after recovery trai
 | pythia-410m | mean (tiling, ft500) | 1 | 21.48 | 496.32 | 474.84 | -23.0% | 37.3% | 37.3% | 46.2% |
 | pythia-410m | mean (variance, ft500) | 1 | 21.48 | 41.52 | 20.04 | -4.0% | 9.3% | 9.3% | 10.1% |
 | pythia-410m | replacement:replacements.CheapLayer (variance, ft500) | 1 | 21.48 | 61.84 | 40.36 | -8.0% | 15.0% | 15.0% | 17.4% |
-| tinyllama-1.1b | control (none, ft500) | 4 | 10.80±0.00 | 10.60±0.20 | -0.20±0.20 | -0.5%±0.6% | 50.0%±57.7% | 0.0% | -2.8%±5.9% |
+| tinyllama-1.1b | control (none, ft500) | 2 | 10.80±0.00 | 10.77±0.00 | -0.03±0.00 | +0.0% | 0.0% | 0.0% | -5.5%±8.5% |
 | tinyllama-1.1b | drop (variance, ft500) | 1 | 10.80 | 20.06 | 9.26 | -17.0% | 20.0% | 20.0% | 20.4% |
 | tinyllama-1.1b | mean (random, ft500) | 1 | 10.80 | 18.25 | 7.45 | -9.0% | 4.0% | 4.0% | 2.6% |
 | tinyllama-1.1b | mean (relevance, ft500) | 1 | 10.80 | 14.71 | 3.91 | -14.0% | 4.0% | 4.0% | 17.6% |
 | tinyllama-1.1b | mean (tiling, ft500) | 1 | 10.80 | 426.50 | 415.70 | -37.0% | 44.0% | 44.0% | 45.5% |
 | tinyllama-1.1b | mean (variance, ft500) | 2 | 10.80±0.00 | 28.93±0.07 | 18.12±0.07 | -18.0% | 12.0% | 12.0% | 14.6%±0.5% |
+| tinyllama-1.1b | mean (variance, ft500, fit300, tail0.15) | 2 | 10.80 | 20.31±0.23 | 9.51±0.23 | -14.0%±1.4% | 12.0% | 12.0% | 11.9%±0.3% |
 
 ## Example outputs
 
@@ -84,20 +85,6 @@ Senjō no Valkyria 3 : Unrecorded Chronic
 Senjō no Valkyria 3 : Unrecorded Chronic
 
 Senj
-
-### opt-350m -- opt-350m_tiling_width2_mean_ft500_ev256
-
-**prompt:** `= Valkyria Chronicles III =`
-- **before:** </s>= Valkyria Chronicles III =
-
-The game is a sequel to the original Valkyria Chronicles, and it is a sequel to the original Valkyria Chronicles. The game is a
-- **after:** </s>= Valkyria Chronicles III = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
-
-**prompt:** `Senjō no Valkyria 3 : Unrecorded Chronic`
-- **before:** </s>Senjō no Valkyria 3 : Unrecorded Chronic
-
-Senjō no Valkyria 3 : Unrecorded Chronic is a Japanese video game developed by Koei Tecmo and published by Koei
-- **after:** </s>Senjō no Valkyria 3 : Unrecorded Chronic " ( " ) , and the " . The " The " ( " " " " " " . " The " " " " . " The " "
 
 ### opt-350m -- opt-350m_variance_tol0.25_drop_ft500_ev256
 
@@ -176,6 +163,53 @@ Senjō no Valkyria 3 : Unrecorded Chronic is a Japanese video game developed by 
 - **after:** </s>Senjō no Valkyria 3 : Unrecorded Chronicly
 
 The first game in the series was released in Japan in 1996. It was the first game in the series to feature a voice-pacing system
+
+### opt-350m -- opt-350m_variance_tol0.25_mean_ft500_ev256_fit300_tail0.15
+
+**prompt:** `= Valkyria Chronicles III =`
+- **before:** </s>= Valkyria Chronicles III =
+
+The game is a sequel to the original Valkyria Chronicles, and it is a sequel to the original Valkyria Chronicles. The game is a
+- **after:** </s>= Valkyria Chronicles III =
+
+=
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+**prompt:** `Senjō no Valkyria 3 : Unrecorded Chronic`
+- **before:** </s>Senjō no Valkyria 3 : Unrecorded Chronic
+
+Senjō no Valkyria 3 : Unrecorded Chronic is a Japanese video game developed by Koei Tecmo and published by Koei
+- **after:** </s>Senjō no Valkyria 3 : Unrecorded Chronicler's first album
+
+The album was released on the same day as the first single from the album, "The Great War" (which was released on
 
 ### pythia-410m -- pythia-410m_none_control_mean_ft500_ev256
 
@@ -374,11 +408,11 @@ The Unrecorded Chronicles is a Japanese manga series written and illustrated by 
 
 The Chronicles of the Kingdom of the Kingdom of the Kingdom of the Kingdom of the Kingdom of the Kingdom of the Kingdom of the
 
-### tinyllama-1.1b -- tinyllama-1.1b_none_control_mean_ft500_ev256
+### tinyllama-1.1b -- tinyllama-1.1b_none_control_mean_ft500_ev256_norm-bias
 
 **prompt:** `= Valkyria Chronicles III =`
 - **before:** <s> = Valkyria Chronicles III = Valkyria Chronicles 4 = Valkyria Chronicles 4: The Last Hope = Valkyria Chronicles 4: The
-- **after:** <s> = Valkyria Chronicles III = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+- **after:** <s> = Valkyria Chronicles III = Valkyria Chronicles 4 = Valkyria Chronicles 4: The Last Hope = Valkyria Chronicles 4: The
 
 **prompt:** `Senjō no Valkyria 3 : Unrecorded Chronic`
 - **before:** <s> Senjō no Valkyria 3 : Unrecorded Chronicler
@@ -387,18 +421,14 @@ The Chronicles of the Kingdom of the Kingdom of the Kingdom of the Kingdom of th
 
  Senjō no Valkyria 4 : The Last Stand 
  Senjō no Valky
-- **after:** <s> Senjō no Valkyria 3 : Unrecorded Chronicler 
+- **after:** <s> Senjō no Valkyria 3 : Unrecorded Chronicler
 
-References
+2019
 
-External links 
- Official website 
+ Senjō no Valkyria 4 : The Last Stand 
+ Senjō no Valky
 
-2010 anime films
-2010 Japanese films
-
-
-### tinyllama-1.1b -- tinyllama-1.1b_none_control_mean_ft500_ev256_norm-bias
+### tinyllama-1.1b -- tinyllama-1.1b_none_control_mean_ft500_ev256_s43_norm-bias
 
 **prompt:** `= Valkyria Chronicles III =`
 - **before:** <s> = Valkyria Chronicles III = Valkyria Chronicles 4 = Valkyria Chronicles 4: The Last Hope = Valkyria Chronicles 4: The
@@ -497,6 +527,43 @@ External links
  
  
  
+
+### tinyllama-1.1b -- tinyllama-1.1b_variance_tol0.25_mean_ft500_ev256_fit300_tail0.15_norm-bias
+
+**prompt:** `= Valkyria Chronicles III =`
+- **before:** <s> = Valkyria Chronicles III = Valkyria Chronicles 4 = Valkyria Chronicles 4: The Last Hope = Valkyria Chronicles 4: The
+- **after:** <s> = Valkyria Chronicles III = Valkyria Chronicles 4 = Valkyria Chronicles 4: The Final Battle = Valkyria Chronicles 4: The
+
+**prompt:** `Senjō no Valkyria 3 : Unrecorded Chronic`
+- **before:** <s> Senjō no Valkyria 3 : Unrecorded Chronicler
+
+2019
+
+ Senjō no Valkyria 4 : The Last Stand 
+ Senjō no Valky
+- **after:** <s> Senjō no Valkyria 3 : Unrecorded Chronicler (2011)
+- Senjō no Valkyria 3 : Unrecorded Chronicler (2011)
+
+### tinyllama-1.1b -- tinyllama-1.1b_variance_tol0.25_mean_ft500_ev256_fit300_tail0.15_s43_norm-bias
+
+**prompt:** `= Valkyria Chronicles III =`
+- **before:** <s> = Valkyria Chronicles III = Valkyria Chronicles 4 = Valkyria Chronicles 4: The Last Hope = Valkyria Chronicles 4: The
+- **after:** <s> = Valkyria Chronicles III = Valkyria Chronicles III
+- 1999 = Valkyria Chronicles III
+
+The game's name is a reference
+
+**prompt:** `Senjō no Valkyria 3 : Unrecorded Chronic`
+- **before:** <s> Senjō no Valkyria 3 : Unrecorded Chronicler
+
+2019
+
+ Senjō no Valkyria 4 : The Last Stand 
+ Senjō no Valky
+- **after:** <s> Senjō no Valkyria 3 : Unrecorded Chronicler
+- Senjō no Valkyria 3: Unrecorded Chronicler
+
+The Chronicler is a member of the Chron
 
 ### tinyllama-1.1b -- tinyllama-1.1b_variance_tol0.25_mean_ft500_ev256_norm-bias
 

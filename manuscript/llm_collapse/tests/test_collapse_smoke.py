@@ -75,7 +75,7 @@ def test_finetune_resumes_from_checkpoint(tmp_path):
 
 def test_end_to_end_run_record(tmp_path):
     cfg = RunConfig(model="toy-lm", span_policy="relevance", collapse_width=2,
-                    merge="mean", finetune_steps=2, max_length=32,
+                    merge="mean", finetune_steps=2, fit_steps=5, max_length=32,
                     eval_windows=4, max_new_tokens=4, device="cpu",
                     out_dir=str(tmp_path), corpus=CORPUS)
     metrics = run_experiment.run(cfg)
@@ -87,6 +87,9 @@ def test_end_to_end_run_record(tmp_path):
     assert coll["perplexity"]["ppl"] > 0 and base["perplexity"]["ppl"] > 0
     span = metrics["collapse"]["spans"][0]
     assert span[1] - span[0] == 1
+    # the collapsed layer was fitted to the span it replaces, not blindly merged
+    assert metrics["fit"]["final_loss"] <= metrics["fit"]["initial_loss"]
+    assert metrics["fit"]["trained_params"] > 0
 
     report = json.loads((tmp_path / cfg.name() / "report.json").read_text())
     assert report["param_reduction"] == pytest.approx(metrics["param_reduction"])
@@ -198,3 +201,50 @@ def test_distillation_keeps_recovery_near_the_base():
     assert rep_dist["mean_kl"] is not None and rep_dist["distill_lambda"] == 5.0
     assert rep_dist["mean_kl"] > 0
     assert rep_plain["mean_kl"] is None
+
+
+def test_fit_collapsed_trains_the_merged_layer():
+    # the collapsed layer must learn the span's input->output map (Transfer's
+    # function-preserving surrogate init), not stay at the blind weight mean
+    import copy
+
+    from finetune import fit_collapsed
+
+    model, tok = tiny_model()
+    texts = load_corpus(CORPUS)[:4]
+    teacher = copy.deepcopy(model)
+    spans = [(1, 2)]
+    collapsed = run_experiment.collapse_only(model=model, compression_set=spans,
+                                             merge="mean")
+    rep = fit_collapsed(collapsed, teacher, tok, texts, spans,
+                        steps=25, lr=1e-2, max_length=32)
+    assert rep["trained_params"] > 0
+    assert rep["final_loss"] < rep["initial_loss"]
+
+
+def test_config_change_removes_stale_report(tmp_path, monkeypatch):
+    # a re-run killed after rewriting config.json must not leave the old
+    # report.json behind: --skip-existing would later call the zombie "done"
+    cfg = RunConfig(model="toy-lm", span_policy="relevance", collapse_width=1,
+                    collapse_start=0, finetune_steps=0, fit_steps=2,
+                    max_length=32, eval_windows=4, max_new_tokens=2,
+                    device="cpu", out_dir=str(tmp_path), corpus=CORPUS)
+    run_experiment.run(cfg)
+    run_dir = tmp_path / cfg.name()
+    assert (run_dir / "report.json").exists()
+
+    changed = RunConfig(**{**cfg.to_dict(), "finetune_lr": 1e-3})
+    assert changed.name() == cfg.name()  # same folder, different config
+    real_ppl = run_experiment.perplexity
+    calls = {"n": 0}
+
+    def dying_ppl(*a, **kw):
+        calls["n"] += 1
+        if calls["n"] >= 2:  # die at the collapsed eval, before report.json
+            raise RuntimeError("simulated kill")
+        return real_ppl(*a, **kw)
+
+    monkeypatch.setattr(run_experiment, "perplexity", dying_ppl)
+    with pytest.raises(RuntimeError, match="simulated kill"):
+        run_experiment.run(changed)
+    assert not (run_dir / "report.json").exists()  # stale report was removed

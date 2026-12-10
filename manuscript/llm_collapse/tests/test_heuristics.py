@@ -138,6 +138,22 @@ def test_acceptance_gate_gates_and_bounds_dose():
     assert sum(s["span"][1] - s["span"][0] + 1 for s in ok) <= 3
 
 
+def test_gate_demotes_tail_spans():
+    # the damage probe (score_damage.py): collapse damage grows with depth, a
+    # span at the top of the stack costs several times one near the bottom --
+    # so the tail is demoted exactly like the stem, and a mid-stack span wins
+    # an equal-scored contest for the last budget slot
+    def span(s, e, score=0.9):
+        return {"span": [s, e], "kl": 0.01, "score": score}
+
+    ok, _ = gate_spans([span(2, 3), span(9, 10)], n_layers=12,
+                       kl_max=1.0, w_max=2, budget_frac=0.25)
+    assert [s["span"] for s in ok] == [[2, 3]]
+    ok, _ = gate_spans([span(2, 3), span(9, 10)], n_layers=12,
+                       kl_max=1.0, w_max=2, budget_frac=0.25, tail_frac=0.0)
+    assert [s["span"] for s in ok] == [[9, 10]]  # historical depth-gate order
+
+
 def test_activation_stats_survive_outlier_channels():
     # a 1e20-magnitude activation is finite in fp32 but its second moment
     # (~1e40) is not: un-upcast var() returned `inf` and poisoned the whole

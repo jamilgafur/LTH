@@ -217,25 +217,33 @@ def score_spans(model, tokenizer, texts: Sequence[str], spans: Sequence[Tuple[in
 
 def gate_spans(spans: List[dict], n_layers: int, kl_max: float = 1.0,
                score_min: float = 0.0, budget_frac: float = 0.25,
-               w_max: int = 3, stem_frac: float = 0.1
+               w_max: int = 3, stem_frac: float = 0.1, tail_frac: float = 0.15
                ) -> Tuple[List[dict], List[dict]]:
     """Acceptance gate (paper sec. 4.3) plus the global dose budget.
 
     A candidate survives only if its width <= w_max, its virtual-bypass
     prediction shift kl <= kl_max (the safety core: similarity is necessary
     but not sufficient), and its score >= score_min. Survivors are then taken
-    greedily by Transfer's depth-gated score (sigmoid depth gate demotes
-    stem-adjacent spans instead of banning them) until the dose budget --
-    at most max(w_max, budget_frac * n_layers) collapsed layers -- is spent.
+    greedily by Transfer's depth-gated score (sigmoid depth gates demote
+    stem-adjacent and tail-adjacent spans instead of banning them) until the
+    dose budget -- at most max(w_max, budget_frac * n_layers) collapsed
+    layers -- is spent. The tail gate is LLM-specific: the damage probe
+    (score_damage.py) shows collapse damage grows with depth (a span at the
+    top of the stack costs several times one near the bottom), so the top
+    `tail_frac` of the stack is demoted exactly like the stem.
     Returns (accepted in depth order, rejection log for the report)."""
     import math
     stem = max(1, round(stem_frac * n_layers))
+    tail = max(1, round(tail_frac * n_layers)) if tail_frac else 0
     budget = max(w_max, int(budget_frac * n_layers))
 
     def gated_score(s):
         rel_depth = (s["span"][0] + 1) / n_layers
         depth_gate = 1.0 / (1.0 + math.exp(-20.0 * (rel_depth - stem / n_layers)))
-        return s["score"] * depth_gate
+        rel_end = (s["span"][1] + 1) / n_layers
+        tail_gate = (1.0 / (1.0 + math.exp(20.0 * (rel_end - (n_layers - tail) / n_layers)))
+                     if tail else 1.0)
+        return s["score"] * depth_gate * tail_gate
 
     accepted, rejected, used = [], [], 0
     for s in sorted(spans, key=gated_score, reverse=True):

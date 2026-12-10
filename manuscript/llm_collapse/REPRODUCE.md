@@ -54,7 +54,7 @@ zero-shot accuracy (`eval_benchmarks.py`), never the recovery corpus.
 
 | arm | meaning |
 |---|---|
-| `variance:mean` | ours — dynamic sliding-window spans, acceptance gate + dose budget, weight merge |
+| `variance:mean` | ours — dynamic sliding-window spans, acceptance gate + dose budget, weight merge + per-layer fit (`--fit-steps`) |
 | `none:control` | control arm — no collapse, identical recovery training + eval |
 | `variance:drop` | our spans removed outright (merge-vs-drop contrast) |
 | `tiling:mean` | full-coverage merge, no selection (selection test) |

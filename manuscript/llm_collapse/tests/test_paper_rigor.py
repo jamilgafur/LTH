@@ -32,3 +32,18 @@ def test_compare_table_keeps_control_runs(tmp_path):
     assert _paper_row(tmp_path / "report.json", d) is None
     d["config"]["span_policy"] = "variance"
     assert _paper_row(tmp_path / "report.json", d) is not None
+
+
+def test_compare_table_skips_zombie_reports(tmp_path):
+    # a report.json sitting next to a rewritten config.json is the record of
+    # an OLDER run (a re-run killed before its own report was written): it
+    # must never reach the paper table
+    from compare_table import _paper_row
+    d = {"config": {"model": "opt-350m", "span_policy": "none"},
+         "eval_source": {"held_out": True},
+         "collapse": {"layers_collapsed": 0}}
+    (tmp_path / "config.json").write_text(json.dumps({"model": "opt-350m",
+                                                      "finetune_lr": 1e-4}))
+    assert _paper_row(tmp_path / "report.json", d) is not None
+    (tmp_path / "config.json").write_text(json.dumps(d["config"]))
+    assert _paper_row(tmp_path / "report.json", d) is None

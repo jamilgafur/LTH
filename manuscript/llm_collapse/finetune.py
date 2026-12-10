@@ -1,13 +1,22 @@
 # finetune.py -- post-collapse fine-tuning, the LLM counterpart of the
 # post-compression fine-tuning in the CNN study (../Tranfer). Short LM training
-# on the calibration corpus recovers what the collapse lost.
+# on the calibration corpus recovers what the collapse lost, and fit_collapsed
+# fits each collapsed layer to the span it replaces (the CNN study's LSQ
+# function-preserving surrogate init, solved by optimization for decoder
+# layers).
 import os
 import random
+import sys
 from pathlib import Path
 from typing import Dict, List, Optional
 
 import torch
 import torch.nn.functional as F
+
+# repo root on sys.path so `pyPrune` imports without installation
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
+from pyPrune.collapseMethods import find_decoder_stack
 
 
 def _save_ckpt(path, model, opt, rng, losses, step) -> None:
@@ -116,3 +125,131 @@ def finetune(model, tokenizer, texts: List[str], steps: int = 50,
             "distill_lambda": distill_lambda if distilling else 0.0,
             "losses": losses,
             "trained_params": sum(p.numel() for _, p in named)}
+
+
+def _fp32_tree(x):
+    """Recursively cast floating-point tensors (captured layer call args)."""
+    if torch.is_tensor(x):
+        return x.to(torch.float32) if x.is_floating_point() else x
+    if isinstance(x, tuple):
+        return tuple(_fp32_tree(v) for v in x)
+    if isinstance(x, list):
+        return [_fp32_tree(v) for v in x]
+    if isinstance(x, dict):
+        return {k: _fp32_tree(v) for k, v in x.items()}
+    return x
+
+
+def _hidden(out):
+    return out[0] if isinstance(out, tuple) else out
+
+
+def fit_collapsed(model, teacher, tokenizer, texts: List[str], spans,
+                  steps: int = 300,
+                  lr: float = 1e-3, max_length: int = 128, seed: int = 42,
+                  log_fn=None, stack_name=None) -> Dict[str, float]:
+    """Fit every collapsed layer to the contiguous span it replaces.
+
+    The LLM analogue of the CNN study's function-preserving surrogate init
+    (../Tranfer `pyPrune/collapse/replace.py::_init_surrogate_lsq`): find
+    `collapsed(x) ~= y` for the span's real inputs x and outputs y, captured
+    from the frozen pre-collapse teacher. A decoder layer is not a single
+    linear map, so the regression is solved by optimization -- a few hundred
+    AdamW steps on relative hidden-state MSE -- and only the collapsed layers'
+    own weights move. `initial_loss`/`final_loss` measure that match on one
+    fixed window before/after training.
+    """
+    device = next(model.parameters()).device
+    src_dtype = next(model.parameters()).dtype
+    rng = random.Random(seed)
+    _, t_stack = find_decoder_stack(teacher, stack_name)
+    _, s_stack = find_decoder_stack(model, stack_name)
+    # map every original span onto the one layer that replaced it
+    targets, off = [], 0
+    for s, e in sorted(spans):
+        targets.append({"start": t_stack[s], "end": t_stack[e],
+                        "mod": s_stack[s - off]})
+        off += e - s  # a width-w span removed w-1 layers before this one
+    modules = [t["mod"] for t in targets]
+    for m in modules:  # fp16/bf16 AdamW states overflow or stall (see above)
+        m.to(torch.float32)
+    params = [p for m in modules for p in m.parameters()]
+    for p in model.parameters():
+        p.requires_grad_(False)
+    for p in params:
+        p.requires_grad_(True)
+    opt = torch.optim.AdamW(params, lr=lr)
+    teacher.eval()
+    for m in modules:  # deterministic fit: dropout off, grads still flow
+        m.eval()
+
+    cached = {}
+
+    def start_hook(i):
+        def hook(module, args, kwargs, output):
+            cached[i] = [_fp32_tree(args), _fp32_tree(kwargs)]
+        return hook
+
+    def end_hook(i):
+        def hook(module, args, kwargs, output):
+            cached[i].append(_fp32_tree(_hidden(output).detach()))
+        return hook
+
+    handles = []
+    for i, t in enumerate(targets):
+        # start hook first: on a width-1 span both hooks share one module and
+        # must fire input-then-output
+        handles.append(t["start"].register_forward_hook(start_hook(i), with_kwargs=True))
+        handles.append(t["end"].register_forward_hook(end_hook(i), with_kwargs=True))
+
+    def span_loss():
+        loss = 0.0
+        for i, t in enumerate(targets):
+            args, kwargs, y = cached[i]
+            h = _hidden(t["mod"](*args, **kwargs))
+            loss = loss + F.mse_loss(h, y) / y.pow(2).mean().clamp_min(1e-8)
+        return loss
+
+    def window(text):
+        ids = tokenizer.encode(text)[:max_length]
+        return (torch.tensor([ids], dtype=torch.long, device=device)
+                if len(ids) >= 2 else None)
+
+    try:
+        batches = [w for w in (window(t) for t in texts) if w is not None]
+        if not batches:
+            raise ValueError("no calibration windows were evaluable")
+        probe = batches[0]
+
+        def evaluate():
+            with torch.no_grad():
+                teacher(input_ids=probe)
+                return span_loss().item()
+
+        initial_loss = evaluate()
+        losses = []
+        for step in range(steps):
+            inp = rng.choice(batches)
+            with torch.no_grad():
+                teacher(input_ids=inp)
+            loss = span_loss()
+            opt.zero_grad()
+            loss.backward()
+            torch.nn.utils.clip_grad_norm_(params, 1.0)
+            opt.step()
+            losses.append(loss.item())
+            if log_fn is not None:
+                log_fn(step + 1, loss.item())
+        final_loss = evaluate()
+    finally:
+        for h in handles:
+            h.remove()
+        for p in model.parameters():
+            p.requires_grad_(True)
+        for m in modules:  # back to the model's dtype for the shared forwards
+            m.to(src_dtype)
+        model.eval()
+    return {"steps": len(losses), "lr": lr,
+            "initial_loss": initial_loss, "final_loss": final_loss,
+            "losses": losses,
+            "trained_params": sum(p.numel() for p in params)}

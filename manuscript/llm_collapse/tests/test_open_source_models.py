@@ -121,6 +121,7 @@ def test_run_skips_unmergeable_spans_and_completes(monkeypatch, tmp_path):
                         lambda *a, **k: (model, ByteTokenizer(), {}))
     cfg = RunConfig(model="mimo-v2-flash", span_policy="relevance",
                     collapse_width=2, collapse_start=0, finetune_steps=1,
+                    fit_steps=5,
                     max_length=32, eval_windows=4, max_new_tokens=2,
                     device="cpu", out_dir=str(tmp_path), corpus=CORPUS)
     metrics = run_experiment.run(cfg)
@@ -132,6 +133,7 @@ def test_run_skips_unmergeable_spans_and_completes(monkeypatch, tmp_path):
 
 def test_resource_metrics_track_usage_reduction(tmp_path):
     cfg = RunConfig(model="toy-lm", span_policy="variance", finetune_steps=1,
+                    fit_steps=5,
                     max_length=32, eval_windows=4, max_new_tokens=2,
                     device="cpu", out_dir=str(tmp_path), corpus=CORPUS)
     metrics = run_experiment.run(cfg)
