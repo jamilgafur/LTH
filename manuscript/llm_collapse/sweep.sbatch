@@ -55,6 +55,8 @@ ARGS=(
   --model "${SWEEP_MODEL}"
   --span-policy "${SWEEP_SPAN_POLICY:-variance}"
   --collapse-mode "${SWEEP_COLLAPSE_MODE:-merge}"
+  --variance-tol "${SWEEP_VARIANCE_TOL:-0.25}"
+  --budget-frac "${SWEEP_BUDGET_FRAC:-0.25}"
   --pretrain-steps "${SWEEP_PRETRAIN_STEPS:-0}"
   --fit-steps "${SWEEP_FIT_STEPS:-300}"
   --fit-lr "${SWEEP_FIT_LR:-1e-3}"

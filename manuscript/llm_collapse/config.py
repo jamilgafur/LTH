@@ -26,6 +26,10 @@ MODEL_REGISTRY: Dict[str, Dict[str, Any]] = {
         "hf_id": "TinyLlama/TinyLlama-1.1B-Chat-v1.0",
         "dtype": "float16",
     },
+    "qwen2.5-3b": {  # ungated 3B: the scale step above the 1B models
+        "hf_id": "Qwen/Qwen2.5-3B",
+        "dtype": "float16",
+    },
     "llama-2-7b": {
         "hf_id": "meta-llama/Llama-2-7b-hf",
         "dtype": "float16",
