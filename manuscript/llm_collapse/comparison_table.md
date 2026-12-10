@@ -4,123 +4,195 @@ Perplexity is measured on the **held-out** evaluation corpus after recovery trai
 
 | model | arm | seeds | ppl before | ppl after | Δ ppl | Δ HS acc | params saved | size saved | fwd ms saved |
 |---|---|---|---|---|---|---|---|---|---|
-| opt-350m | mean (variance, ft500) | 2 | 30.76 | 24474.75±1831.71 | 24443.99±1831.71 | -10.6% | 87.5% | 87.5% | 88.0%±1.5% |
-| opt-350m | replacement:replacements.CheapLayer (variance, ft500) | 1 | 30.76 | 18898.94 | 18868.19 | - | 91.0% | 91.0% | 94.2% |
-| pythia-410m | mean (variance, ft500) | 1 | 21.48 | 36333.73 | 36312.25 | - | 52.8% | 52.8% | 63.4% |
-| pythia-410m | replacement:replacements.CheapLayer (variance, ft500) | 1 | 21.48 | 347590.88 | 347569.41 | - | 58.5% | 58.5% | 72.1% |
-| tinyllama-1.1b | mean (variance, ft500) | 1 | 10.80 | 142050.71 | 142039.91 | - | 72.1% | 72.1% | 75.7% |
-| tinyllama-1.1b | replacement:replacements.CheapLayer (variance, ft500) | 1 | 10.80 | 54931.88 | 54921.07 | - | 75.7% | 75.7% | 78.1% |
+| opt-350m | control (none, ft500) | 1 | 30.76 | 255.25 | 224.50 | -10.0% | 0.0% | 0.0% | -0.4% |
+| opt-350m | mean (random, ft500) | 1 | 30.76 | 265.80 | 235.04 | -8.0% | 3.8% | 3.8% | -1.0% |
+| opt-350m | mean (relevance, ft500) | 1 | 30.76 | 244.33 | 213.58 | -11.0% | 3.8% | 3.8% | -6.0% |
+| opt-350m | mean (tiling, ft500) | 1 | 30.76 | 756.34 | 725.59 | -22.0% | 45.6% | 45.6% | 45.1% |
+| pythia-410m | control (none, ft500) | 1 | 21.48 | 377.68 | 356.21 | -21.0% | 0.0% | 0.0% | 9.0% |
+| pythia-410m | mean (random, ft500) | 1 | 21.48 | 319.52 | 298.04 | -19.0% | 3.1% | 3.1% | 6.4% |
+| pythia-410m | mean (relevance, ft500) | 1 | 21.48 | 367.18 | 345.70 | -19.0% | 3.1% | 3.1% | 2.2% |
+| pythia-410m | mean (tiling, ft500) | 1 | 21.48 | 1725.40 | 1703.92 | -22.0% | 37.3% | 37.3% | 47.6% |
+| tinyllama-1.1b | control (none, ft500) | 2 | 10.80 | 10.43±0.01 | -0.38±0.01 | -1.5%±0.7% | 100.0% | 0.0% | -0.8%±0.4% |
+| tinyllama-1.1b | mean (random, ft500) | 1 | 10.80 | 85.38 | 74.58 | -25.0% | 4.0% | 4.0% | 2.0% |
+| tinyllama-1.1b | mean (relevance, ft500) | 1 | 10.80 | 2667.84 | 2657.03 | -34.0% | 4.0% | 4.0% | 3.5% |
+| tinyllama-1.1b | mean (tiling, ft500) | 1 | 10.80 | 1870.42 | 1859.62 | -32.0% | 44.0% | 44.0% | 45.6% |
 
 ## Example outputs
 
 Same prompt through the model before and after compression + recovery training.
 
-### opt-350m -- opt-350m_variance_tol0.25_mean_CheapLayer_ft500_ev256
+### opt-350m -- opt-350m_none_control_mean_ft500_ev256
 
-**prompt:** `The quick brown fox jumps over the lazy `
-- **before:** </s>The quick brown fox jumps over the lazy ~~dog~~ cat.
-I think it's the cat that's lazy.</s>
-- **after:** </s>The quick brown fox jumps over the lazy . the world. the world. the world. the world. the world. the world. the world. the world. the world. the world. the
+**prompt:** `= Valkyria Chronicles III =`
+- **before:** </s>= Valkyria Chronicles III =
 
-**prompt:** `Water boils at one hundred degrees Celsi`
-- **before:** </s>Water boils at one hundred degrees Celsi.
+The game is a sequel to the original Valkyria Chronicles, and it is a sequel to the original Valkyria Chronicles. The game is a
+- **after:** </s>= Valkyria Chronicles III = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
 
-The water boils at one hundred degrees Celsi.
+**prompt:** `Senjō no Valkyria 3 : Unrecorded Chronic`
+- **before:** </s>Senjō no Valkyria 3 : Unrecorded Chronic
 
-The water boils at one hundred degrees Celsi.
+Senjō no Valkyria 3 : Unrecorded Chronic is a Japanese video game developed by Koei Tecmo and published by Koei
+- **after:** </s>Senjō no Valkyria 3 : Unrecorded Chronic " " , " " " " " " " " " " " " " " " " " " " " " " " " " " " " "
 
-The water boils
-- **after:** </s>Water boils at one hundred degrees Celsi. the world. the world. the world. the world. the world. the world. the world. the world. the world. the world. the
+### opt-350m -- opt-350m_random_width2_mean_ft500_ev256
 
-### opt-350m -- opt-350m_variance_tol0.25_mean_ft500_ev256
+**prompt:** `= Valkyria Chronicles III =`
+- **before:** </s>= Valkyria Chronicles III =
 
-**prompt:** `The quick brown fox jumps over the lazy `
-- **before:** </s>The quick brown fox jumps over the lazy ~~dog~~ cat.
-I think it's the cat that's lazy.</s>
-- **after:** </s>The quick brown fox jumps over the lazy . cell. time and reflected in a conductor. about three hundred million meters per second. about three hundred degrees Celsius at higher altitudes. time and space complexity
+The game is a sequel to the original Valkyria Chronicles, and it is a sequel to the original Valkyria Chronicles. The game is a
+- **after:** </s>= Valkyria Chronicles III = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
 
-**prompt:** `Water boils at one hundred degrees Celsi`
-- **before:** </s>Water boils at one hundred degrees Celsi.
+**prompt:** `Senjō no Valkyria 3 : Unrecorded Chronic`
+- **before:** </s>Senjō no Valkyria 3 : Unrecorded Chronic
 
-The water boils at one hundred degrees Celsi.
+Senjō no Valkyria 3 : Unrecorded Chronic is a Japanese video game developed by Koei Tecmo and published by Koei
+- **after:** </s>Senjō no Valkyria 3 : Unrecorded Chronic ( 2013 ) ) , and the most powerful ( most powerful ) ( most powerful ) ( most powerful ) ( most powerful ) ( most powerful ) ( most powerful
 
-The water boils at one hundred degrees Celsi.
+### opt-350m -- opt-350m_relevance_width2_mean_ft500_ev256
 
-The water boils
-- **after:** </s>Water boils at one hundred degrees Celsi. Earth. time and reflected in contact. time and reflected in contact. time and reflected in contact. about three hundred degrees Celsius at higher altitudes. time
+**prompt:** `= Valkyria Chronicles III =`
+- **before:** </s>= Valkyria Chronicles III =
 
-### pythia-410m -- pythia-410m_variance_tol0.25_mean_CheapLayer_ft500_ev256
+The game is a sequel to the original Valkyria Chronicles, and it is a sequel to the original Valkyria Chronicles. The game is a
+- **after:** </s>= Valkyria Chronicles III = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
 
-**prompt:** `The quick brown fox jumps over the lazy `
-- **before:** The quick brown fox jumps over the lazy udders of the dog.
+**prompt:** `Senjō no Valkyria 3 : Unrecorded Chronic`
+- **before:** </s>Senjō no Valkyria 3 : Unrecorded Chronic
 
-The dog is a good dog.
+Senjō no Valkyria 3 : Unrecorded Chronic is a Japanese video game developed by Koei Tecmo and published by Koei
+- **after:** </s>Senjō no Valkyria 3 : Unrecorded Chronic " The " The " The " The " The " The " The " The " The " The " The " The " The " The " The " The
 
-The dog is a good dog.
+### opt-350m -- opt-350m_tiling_width2_mean_ft500_ev256
 
-The dog is a good dog
-- **after:** The quick brown fox jumps over the lazy  reflected in water droplets. reflected in water droplets. reflected in water droplets. reflected in water droplets. reflected in water droplets. reflected in water droplets. refle…
+**prompt:** `= Valkyria Chronicles III =`
+- **before:** </s>= Valkyria Chronicles III =
 
-**prompt:** `Water boils at one hundred degrees Celsi`
-- **before:** Water boils at one hundred degrees Celsi.
+The game is a sequel to the original Valkyria Chronicles, and it is a sequel to the original Valkyria Chronicles. The game is a
+- **after:** </s>= Valkyria Chronicles III = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
 
-The temperature of the water boils at one hundred degrees Celsi.
+**prompt:** `Senjō no Valkyria 3 : Unrecorded Chronic`
+- **before:** </s>Senjō no Valkyria 3 : Unrecorded Chronic
 
-The temperature of the water boils at one hundred degrees C
-- **after:** Water boils at one hundred degrees Celsielsius at sea level. reflected in water droplets per second. reflected in water droplets per second. reflected in water droplets per second. reflected in water droplets per
+Senjō no Valkyria 3 : Unrecorded Chronic is a Japanese video game developed by Koei Tecmo and published by Koei
+- **after:** </s>Senjō no Valkyria 3 : Unrecorded Chronic " ( " ) , and the " . The " The " ( " " " " " " . " The " " " " . " The " "
 
-### pythia-410m -- pythia-410m_variance_tol0.25_mean_ft500_ev256
+### pythia-410m -- pythia-410m_none_control_mean_ft500_ev256
 
-**prompt:** `The quick brown fox jumps over the lazy `
-- **before:** The quick brown fox jumps over the lazy udders of the dog.
+**prompt:** `= Valkyria Chronicles III =`
+- **before:** = Valkyria Chronicles III = Valkyria Chronicles IV = Valkyria Chronicles V = Valkyria Chronicles VI = Valkyria Chronicles VII =
+- **after:** = Valkyria Chronicles III = = = = = = = = = = = = = = = = = Vail ( Vail ) and Vail ) = A ( Vail )
 
-The dog is a good dog.
+**prompt:** `Senjō no Valkyria 3 : Unrecorded Chronic`
+- **before:** Senjō no Valkyria 3 : Unrecorded Chronicles
 
-The dog is a good dog.
+The Unrecorded Chronicles is a Japanese manga series written and illustrated by Takeshi Obata. It was serialized in the magazine Shogak
+- **after:** Senjō no Valkyria 3 : Unrecorded Chronic ( 2013 ) ) . ( 2013 ) ) . ( 2013 ) . ( 2013 ) . ( 2013 ) . ( 2013 ) . ( 2013 ) . ( 2013
 
-The dog is a good dog
-- **after:** The quick brown fox jumps over the lazy  the world largest coral reef system. the world largest coral reef system. the world largest coral reef system. the world largest coral reef system. the world largest coral
+### pythia-410m -- pythia-410m_random_width2_mean_ft500_ev256
 
-**prompt:** `Water boils at one hundred degrees Celsi`
-- **before:** Water boils at one hundred degrees Celsi.
+**prompt:** `= Valkyria Chronicles III =`
+- **before:** = Valkyria Chronicles III = Valkyria Chronicles IV = Valkyria Chronicles V = Valkyria Chronicles VI = Valkyria Chronicles VII =
+- **after:** = Valkyria Chronicles III = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
 
-The temperature of the water boils at one hundred degrees Celsi.
+**prompt:** `Senjō no Valkyria 3 : Unrecorded Chronic`
+- **before:** Senjō no Valkyria 3 : Unrecorded Chronicles
 
-The temperature of the water boils at one hundred degrees C
-- **after:** Water boils at one hundred degrees Celsielsius at sea level. world largest coral reef system. the world largest coral reef system. the world largest coral reef system. the world largest coral reef system
+The Unrecorded Chronicles is a Japanese manga series written and illustrated by Takeshi Obata. It was serialized in the magazine Shogak
+- **after:** Senjō no Valkyria 3 : Unrecorded Chronicles , and the " " " , " " " , " " , " " " , " " " , " " " , " " " , "
 
-### tinyllama-1.1b -- tinyllama-1.1b_variance_tol0.25_mean_CheapLayer_ft500_ev256
+### pythia-410m -- pythia-410m_relevance_width2_mean_ft500_ev256
 
-**prompt:** `The quick brown fox jumps over the lazy `
-- **before:** <s> The quick brown fox jumps over the lazy  dog.
+**prompt:** `= Valkyria Chronicles III =`
+- **before:** = Valkyria Chronicles III = Valkyria Chronicles IV = Valkyria Chronicles V = Valkyria Chronicles VI = Valkyria Chronicles VII =
+- **after:** = Valkyria Chronicles III = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
 
-4. The quick brown fox jumps over the lazy  dog.
+**prompt:** `Senjō no Valkyria 3 : Unrecorded Chronic`
+- **before:** Senjō no Valkyria 3 : Unrecorded Chronicles
 
-5. The quick brown fox jumps over the
-- **after:** <s> The quick brown fox jumps over the lazy  sea level. sea level. sea level. sea level. sea level. sea level. reflected in water decreases at higher altitudes. reflected in water dro
+The Unrecorded Chronicles is a Japanese manga series written and illustrated by Takeshi Obata. It was serialized in the magazine Shogak
+- **after:** Senjō no Valkyria 3 : Unrecorded Chronicators , and the " " " " " " " " " " " " " " " " " " " " " " " " " " " "
 
-**prompt:** `Water boils at one hundred degrees Celsi`
-- **before:** <s> Water boils at one hundred degrees Celsius.
+### pythia-410m -- pythia-410m_tiling_width2_mean_ft500_ev256
 
-2. The boiling point of water is 100 degrees Celsius.
+**prompt:** `= Valkyria Chronicles III =`
+- **before:** = Valkyria Chronicles III = Valkyria Chronicles IV = Valkyria Chronicles V = Valkyria Chronicles VI = Valkyria Chronicles VII =
+- **after:** = Valkyria Chronicles III = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
 
-3. The boiling point of water
-- **after:** <s> Water boils at one hundred degrees Celsius at sea level. sea level. sea level. sea level. sea level. sea level. sea level. sea level. sea level. sea level.
+**prompt:** `Senjō no Valkyria 3 : Unrecorded Chronic`
+- **before:** Senjō no Valkyria 3 : Unrecorded Chronicles
 
-### tinyllama-1.1b -- tinyllama-1.1b_variance_tol0.25_mean_ft500_ev256
+The Unrecorded Chronicles is a Japanese manga series written and illustrated by Takeshi Obata. It was serialized in the magazine Shogak
+- **after:** Senjō no Valkyria 3 : Unrecorded Chronic and the first . The first ( the first . The first ( the first . The first ( the first . The first ( the first . The first ( the
 
-**prompt:** `The quick brown fox jumps over the lazy `
-- **before:** <s> The quick brown fox jumps over the lazy  dog.
+### tinyllama-1.1b -- tinyllama-1.1b_none_control_mean_ft500_ev256
 
-4. The quick brown fox jumps over the lazy  dog.
+**prompt:** `= Valkyria Chronicles III =`
+- **before:** <s> = Valkyria Chronicles III = Valkyria Chronicles 4 = Valkyria Chronicles 4: The Last Hope = Valkyria Chronicles 4: The
+- **after:** <s> = Valkyria Chronicles III = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
 
-5. The quick brown fox jumps over the
-- **after:** <s> The quick brown fox jumps over the lazy  dog. the relative motion of two surfaces in contact.. the relative motion of two surfaces in contact.. the relative motion of two surfaces in contact..
+**prompt:** `Senjō no Valkyria 3 : Unrecorded Chronic`
+- **before:** <s> Senjō no Valkyria 3 : Unrecorded Chronicler
 
-**prompt:** `Water boils at one hundred degrees Celsi`
-- **before:** <s> Water boils at one hundred degrees Celsius.
+2019
 
-2. The boiling point of water is 100 degrees Celsius.
+ Senjō no Valkyria 4 : The Last Stand 
+ Senjō no Valky
+- **after:** <s> Senjō no Valkyria 3 : Unrecorded Chronicler 
 
-3. The boiling point of water
-- **after:** <s> Water boils at one hundred degrees Celsius at sea level... Earth.. the Sahara is the largest hot desert in the world.. the largest hot desert in the world..
+References
+
+External links 
+ Official website 
+
+2010 anime films
+2010 Japanese films
+
+
+### tinyllama-1.1b -- tinyllama-1.1b_random_width2_mean_ft500_ev256
+
+**prompt:** `= Valkyria Chronicles III =`
+- **before:** <s> = Valkyria Chronicles III = Valkyria Chronicles 4 = Valkyria Chronicles 4: The Last Hope = Valkyria Chronicles 4: The
+- **after:** <s> = Valkyria Chronicles III = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+
+**prompt:** `Senjō no Valkyria 3 : Unrecorded Chronic`
+- **before:** <s> Senjō no Valkyria 3 : Unrecorded Chronicler
+
+2019
+
+ Senjō no Valkyria 4 : The Last Stand 
+ Senjō no Valky
+- **after:** <s> Senjō no Valkyria 3 : Unrecorded Chronic ( 2022 ) . 2022 . 2022 . 2022 . 2022 .
+
+### tinyllama-1.1b -- tinyllama-1.1b_relevance_width2_mean_ft500_ev256
+
+**prompt:** `= Valkyria Chronicles III =`
+- **before:** <s> = Valkyria Chronicles III = Valkyria Chronicles 4 = Valkyria Chronicles 4: The Last Hope = Valkyria Chronicles 4: The
+- **after:** <s> = Valkyria Chronicles III = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+
+**prompt:** `Senjō no Valkyria 3 : Unrecorded Chronic`
+- **before:** <s> Senjō no Valkyria 3 : Unrecorded Chronicler
+
+2019
+
+ Senjō no Valkyria 4 : The Last Stand 
+ Senjō no Valky
+- **after:** <s> Senjō no Valkyria 3 : Unrecorded Chronic = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+
+### tinyllama-1.1b -- tinyllama-1.1b_tiling_width2_mean_ft500_ev256
+
+**prompt:** `= Valkyria Chronicles III =`
+- **before:** <s> = Valkyria Chronicles III = Valkyria Chronicles 4 = Valkyria Chronicles 4: The Last Hope = Valkyria Chronicles 4: The
+- **after:** <s> = Valkyria Chronicles III = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+
+**prompt:** `Senjō no Valkyria 3 : Unrecorded Chronic`
+- **before:** <s> Senjō no Valkyria 3 : Unrecorded Chronicler
+
+2019
+
+ Senjō no Valkyria 4 : The Last Stand 
+ Senjō no Valky
+- **after:** <s> Senjō no Valkyria 3 : Unrecorded Chronic                                
+
+_3 run(s) excluded: 3 x no layers were actually collapsed._
+
