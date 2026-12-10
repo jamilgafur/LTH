@@ -54,7 +54,10 @@ class RunConfig:
                                        # replaces each collapsed span (overrides merge)
     pretrain_steps: int = 0           # train the baseline before evaluating (random-init models)
     finetune_steps: int = 0           # post-collapse fine-tuning steps (recovery)
-    finetune_lr: float = 1e-4
+    finetune_lr: float = 2e-5         # 1e-4 full-param destroyed the base models
+                                      # in 500 steps (control arm: 8x held-out ppl)
+    distill_lambda: float = 1.0       # CE + lambda*KL(pre-collapse model || student);
+                                      # 0 disables (and skips the teacher copy)
     finetune_trainable: Optional[str] = None  # comma list of name substrings to
                                        # train (e.g. 'norm,bias'); None = all
     corpus: str = "data/corpus.txt"   # calibration / recovery text (NOT eval)
@@ -90,6 +93,8 @@ class RunConfig:
         name += f"_ft{self.finetune_steps}_ev{self.eval_windows}"
         if self.seed != 42:  # default-seed runs keep their historical names
             name += f"_s{self.seed}"
+        if self.finetune_trainable:  # BitFit runs must not overwrite full-ft runs
+            name += "_" + self.finetune_trainable.replace(",", "-")
         if (self.kl_max, self.score_min, self.budget_frac, self.w_max) != (1.0, 0.0, 0.25, 3):
             name += f"_g{self.kl_max}-{self.score_min}-b{self.budget_frac}-w{self.w_max}"
         return name.replace("/", "-")

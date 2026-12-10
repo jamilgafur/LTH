@@ -182,7 +182,9 @@ def main():
     a = p.parse_args()
 
     model, tokenizer, _ = load_model(a.model, a.device, a.dtype)
-    calib_texts = load_corpus(a.corpus)
+    # same calibration cap as run_experiment: scoring passes are
+    # O(corpus x spans) forwards and die on the 23k-paragraph corpus
+    calib_texts = load_corpus(a.corpus)[:64]
     eval_texts, meta = load_heldout_texts(
         a.eval_source, a.eval_windows, a.eval_max_length, fallback=a.corpus)
     meta["held_out"] = held_out_flag(meta, a.corpus)

@@ -24,6 +24,7 @@ CORPUS = str(HERE.parents[1] / "data" / "corpus.txt")
 def test_run_name_seed_and_mode_suffixes():
     assert RunConfig().name() == "toy-lm_variance_tol0.25_mean_ft0_ev64"
     assert RunConfig(seed=43).name().endswith("_s43")
+    assert RunConfig(finetune_trainable="norm,bias").name().endswith("_norm-bias")
     assert RunConfig(collapse_mode="drop").name().endswith("_drop_ft0_ev64")
     assert RunConfig(span_policy="tiling").name().startswith("toy-lm_tiling_width2")
 

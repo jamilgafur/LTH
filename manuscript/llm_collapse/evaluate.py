@@ -62,12 +62,16 @@ def best_window(layer_scores: List[float], width: int) -> Tuple[int, float]:
 
 
 def footprint(model, stack_name=None) -> Dict[str, float]:
-    """Parameter accounting for the paper table: trainable params, on-disk
-    size at the model's dtype, and layer count."""
+    """Parameter accounting for the paper table: total params (frozen params
+    still cost memory/compute -- trainable-only counting made BitFit runs
+    report 'params saved ~100%'), on-disk size at the model's dtype, and
+    layer count."""
     _, stack = find_decoder_stack(model, stack_name)
     size_mb = sum(p.numel() * p.element_size() for p in model.parameters()) / 1e6
-    return {"params": count_params(model), "layers": len(stack),
-            "params_per_layer": count_params(model) / max(len(stack), 1),
+    params = sum(p.numel() for p in model.parameters())
+    return {"params": params, "layers": len(stack),
+            "params_per_layer": params / max(len(stack), 1),
+            "trainable": count_params(model),
             "size_mb": round(size_mb, 2)}
 
 

@@ -161,3 +161,40 @@ def test_skip_existing_reruns_when_the_config_changed(tmp_path):
     run_experiment.run(changed)
     stored = json.loads((tmp_path / cfg.name() / "config.json").read_text())
     assert stored["finetune_lr"] == 1e-3
+
+
+def test_footprint_counts_all_params_not_just_trainable():
+    # BitFit freezes almost everything: trainable-only accounting made the
+    # control rows report 'params saved ~100%' in the nightly table
+    model, _ = tiny_model()
+    for p in model.parameters():
+        p.requires_grad_(False)
+    fp = footprint(model)
+    assert fp["params"] == sum(p.numel() for p in model.parameters()) > 0
+    assert fp["trainable"] == 0
+
+
+def test_distillation_keeps_recovery_near_the_base():
+    import copy
+
+    model, tok = tiny_model()
+    texts = load_corpus(CORPUS)
+    teacher = copy.deepcopy(model)
+    clone = copy.deepcopy(model)
+    before = [p.detach().clone() for p in clone.parameters()]
+
+    def drift(m):
+        return sum((p - b).abs().sum().item()
+                   for p, b in zip(m.parameters(), before))
+
+    rep_plain = finetune(model, tok, texts, steps=5, lr=1e-2,
+                         max_length=32, seed=0)
+    rep_dist = finetune(clone, tok, texts, steps=5, lr=1e-2,
+                        max_length=32, seed=0, teacher=teacher,
+                        distill_lambda=5.0)
+
+    # same data order and init: the KL term must keep the student closer
+    assert drift(clone) < drift(model)
+    assert rep_dist["mean_kl"] is not None and rep_dist["distill_lambda"] == 5.0
+    assert rep_dist["mean_kl"] > 0
+    assert rep_plain["mean_kl"] is None

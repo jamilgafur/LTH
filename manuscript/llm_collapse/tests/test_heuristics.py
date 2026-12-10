@@ -138,6 +138,48 @@ def test_acceptance_gate_gates_and_bounds_dose():
     assert sum(s["span"][1] - s["span"][0] + 1 for s in ok) <= 3
 
 
+def test_activation_stats_survive_outlier_channels():
+    # a 1e20-magnitude activation is finite in fp32 but its second moment
+    # (~1e40) is not: un-upcast var() returned `inf` and poisoned the whole
+    # pythia profile in the nightly run
+    model = GainLM([1e10, 1e10])  # layer outputs ~1e10 and ~1e20
+    stats = layer_activation_stats(model, ByteTokenizer(), ["ab cd ef"],
+                                   max_length=8)
+    assert all(v == v and abs(v) != float("inf") for v in stats["var"])
+    assert all(v > 0 for v in stats["var"])
+
+
+def test_heuristics_calibration_is_capped_but_recovery_is_not(tmp_path, monkeypatch):
+    # scoring passes are O(corpus x spans) forwards: the nightly run died
+    # feeding all 23k corpus paragraphs to them. Calibration must be capped
+    # while recovery training keeps the FULL corpus (a capped recovery is
+    # memorization again).
+    seen = {}
+    real_a, real_f = run_experiment.analyze_spans, run_experiment.finetune
+
+    def spy_a(model, tokenizer, texts, *a, **k):
+        seen["calib"] = len(texts)
+        return real_a(model, tokenizer, texts, *a, **k)
+
+    def spy_f(model, tokenizer, texts, *a, **k):
+        seen["train"] = len(texts)
+        return real_f(model, tokenizer, texts, *a, **k)
+
+    monkeypatch.setattr(run_experiment, "analyze_spans", spy_a)
+    monkeypatch.setattr(run_experiment, "finetune", spy_f)
+
+    big = tmp_path / "big.txt"
+    big.write_text("\n".join(f"line {i} word word word word" for i in range(500)))
+    cfg = RunConfig(model="toy-lm", span_policy="variance", variance_tol=0.25,
+                    budget_frac=1.0, finetune_steps=1, max_length=32,
+                    eval_windows=2, max_new_tokens=2, device="cpu",
+                    out_dir=str(tmp_path / "runs"), corpus=str(big),
+                    eval_source=f"local:{big}", bench_tasks="")
+    run_experiment.run(cfg)
+    assert seen["calib"] <= 64
+    assert seen["train"] == 500
+
+
 def test_collapse_all_identified_spans_before_retraining(tmp_path, monkeypatch):
     captured = {}
     real = run_experiment.collapse_only

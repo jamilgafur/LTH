@@ -8,6 +8,7 @@
 #   runs/<name>/report.json    all metrics before/after the collapse
 #   runs/<name>/config.json    the exact configuration
 import argparse
+import copy
 import importlib
 import json
 import random
@@ -98,6 +99,8 @@ def parse_args() -> RunConfig:
     p.add_argument("--finetune-steps", type=int, default=defaults.finetune_steps,
                    help="post-collapse retraining steps for recovery")
     p.add_argument("--finetune-lr", type=float, default=defaults.finetune_lr)
+    p.add_argument("--distill-lambda", type=float, default=defaults.distill_lambda,
+                   help="recovery loss = CE + lambda*KL(pre-collapse model || student)")
     p.add_argument("--finetune-trainable", default=defaults.finetune_trainable,
                    help="comma list of param-name substrings to train during "
                         "recovery (e.g. 'norm,bias'); default: everything")
@@ -155,7 +158,11 @@ def run(cfg: RunConfig) -> dict:
     model, tokenizer, load_report = load_model(cfg.model, cfg.device, cfg.dtype,
                                                seed=cfg.seed)
     texts = load_corpus(cfg.corpus)
-    calib_texts = texts
+    # heuristics calibration is capped: their scoring passes are
+    # O(corpus x spans) forwards and the nightly run died inside them when
+    # the corpus became 23k paragraphs. Recovery training uses `texts`
+    # uncapped -- capping that would be memorization again.
+    calib_texts = texts[:64]
     # held-out evaluation: never the recovery corpus (see eval_benchmarks.py)
     eval_texts, eval_meta = load_heldout_texts(
         cfg.eval_source, cfg.eval_windows, cfg.eval_max_length, fallback=cfg.corpus)
@@ -198,7 +205,7 @@ def run(cfg: RunConfig) -> dict:
             model.load_state_dict(state["model"])
             print("[resume] pretrain already done -- loaded its weight snapshot")
         else:
-            metrics["pretrain"] = finetune(model, tokenizer, calib_texts, cfg.pretrain_steps,
+            metrics["pretrain"] = finetune(model, tokenizer, texts, cfg.pretrain_steps,
                                            cfg.finetune_lr, cfg.max_length, cfg.seed,
                                            log_fn=wandb_utils.step_logger(wb, "pretrain/loss"),
                                            ckpt_path=pretrain_ckpt)
@@ -291,6 +298,11 @@ def run(cfg: RunConfig) -> dict:
     # 3. collapse ALL identified spans into one layer each, in a single pass
     #    (Transfer study: the whole compression set goes before retraining).
     #    --collapse-mode drop removes the spans outright instead (baseline).
+    #    The distillation teacher is snapshotted NOW: after the merge the
+    #    pre-collapse weights no longer exist anywhere.
+    teacher = None
+    if cfg.finetune_steps > 0 and cfg.distill_lambda > 0:
+        teacher = copy.deepcopy(model)
     if cfg.span_policy == "none":
         reports, merge_desc = [], "control"
     elif cfg.collapse_mode == "drop":
@@ -331,13 +343,15 @@ def run(cfg: RunConfig) -> dict:
         if "collapsed" in metrics:
             print("[resume] recovery training + collapsed eval already done")
         else:
-            metrics["finetune"] = finetune(model, tokenizer, calib_texts,
+            metrics["finetune"] = finetune(model, tokenizer, texts,
                                            cfg.finetune_steps, cfg.finetune_lr,
                                            cfg.max_length, cfg.seed,
                                            log_fn=wandb_utils.step_logger(wb, "finetune/loss"),
                                            trainable=(cfg.finetune_trainable.split(",")
                                                       if cfg.finetune_trainable else None),
-                                           ckpt_path=finetune_ckpt)
+                                           ckpt_path=finetune_ckpt,
+                                           teacher=teacher,
+                                           distill_lambda=cfg.distill_lambda)
             print(f"[finetune] {metrics['finetune']}")
             checkpoint()
 

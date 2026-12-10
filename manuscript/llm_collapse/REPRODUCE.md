@@ -62,9 +62,10 @@ zero-shot accuracy (`eval_benchmarks.py`), never the recovery corpus.
 | `random:mean` | random-span baseline |
 | `variance:replacement` | ours + cheap replacement layer (`replacements.CheapLayer`) |
 
-All arms share one recovery budget (`--finetune-steps`) and one recovery
+All arms share one recovery budget (`--finetune-steps`), one recovery
 corpus (`--corpus wikitext2` = WikiText-2 **train**; the eval is the *test*
-split, so eval never sees recovery text).
+split, so eval never sees recovery text), and one recipe (AdamW 2e-5 + grad
+clip + `--distill-lambda 1.0` distillation from the pre-collapse model).
 
 ## 3. Reproducing one artifact
 

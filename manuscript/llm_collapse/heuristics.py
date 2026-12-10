@@ -35,8 +35,10 @@ def layer_activation_stats(model, tokenizer, texts: Sequence[str],
     def make_hook(i):
         def hook(module, inp, out):
             y = out[0] if isinstance(out, tuple) else out
-            vars_[i] += y.var(dim=(0, 1)).mean().item()
-            means_[i] += y.mean().item()
+            # float64 accumulator: outlier channels (~1e19) overflow fp32's
+            # second moment and poisoned a whole profile with `inf`
+            vars_[i] += y.to(torch.float64).var(dim=(0, 1)).mean().item()
+            means_[i] += y.to(torch.float64).mean().item()
             counts[i] += 1
         return hook
 

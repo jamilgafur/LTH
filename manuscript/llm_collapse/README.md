@@ -140,7 +140,15 @@ comes from `--corpus`: `wikitext2` (the sweep's default) is the WikiText-2
 **train** split (~23k paragraphs) — the held-out eval uses the *test* split,
 so the two never share text. `data/corpus.txt` is a 40-line fixture for the
 test suite; recovery training on it measures memorization. Training runs
-in **fp32** (fp16 AdamW diverges). On models where full-parameter AdamW runs
+in **fp32** (fp16 AdamW diverges) with AdamW at `--finetune-lr 2e-5` and
+gradient clipping — a short high-LR run destroys pretrained knowledge (the
+control arm lost 8× held-out ppl to recovery training alone).
+
+Recovery is **distilled** (Minitron-style): the loss is
+`CE + --distill-lambda · KL(pre-collapse model ‖ student)` (default 1.0; the
+teacher is snapshotted before the merge, `--distill-lambda 0` disables it).
+This keeps recovery near the base distribution instead of fitting away its
+knowledge. On models where full-parameter AdamW runs
 out of memory, train only norms+biases (BitFit):
 
 ```bash
