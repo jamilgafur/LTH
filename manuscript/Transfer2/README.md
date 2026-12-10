@@ -27,7 +27,7 @@ Per processed `final_JF_Control.pt` ("before") checkpoint:
 |---|---|---|
 | `original` | control after continued fine-tuning | `final_JF_Control_Continuted.pt`, same universe |
 | `collapsed` | variance/change/CKA-selected collapsed model | `final_JF_Dynamic_Region_All_Combined_whole.pt`, per-directory fallback `final_JF_Set_0_whole.pt` (whole-model pickle; a loud `FileNotFoundError` names the fix if absent) |
-| `unstructured` | True IMP: iterative magnitude pruning with nested masks, rewound each round to the pre-training baseline | each round retrains `--imp-epochs` epochs from `model_before` with the current mask, then prunes the smallest-magnitude `--imp-round-frac` of the surviving weights (sparsity ladder 0.20, 0.36, 0.49, ...); rounds persist as `{stem}_r{XX}_ep{N}.pt` (mask + metadata, reused only on an exact match) until accuracy collapses; the deepest surviving round is the model measured and every row also flags `best` (deepest round with the highest accuracy). Old param-matched artifacts are evaluated once each as `source=legacy` curve points (never chosen/best), and `equal_budget` post-hoc flags the round nearest the collapse's parameter reduction |
+| `unstructured` | True IMP: iterative magnitude pruning with nested masks, rewound each round to the pre-training baseline | each round retrains `--imp-epochs` epochs from `model_before` with the current mask, then prunes the smallest-magnitude `--imp-round-frac` of the surviving weights (sparsity ladder 0.20, 0.36, 0.49, ...); rounds persist as `{stem}_r{XX}_ep{N}.pt` (mask + metadata, reused only on an exact match) until accuracy collapses or the `--imp-max-rounds` cap is hit; the deepest surviving round is the model measured and every row also flags `best` (deepest round with the highest accuracy). Old param-matched artifacts are evaluated once each as `source=legacy` curve points (never chosen/best), and `equal_budget` post-hoc flags the round nearest the collapse's parameter reduction |
 | `structural` | L1 filter pruning at param-matched sparsity (torch-pruning DepGraph) | trained on the fly if `final_JF_Structural_L1_post{N}.pt` absent; skipped cleanly (columns `None`) if `torch-pruning` is not installed. Both trainers checkpoint per epoch to `*_resume_ckpt.pt` (atomic writes) and resume interrupted runs instead of retraining |
 
 ## CLI Reference (`main.py`)
@@ -46,6 +46,7 @@ Per processed `final_JF_Control.pt` ("before") checkpoint:
 | `--imp-epochs` | `150` | Retraining epochs per IMP round (independent of `--post`; per-epoch resume checkpoints, so a kill costs at most one epoch) |
 | `--imp-round-frac` | `0.20` | Fraction of the surviving weights pruned at the end of each IMP round (sparsity ladder 0.20, 0.36, 0.49, ...) |
 | `--imp-collapse-drop` | `0.05` | Test-accuracy drop (fraction, `0.05` = 5pp) below the best round that counts as IMP collapse; the deepest round above it is the lottery ticket measured downstream |
+| `--imp-max-rounds` | `20` | Hard cap on IMP rounds per sweep (`0` disables). Flat-accuracy sweeps are otherwise only stopped by the sparsity ladder running out; also env `IMP_MAX_ROUNDS` via `run_postprocess.sh` |
 
 ## Checkpoint Discovery & Matching
 

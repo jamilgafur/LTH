@@ -279,6 +279,7 @@ def process_checkpoint(model_before_path, checkpoints, args, device, quant=False
         collapse_drop=args.imp_collapse_drop,
         on_rows=_record_sweep_rows if not quant else None,
         legacy_artifacts=_legacy,
+        max_rounds=args.imp_max_rounds,
     )
     unstructured_pruning_model.to("cpu")
     torch.cuda.empty_cache()
@@ -723,6 +724,10 @@ def main():
                         help="Test-accuracy drop below the best round that counts as "
                              "IMP collapse (fraction: 0.05 = 5pp). The deepest round above it is "
                              "the lottery ticket measured downstream (default: 0.05).")
+    parser.add_argument("--imp-max-rounds", type=int, default=20,
+                        help="Hard cap on IMP rounds per sweep (default: 20; 0 disables). "
+                             "Stops flat-accuracy sweeps that the 5pp collapse rule cannot "
+                             "stop until the sparsity ladder runs out.")
     args = parser.parse_args()
 
     total_start_time = time.time()

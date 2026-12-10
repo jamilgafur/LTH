@@ -69,7 +69,8 @@ fi
 OUTPUT_FILE="postprocess_${MODEL}_${DATASET}_pre${PRETRAIN}_ep${EPOCHS}_quant${QUANT}.log"
 
 # --- Run the Python script (single epoch config per job; --pre/--post filter discovery) ---
-echo "Executing: ~/env/lth_env/bin/python main.py --model $MODEL --dataset $DATASET --pre $PRETRAIN --post $EPOCHS --reps $REPS $QUANT_FLAG $CORRUPT_FLAG"
+IMP_MAX_ROUNDS="${IMP_MAX_ROUNDS:-20}"
+echo "Executing: ~/env/lth_env/bin/python main.py --model $MODEL --dataset $DATASET --pre $PRETRAIN --post $EPOCHS --reps $REPS --imp-max-rounds $IMP_MAX_ROUNDS $QUANT_FLAG $CORRUPT_FLAG"
 
 time ~/env/lth_env/bin/python main.py \
     --model "$MODEL" \
@@ -77,6 +78,7 @@ time ~/env/lth_env/bin/python main.py \
     --pre "$PRETRAIN" \
     --post "$EPOCHS" \
     --reps "$REPS" \
+    --imp-max-rounds "$IMP_MAX_ROUNDS" \
     --analysis "$ANALYSIS" \
     $QUANT_FLAG $CORRUPT_FLAG > "$OUTPUT_FILE" 2>&1
 

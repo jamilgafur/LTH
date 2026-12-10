@@ -603,16 +603,18 @@ def nearest_equal_budget(rows, target_sparsity):
 def run_imp_lottery(model_before, train_loader, test_loader, device, epochs,
                     checkpoint_dir, ckpt_stem, round_frac=0.20,
                     power_interval=1, collapse_drop=0.05, on_rows=None,
-                    legacy_artifacts=()):
+                    legacy_artifacts=(), max_rounds=None):
     """True IMP sweep, independent of the collapse arm: each round rewinds to
     `model_before`, retrains `epochs` epochs with the current mask, then prunes
     the smallest-magnitude `round_frac` of the SURVIVING weights (sparsity ladder
     1-(1-round_frac)^k: 0.20, 0.36, 0.49, ...). Masks are strictly nested.
 
     The sweep stops when a round's test accuracy falls more than `collapse_drop`
-    below the best round seen (fraction: 0.05 = 5pp), or the model is degenerate
-    (single-class). Rounds persist as `{ckpt_stem}_r{XX}_ep{epochs}.pt`, reused
-    only on an exact (mask, sparsity, epochs) metadata match.
+    below the best round seen (fraction: 0.05 = 5pp), the model is degenerate
+    (single-class), or `max_rounds` rounds are done (None/0 = no cap; flat curves
+    would otherwise run until the ladder runs out). Rounds persist as
+    `{ckpt_stem}_r{XX}_ep{epochs}.pt`, reused only on an exact (mask, sparsity,
+    epochs) metadata match.
 
     `legacy_artifacts`: paths to previously trained models (other recipes) — each
     gets one cheap test read and lands in `rows` as `source='legacy'`, excluded
@@ -656,7 +658,11 @@ def run_imp_lottery(model_before, train_loader, test_loader, device, epochs,
     ticket_model, ticket_sparsity = None, None
     mask, prev_model = None, model_before
     round_idx = 0
+    max_rounds = int(max_rounds) if max_rounds else None
     while True:
+        if max_rounds is not None and round_idx >= max_rounds:
+            print(f"[INFO] IMP sweep hit the round cap ({max_rounds} rounds) — stopping.")
+            break
         round_idx += 1
         mask, sparsity = magnitude_prune_mask(prev_model, mask, round_frac)
         if not mask:  # nothing left to prune — don't train an empty model

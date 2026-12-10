@@ -23,6 +23,10 @@ CORRUPTIONS_DIR="${CORRUPTIONS_DIR:-}"
 # e.g. QUANT_master=False ./run_postprocess.sh
 QUANT_master="${QUANT_master:-True}"
 
+# IMP sweep round cap per config (0 disables). Bounds flat-accuracy sweeps
+# that the 5pp collapse rule cannot stop. e.g. IMP_MAX_ROUNDS=15 ./run_postprocess.sh
+IMP_MAX_ROUNDS="${IMP_MAX_ROUNDS:-20}"
+
 echo "=== Submitting CKA Post-Processing Jobs ==="
 
 # Epoch configs as "EPOCHS PRETRAIN" pairs (matches temp1/temp2 arg order)
@@ -97,7 +101,7 @@ PY
             else
                 QUANT_FLAG="False"
             fi
-            command="qsub -q all.q -l ngpus=1 -v MODEL=\"$model\",DATASET=\"$dataset\",EPOCHS=\"$EPOCHS\",PRETRAIN=\"$PRETRAIN\",REPS=\"$REPS\",CORRUPTIONS_DIR=\"$CORRUPTIONS_DIR\",QUANT=\"$QUANT_FLAG\" submit_postprocess.pbs"
+            command="qsub -q all.q -l ngpus=1 -v MODEL=\"$model\",DATASET=\"$dataset\",EPOCHS=\"$EPOCHS\",PRETRAIN=\"$PRETRAIN\",REPS=\"$REPS\",CORRUPTIONS_DIR=\"$CORRUPTIONS_DIR\",QUANT=\"$QUANT_FLAG\",IMP_MAX_ROUNDS=\"$IMP_MAX_ROUNDS\" submit_postprocess.pbs"
 
             echo "Executing: $command"
             eval "$command"

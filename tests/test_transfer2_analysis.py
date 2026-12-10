@@ -462,6 +462,20 @@ def test_imp_legacy_rows_never_win(monkeypatch, tmp_path):
     assert ticket_sparsity == pytest.approx(0.2)
 
 
+def test_imp_sweep_respects_round_cap(monkeypatch, tmp_path):
+    # Flat accuracy never collapses, so only the cap can stop the sweep:
+    # exactly max_rounds rounds train even though more are scripted.
+    trained, _ = _fake_imp_sweep(monkeypatch, [0.5, 0.5, 0.5], [0.2, 0.36, 0.488])
+    _, ticket_sparsity, rows = u2.run_imp_lottery(
+        model_before=nn.Linear(1, 1), train_loader=None, test_loader=None,
+        device=torch.device("cpu"), epochs=1, checkpoint_dir=str(tmp_path),
+        ckpt_stem="imp", round_frac=0.2, collapse_drop=0.05, max_rounds=2)
+    assert trained == pytest.approx([0.2, 0.36])
+    assert len(rows) == 2
+    assert ticket_sparsity == pytest.approx(0.36)  # deepest survivor is the ticket
+    assert rows[-1]["chosen"]
+
+
 def test_nearest_equal_budget_level():
     rows = [{"sparsity": 0.2, "acc_test": 0.5}, {"sparsity": 0.36, "acc_test": 0.6},
             {"sparsity": 0.488, "acc_test": 0.55}]
