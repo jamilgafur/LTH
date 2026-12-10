@@ -4,18 +4,26 @@ Perplexity is measured on the **held-out** evaluation corpus after recovery trai
 
 | model | arm | seeds | ppl before | ppl after | Δ ppl | Δ HS acc | params saved | size saved | fwd ms saved |
 |---|---|---|---|---|---|---|---|---|---|
-| opt-350m | control (none, ft500) | 1 | 30.76 | 255.25 | 224.50 | -10.0% | 0.0% | 0.0% | -0.4% |
-| opt-350m | mean (random, ft500) | 1 | 30.76 | 265.80 | 235.04 | -8.0% | 3.8% | 3.8% | -1.0% |
-| opt-350m | mean (relevance, ft500) | 1 | 30.76 | 244.33 | 213.58 | -11.0% | 3.8% | 3.8% | -6.0% |
+| opt-350m | control (none, ft500) | 1 | 30.76 | 32.29 | 1.53 | +1.0% | 0.0% | 0.0% | 20.9% |
+| opt-350m | drop (variance, ft500) | 1 | 30.76 | 48.66 | 17.91 | -1.0% | 22.8% | 22.8% | 23.9% |
+| opt-350m | mean (random, ft500) | 1 | 30.76 | 35.98 | 5.22 | -2.0% | 3.8% | 3.8% | 0.4% |
+| opt-350m | mean (relevance, ft500) | 1 | 30.76 | 34.58 | 3.83 | +0.0% | 3.8% | 3.8% | -0.2% |
 | opt-350m | mean (tiling, ft500) | 1 | 30.76 | 756.34 | 725.59 | -22.0% | 45.6% | 45.6% | 45.1% |
-| pythia-410m | control (none, ft500) | 1 | 21.48 | 377.68 | 356.21 | -21.0% | 0.0% | 0.0% | 9.0% |
-| pythia-410m | mean (random, ft500) | 1 | 21.48 | 319.52 | 298.04 | -19.0% | 3.1% | 3.1% | 6.4% |
-| pythia-410m | mean (relevance, ft500) | 1 | 21.48 | 367.18 | 345.70 | -19.0% | 3.1% | 3.1% | 2.2% |
-| pythia-410m | mean (tiling, ft500) | 1 | 21.48 | 1725.40 | 1703.92 | -22.0% | 37.3% | 37.3% | 47.6% |
-| tinyllama-1.1b | control (none, ft500) | 2 | 10.80 | 10.43±0.01 | -0.38±0.01 | -1.5%±0.7% | 100.0% | 0.0% | -0.8%±0.4% |
-| tinyllama-1.1b | mean (random, ft500) | 1 | 10.80 | 85.38 | 74.58 | -25.0% | 4.0% | 4.0% | 2.0% |
-| tinyllama-1.1b | mean (relevance, ft500) | 1 | 10.80 | 2667.84 | 2657.03 | -34.0% | 4.0% | 4.0% | 3.5% |
-| tinyllama-1.1b | mean (tiling, ft500) | 1 | 10.80 | 1870.42 | 1859.62 | -32.0% | 44.0% | 44.0% | 45.6% |
+| opt-350m | mean (variance, ft500) | 1 | 30.76 | 46.86 | 16.11 | -4.0% | 15.2% | 15.2% | 15.1% |
+| opt-350m | replacement:replacements.CheapLayer (variance, ft500) | 1 | 30.76 | 64.20 | 33.44 | -4.0% | 22.2% | 22.2% | 22.5% |
+| pythia-410m | control (none, ft500) | 1 | 21.48 | 29.07 | 7.59 | +2.0% | 0.0% | 0.0% | 4.6% |
+| pythia-410m | drop (variance, ft500) | 1 | 21.48 | 43.23 | 21.75 | -4.0% | 15.5% | 15.5% | 16.8% |
+| pythia-410m | mean (random, ft500) | 1 | 21.48 | 33.26 | 11.78 | -6.0% | 3.1% | 3.1% | 5.1% |
+| pythia-410m | mean (relevance, ft500) | 1 | 21.48 | 31.64 | 10.16 | -2.0% | 3.1% | 3.1% | 2.8% |
+| pythia-410m | mean (tiling, ft500) | 1 | 21.48 | 496.32 | 474.84 | -23.0% | 37.3% | 37.3% | 46.2% |
+| pythia-410m | mean (variance, ft500) | 1 | 21.48 | 41.52 | 20.04 | -4.0% | 9.3% | 9.3% | 10.1% |
+| pythia-410m | replacement:replacements.CheapLayer (variance, ft500) | 1 | 21.48 | 61.84 | 40.36 | -8.0% | 15.0% | 15.0% | 17.4% |
+| tinyllama-1.1b | control (none, ft500) | 4 | 10.80±0.00 | 10.60±0.20 | -0.20±0.20 | -0.5%±0.6% | 50.0%±57.7% | 0.0% | -2.8%±5.9% |
+| tinyllama-1.1b | drop (variance, ft500) | 1 | 10.80 | 20.06 | 9.26 | -17.0% | 20.0% | 20.0% | 20.4% |
+| tinyllama-1.1b | mean (random, ft500) | 1 | 10.80 | 18.25 | 7.45 | -9.0% | 4.0% | 4.0% | 2.6% |
+| tinyllama-1.1b | mean (relevance, ft500) | 1 | 10.80 | 14.71 | 3.91 | -14.0% | 4.0% | 4.0% | 17.6% |
+| tinyllama-1.1b | mean (tiling, ft500) | 1 | 10.80 | 426.50 | 415.70 | -37.0% | 44.0% | 44.0% | 45.5% |
+| tinyllama-1.1b | mean (variance, ft500) | 2 | 10.80±0.00 | 28.93±0.07 | 18.12±0.07 | -18.0% | 12.0% | 12.0% | 14.6%±0.5% |
 
 ## Example outputs
 
@@ -27,13 +35,17 @@ Same prompt through the model before and after compression + recovery training.
 - **before:** </s>= Valkyria Chronicles III =
 
 The game is a sequel to the original Valkyria Chronicles, and it is a sequel to the original Valkyria Chronicles. The game is a
-- **after:** </s>= Valkyria Chronicles III = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+- **after:** </s>= Valkyria Chronicles III =
+
+= = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
 
 **prompt:** `Senjō no Valkyria 3 : Unrecorded Chronic`
 - **before:** </s>Senjō no Valkyria 3 : Unrecorded Chronic
 
 Senjō no Valkyria 3 : Unrecorded Chronic is a Japanese video game developed by Koei Tecmo and published by Koei
-- **after:** </s>Senjō no Valkyria 3 : Unrecorded Chronic " " , " " " " " " " " " " " " " " " " " " " " " " " " " " " " "
+- **after:** </s>Senjō no Valkyria 3 : Unrecorded Chronic
+
+The first game in the series, Senjō no Valkyria 3 : Unrecorded Chronic, was released on the PlayStation 3 on November 17,
 
 ### opt-350m -- opt-350m_random_width2_mean_ft500_ev256
 
@@ -41,13 +53,17 @@ Senjō no Valkyria 3 : Unrecorded Chronic is a Japanese video game developed by 
 - **before:** </s>= Valkyria Chronicles III =
 
 The game is a sequel to the original Valkyria Chronicles, and it is a sequel to the original Valkyria Chronicles. The game is a
-- **after:** </s>= Valkyria Chronicles III = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+- **after:** </s>= Valkyria Chronicles III =
+
+= Valkyria Chronicles III = Valkyria Chronicles III = Valkyria Chronicles III = Valkyria Chronicles III = Valkyria Chronicles III
 
 **prompt:** `Senjō no Valkyria 3 : Unrecorded Chronic`
 - **before:** </s>Senjō no Valkyria 3 : Unrecorded Chronic
 
 Senjō no Valkyria 3 : Unrecorded Chronic is a Japanese video game developed by Koei Tecmo and published by Koei
-- **after:** </s>Senjō no Valkyria 3 : Unrecorded Chronic ( 2013 ) ) , and the most powerful ( most powerful ) ( most powerful ) ( most powerful ) ( most powerful ) ( most powerful ) ( most powerful
+- **after:** </s>Senjō no Valkyria 3 : Unrecorded Chronicler
+
+Senjō no Valkyria 3: Unrecorded Chronicler is a Japanese manga series written by Shigeru Miyamoto and published by Sh
 
 ### opt-350m -- opt-350m_relevance_width2_mean_ft500_ev256
 
@@ -61,7 +77,13 @@ The game is a sequel to the original Valkyria Chronicles, and it is a sequel to 
 - **before:** </s>Senjō no Valkyria 3 : Unrecorded Chronic
 
 Senjō no Valkyria 3 : Unrecorded Chronic is a Japanese video game developed by Koei Tecmo and published by Koei
-- **after:** </s>Senjō no Valkyria 3 : Unrecorded Chronic " The " The " The " The " The " The " The " The " The " The " The " The " The " The " The " The
+- **after:** </s>Senjō no Valkyria 3 : Unrecorded Chronic
+
+Senjō no Valkyria 3 : Unrecorded Chronic
+
+Senjō no Valkyria 3 : Unrecorded Chronic
+
+Senj
 
 ### opt-350m -- opt-350m_tiling_width2_mean_ft500_ev256
 
@@ -77,53 +99,280 @@ The game is a sequel to the original Valkyria Chronicles, and it is a sequel to 
 Senjō no Valkyria 3 : Unrecorded Chronic is a Japanese video game developed by Koei Tecmo and published by Koei
 - **after:** </s>Senjō no Valkyria 3 : Unrecorded Chronic " ( " ) , and the " . The " The " ( " " " " " " . " The " " " " . " The " "
 
+### opt-350m -- opt-350m_variance_tol0.25_drop_ft500_ev256
+
+**prompt:** `= Valkyria Chronicles III =`
+- **before:** </s>= Valkyria Chronicles III =
+
+The game is a sequel to the original Valkyria Chronicles, and it is a sequel to the original Valkyria Chronicles. The game is a
+- **after:** </s>= Valkyria Chronicles III = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+
+**prompt:** `Senjō no Valkyria 3 : Unrecorded Chronic`
+- **before:** </s>Senjō no Valkyria 3 : Unrecorded Chronic
+
+Senjō no Valkyria 3 : Unrecorded Chronic is a Japanese video game developed by Koei Tecmo and published by Koei
+- **after:** </s>Senjō no Valkyria 3 : Unrecorded Chronicly
+
+The first time I saw the game, I was really excited for it. I thought it was going to be a great game, but I was
+
+### opt-350m -- opt-350m_variance_tol0.25_mean_CheapLayer_ft500_ev256
+
+**prompt:** `= Valkyria Chronicles III =`
+- **before:** </s>= Valkyria Chronicles III =
+
+The game is a sequel to the original Valkyria Chronicles, and it is a sequel to the original Valkyria Chronicles. The game is a
+- **after:** </s>= Valkyria Chronicles III = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+
+**prompt:** `Senjō no Valkyria 3 : Unrecorded Chronic`
+- **before:** </s>Senjō no Valkyria 3 : Unrecorded Chronic
+
+Senjō no Valkyria 3 : Unrecorded Chronic is a Japanese video game developed by Koei Tecmo and published by Koei
+- **after:** </s>Senjō no Valkyria 3 : Unrecorded Chronic
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+### opt-350m -- opt-350m_variance_tol0.25_mean_ft500_ev256
+
+**prompt:** `= Valkyria Chronicles III =`
+- **before:** </s>= Valkyria Chronicles III =
+
+The game is a sequel to the original Valkyria Chronicles, and it is a sequel to the original Valkyria Chronicles. The game is a
+- **after:** </s>= Valkyria Chronicles III = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+
+**prompt:** `Senjō no Valkyria 3 : Unrecorded Chronic`
+- **before:** </s>Senjō no Valkyria 3 : Unrecorded Chronic
+
+Senjō no Valkyria 3 : Unrecorded Chronic is a Japanese video game developed by Koei Tecmo and published by Koei
+- **after:** </s>Senjō no Valkyria 3 : Unrecorded Chronicly
+
+The first game in the series was released in Japan in 1996. It was the first game in the series to feature a voice-pacing system
+
 ### pythia-410m -- pythia-410m_none_control_mean_ft500_ev256
 
 **prompt:** `= Valkyria Chronicles III =`
 - **before:** = Valkyria Chronicles III = Valkyria Chronicles IV = Valkyria Chronicles V = Valkyria Chronicles VI = Valkyria Chronicles VII =
-- **after:** = Valkyria Chronicles III = = = = = = = = = = = = = = = = = Vail ( Vail ) and Vail ) = A ( Vail )
+- **after:** = Valkyria Chronicles III = Valkyria Chronicles III
+
+Valkyria Chronicles III
+
+Valkyria Chronicles III
+
+Valkyria Chronic
 
 **prompt:** `Senjō no Valkyria 3 : Unrecorded Chronic`
 - **before:** Senjō no Valkyria 3 : Unrecorded Chronicles
 
 The Unrecorded Chronicles is a Japanese manga series written and illustrated by Takeshi Obata. It was serialized in the magazine Shogak
-- **after:** Senjō no Valkyria 3 : Unrecorded Chronic ( 2013 ) ) . ( 2013 ) ) . ( 2013 ) . ( 2013 ) . ( 2013 ) . ( 2013 ) . ( 2013 ) . ( 2013
+- **after:** Senjō no Valkyria 3 : Unrecorded Chronicles
+
+The game was released on the same day as the game's release date, and was released on the same day as the game's release date,
 
 ### pythia-410m -- pythia-410m_random_width2_mean_ft500_ev256
 
 **prompt:** `= Valkyria Chronicles III =`
 - **before:** = Valkyria Chronicles III = Valkyria Chronicles IV = Valkyria Chronicles V = Valkyria Chronicles VI = Valkyria Chronicles VII =
-- **after:** = Valkyria Chronicles III = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+- **after:** = Valkyria Chronicles III = The Battle of the Trees
+
+The Battle of the Trees (Tales of the Battle of the Trees)
+
+The Battle of the T
 
 **prompt:** `Senjō no Valkyria 3 : Unrecorded Chronic`
 - **before:** Senjō no Valkyria 3 : Unrecorded Chronicles
 
 The Unrecorded Chronicles is a Japanese manga series written and illustrated by Takeshi Obata. It was serialized in the magazine Shogak
-- **after:** Senjō no Valkyria 3 : Unrecorded Chronicles , and the " " " , " " " , " " , " " " , " " " , " " " , " " " , "
+- **after:** Senjō no Valkyria 3 : Unrecorded Chronicles of the Kingdom of the Three Sisters (Kōsō no Valkyria 3 : Unrecorded Chronicles of the Kingdom of the Three Sisters (
 
 ### pythia-410m -- pythia-410m_relevance_width2_mean_ft500_ev256
 
 **prompt:** `= Valkyria Chronicles III =`
 - **before:** = Valkyria Chronicles III = Valkyria Chronicles IV = Valkyria Chronicles V = Valkyria Chronicles VI = Valkyria Chronicles VII =
-- **after:** = Valkyria Chronicles III = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+- **after:** = Valkyria Chronicles III = Valkyria Chronicles III
+
+Valkyria Chronicles III
+
+Valkyria Chronicles III
+
+Valkyria Chronic
 
 **prompt:** `Senjō no Valkyria 3 : Unrecorded Chronic`
 - **before:** Senjō no Valkyria 3 : Unrecorded Chronicles
 
 The Unrecorded Chronicles is a Japanese manga series written and illustrated by Takeshi Obata. It was serialized in the magazine Shogak
-- **after:** Senjō no Valkyria 3 : Unrecorded Chronicators , and the " " " " " " " " " " " " " " " " " " " " " " " " " " " "
+- **after:** Senjō no Valkyria 3 : Unrecorded Chronicles
+
+The game's story is a bit of a mess. The game's story is a bit of a mess. The game's story is a bit
 
 ### pythia-410m -- pythia-410m_tiling_width2_mean_ft500_ev256
 
 **prompt:** `= Valkyria Chronicles III =`
 - **before:** = Valkyria Chronicles III = Valkyria Chronicles IV = Valkyria Chronicles V = Valkyria Chronicles VI = Valkyria Chronicles VII =
-- **after:** = Valkyria Chronicles III = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+- **after:** = Valkyria Chronicles III =
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 **prompt:** `Senjō no Valkyria 3 : Unrecorded Chronic`
 - **before:** Senjō no Valkyria 3 : Unrecorded Chronicles
 
 The Unrecorded Chronicles is a Japanese manga series written and illustrated by Takeshi Obata. It was serialized in the magazine Shogak
-- **after:** Senjō no Valkyria 3 : Unrecorded Chronic and the first . The first ( the first . The first ( the first . The first ( the first . The first ( the first . The first ( the
+- **after:** Senjō no Valkyria 3 : Unrecorded Chronicist,
+ S.
+
+ S.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+### pythia-410m -- pythia-410m_variance_tol0.25_drop_ft500_ev256
+
+**prompt:** `= Valkyria Chronicles III =`
+- **before:** = Valkyria Chronicles III = Valkyria Chronicles IV = Valkyria Chronicles V = Valkyria Chronicles VI = Valkyria Chronicles VII =
+- **after:** = Valkyria Chronicles III = Valkyries = Valkyries = Valkyries = Valkyries = Valkyries = Valkyries = Valk
+
+**prompt:** `Senjō no Valkyria 3 : Unrecorded Chronic`
+- **before:** Senjō no Valkyria 3 : Unrecorded Chronicles
+
+The Unrecorded Chronicles is a Japanese manga series written and illustrated by Takeshi Obata. It was serialized in the magazine Shogak
+- **after:** Senjō no Valkyria 3 : Unrecorded Chronicles :
+
+The game is a sequel of the original game, the first game in the series, and a sequel of the original game, the first game
+
+### pythia-410m -- pythia-410m_variance_tol0.25_mean_CheapLayer_ft500_ev256
+
+**prompt:** `= Valkyria Chronicles III =`
+- **before:** = Valkyria Chronicles III = Valkyria Chronicles IV = Valkyria Chronicles V = Valkyria Chronicles VI = Valkyria Chronicles VII =
+- **after:** = Valkyria Chronicles III = Valkyria Chronicles III = Valkyria Chronicles III = Valkyria Chronicles III = Valkyria Chronicles III =
+
+**prompt:** `Senjō no Valkyria 3 : Unrecorded Chronic`
+- **before:** Senjō no Valkyria 3 : Unrecorded Chronicles
+
+The Unrecorded Chronicles is a Japanese manga series written and illustrated by Takeshi Obata. It was serialized in the magazine Shogak
+- **after:** Senjō no Valkyria 3 : Unrecorded Chronicles
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+### pythia-410m -- pythia-410m_variance_tol0.25_mean_ft500_ev256
+
+**prompt:** `= Valkyria Chronicles III =`
+- **before:** = Valkyria Chronicles III = Valkyria Chronicles IV = Valkyria Chronicles V = Valkyria Chronicles VI = Valkyria Chronicles VII =
+- **after:** = Valkyria Chronicles III = Valkyria Chronicles IV = Valkyria Chronicles IV = Valkyria Chronicles IV = Valkyria Chronicles IV =
+
+**prompt:** `Senjō no Valkyria 3 : Unrecorded Chronic`
+- **before:** Senjō no Valkyria 3 : Unrecorded Chronicles
+
+The Unrecorded Chronicles is a Japanese manga series written and illustrated by Takeshi Obata. It was serialized in the magazine Shogak
+- **after:** Senjō no Valkyria 3 : Unrecorded Chronicles (2007)
+
+The Chronicles of the Kingdom of the Kingdom of the Kingdom of the Kingdom of the Kingdom of the Kingdom of the Kingdom of the
 
 ### tinyllama-1.1b -- tinyllama-1.1b_none_control_mean_ft500_ev256
 
@@ -149,11 +398,11 @@ External links
 2010 Japanese films
 
 
-### tinyllama-1.1b -- tinyllama-1.1b_random_width2_mean_ft500_ev256
+### tinyllama-1.1b -- tinyllama-1.1b_none_control_mean_ft500_ev256_norm-bias
 
 **prompt:** `= Valkyria Chronicles III =`
 - **before:** <s> = Valkyria Chronicles III = Valkyria Chronicles 4 = Valkyria Chronicles 4: The Last Hope = Valkyria Chronicles 4: The
-- **after:** <s> = Valkyria Chronicles III = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+- **after:** <s> = Valkyria Chronicles III = Valkyria Chronicles 4 = Valkyria Chronicles 4: The Last Hope = Valkyria Chronicles 4: The
 
 **prompt:** `Senjō no Valkyria 3 : Unrecorded Chronic`
 - **before:** <s> Senjō no Valkyria 3 : Unrecorded Chronicler
@@ -162,13 +411,33 @@ External links
 
  Senjō no Valkyria 4 : The Last Stand 
  Senjō no Valky
-- **after:** <s> Senjō no Valkyria 3 : Unrecorded Chronic ( 2022 ) . 2022 . 2022 . 2022 . 2022 .
+- **after:** <s> Senjō no Valkyria 3 : Unrecorded Chronicler
+
+2019
+
+ Senjō no Valkyria 4 : The Last Stand 
+ Senjō no Valky
+
+### tinyllama-1.1b -- tinyllama-1.1b_random_width2_mean_ft500_ev256
+
+**prompt:** `= Valkyria Chronicles III =`
+- **before:** <s> = Valkyria Chronicles III = Valkyria Chronicles 4 = Valkyria Chronicles 4: The Last Hope = Valkyria Chronicles 4: The
+- **after:** <s> = Valkyria Chronicles III = Valkyria 3 = Valkyria 2 = Valkyria 2: The New Dentist = Valkyria 
+
+**prompt:** `Senjō no Valkyria 3 : Unrecorded Chronic`
+- **before:** <s> Senjō no Valkyria 3 : Unrecorded Chronicler
+
+2019
+
+ Senjō no Valkyria 4 : The Last Stand 
+ Senjō no Valky
+- **after:** <s> Senjō no Valkyria 3 : Unrecorded Chronicons of the Walking Dead ( 尚游泳のValkyria3: Unrecorded Chopicons
 
 ### tinyllama-1.1b -- tinyllama-1.1b_relevance_width2_mean_ft500_ev256
 
 **prompt:** `= Valkyria Chronicles III =`
 - **before:** <s> = Valkyria Chronicles III = Valkyria Chronicles 4 = Valkyria Chronicles 4: The Last Hope = Valkyria Chronicles 4: The
-- **after:** <s> = Valkyria Chronicles III = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+- **after:** <s> = Valkyria Chronicles III = Valkyria Chronicles III ( 2010 ) is a role-playing video game developed by the Japanese company Shibuya.
 
 **prompt:** `Senjō no Valkyria 3 : Unrecorded Chronic`
 - **before:** <s> Senjō no Valkyria 3 : Unrecorded Chronicler
@@ -177,7 +446,8 @@ External links
 
  Senjō no Valkyria 4 : The Last Stand 
  Senjō no Valky
-- **after:** <s> Senjō no Valkyria 3 : Unrecorded Chronic = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+- **after:** <s> Senjō no Valkyria 3 : Unrecorded Chronic World War ( 2019 )
+- The game is a first-person shooter set in a post-apocalyptic world where the
 
 ### tinyllama-1.1b -- tinyllama-1.1b_tiling_width2_mean_ft500_ev256
 
@@ -192,7 +462,80 @@ External links
 
  Senjō no Valkyria 4 : The Last Stand 
  Senjō no Valky
-- **after:** <s> Senjō no Valkyria 3 : Unrecorded Chronic                                
+- **after:** <s> Senjō no Valkyria 3 : Unrecorded Chronic , the first name of the temple of the temple of the temple of the temple of the temple of the temple of the temple of the temple of the temple of
 
-_3 run(s) excluded: 3 x no layers were actually collapsed._
+### tinyllama-1.1b -- tinyllama-1.1b_variance_tol0.25_drop_ft500_ev256
 
+**prompt:** `= Valkyria Chronicles III =`
+- **before:** <s> = Valkyria Chronicles III = Valkyria Chronicles 4 = Valkyria Chronicles 4: The Last Hope = Valkyria Chronicles 4: The
+- **after:** <s> = Valkyria Chronicles III = Valkyria: The Legacy Collection
+ <|assistant|>
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+
+**prompt:** `Senjō no Valkyria 3 : Unrecorded Chronic`
+- **before:** <s> Senjō no Valkyria 3 : Unrecorded Chronicler
+
+2019
+
+ Senjō no Valkyria 4 : The Last Stand 
+ Senjō no Valky
+- **after:** <s> Senjō no Valkyria 3 : Unrecorded Chronicler (2015)
+ <|assistant|>
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+
+### tinyllama-1.1b -- tinyllama-1.1b_variance_tol0.25_mean_ft500_ev256_norm-bias
+
+**prompt:** `= Valkyria Chronicles III =`
+- **before:** <s> = Valkyria Chronicles III = Valkyria Chronicles 4 = Valkyria Chronicles 4: The Last Hope = Valkyria Chronicles 4: The
+- **after:** <s> = Valkyria Chronicles III = Valkyria Chronicles III
+
+The game is a combination of turn-based and real-time strategy games. The game has a lot of strateg
+
+**prompt:** `Senjō no Valkyria 3 : Unrecorded Chronic`
+- **before:** <s> Senjō no Valkyria 3 : Unrecorded Chronicler
+
+2019
+
+ Senjō no Valkyria 4 : The Last Stand 
+ Senjō no Valky
+- **after:** <s> Senjō no Valkyria 3 : Unrecorded Chronicler
+
+Sen Senjō no Valkyria 3: The Chronicler
+
+Sen Senjō no Valkyria
+
+### tinyllama-1.1b -- tinyllama-1.1b_variance_tol0.25_mean_ft500_ev256_s43_norm-bias
+
+**prompt:** `= Valkyria Chronicles III =`
+- **before:** <s> = Valkyria Chronicles III = Valkyria Chronicles 4 = Valkyria Chronicles 4: The Last Hope = Valkyria Chronicles 4: The
+- **after:** <s> = Valkyria Chronicles III = Valkyria Chronicles III
+
+The game is a combination of turn-based and real-time strategy games. The game has a lot of strateg
+
+**prompt:** `Senjō no Valkyria 3 : Unrecorded Chronic`
+- **before:** <s> Senjō no Valkyria 3 : Unrecorded Chronicler
+
+2019
+
+ Senjō no Valkyria 4 : The Last Stand 
+ Senjō no Valky
+- **after:** <s> Senjō no Valkyria 3 : Unrecorded Chronicler
+
+Sen Senjō no Valkyria 3: The Chronicler
+
+Sen Senjō no Valkyria
