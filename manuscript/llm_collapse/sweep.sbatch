@@ -60,6 +60,7 @@ ARGS=(
   --pretrain-steps "${SWEEP_PRETRAIN_STEPS:-0}"
   --fit-steps "${SWEEP_FIT_STEPS:-300}"
   --fit-lr "${SWEEP_FIT_LR:-1e-3}"
+  --surrogate-ratio "${SWEEP_SURROGATE_RATIO:-0}"
   --tail-frac "${SWEEP_TAIL_FRAC:-0.15}"
   --finetune-steps "${SWEEP_FINETUNE_STEPS:-500}"
   --finetune-lr "${SWEEP_FINETUNE_LR:-2e-5}"

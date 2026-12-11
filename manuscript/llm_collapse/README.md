@@ -71,8 +71,9 @@ accuracy deltas, the collapsed spans, fine-tuning losses and before/after
 generations. The generations are the honest quality check. The run name
 carries the recovery budget (`_ft<steps>_ev<windows>`), so runs with
 different budgets never share a folder; algorithm changes are self-naming
-too (`_fit<steps>` = per-layer fit, `_tail<frac>` = tail-gated spans, `0`
-reproduces the historical blind-merge arm); runs of one config with different
+too (`_fit<steps>` = per-layer fit, `_tail<frac>` = tail-gated spans, `_sr<ratio>`
+= shrunken-surrogate arm, `0` reproduces the historical blind-merge arm); runs
+of one config with different
 `--seed`s get a `_s<seed>` name suffix and aggregate as mean±std in the paper
 table.
 
@@ -89,17 +90,23 @@ python compare_table.py    # -> comparison_table.md
 The scripts only **submit** to Slurm (`sweep.sbatch`); the sweep itself runs on
 the cluster and there is no local runner on purpose. See `REPRODUCE.md`.
 
-## The two arms: merge vs. replacement
+## The three arms: merge vs. surrogate vs. replacement
 
 | arm | flags | what replaces the span |
 |---|---|---|
 | **merge** (default) | `--merge mean\|middle\|first\|last` | one layer of the same class, weights averaged from the span |
+| **surrogate** | `--surrogate-ratio 0.25` | one **shrunken** copy of the model's own block per span (FFN inner width scaled by the ratio; attention untouched), fitted to the span's I/O — the Transfer-study operator for LLMs |
 | **replacement** | `--replacement replacements.CheapLayer` | a user-supplied cheap module with the same call signature (see `replacements.py`) |
 
-The replacement arm is the general user feature — "collapse `[(i, j), ...]`
-and put *this* class in its place" — and can be more aggressive than merging:
-e.g. `opt-350m` reaches 91% parameter reduction with `CheapLayer` vs. 87.5%
-with mean-merge.
+The surrogate arm is the paper's operator: it removes the span's layers and
+installs a strictly smaller one, so it saves more than merge at the same depth
+change (at 7B a `sr0.25` layer is ~40% of a full layer) while keeping the
+cross-token computation a span performs. The fit phase trains it onto the
+span's real inputs/outputs before recovery. The replacement arm is the general
+user feature — "collapse `[(i, j), ...]` and put *this* class in its place".
+`CheapLayer` remains as the historical (untrained) negative control: e.g.
+`opt-350m` reaches 91% parameter reduction with `CheapLayer` vs. 87.5% with
+mean-merge, but its generations degenerate.
 
 ## Choosing the spans
 

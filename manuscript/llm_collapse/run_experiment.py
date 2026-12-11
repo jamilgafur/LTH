@@ -30,6 +30,7 @@ from evaluate import (benchmark, best_window, footprint, generate_samples,
                       layer_relevance, perplexity)
 from eval_benchmarks import held_out_flag, load_heldout_texts, zero_shot
 from finetune import finetune, fit_collapsed
+from replacements import build_surrogate
 import wandb_utils
 from heuristics import analyze_spans, gate_spans, span_mergeable
 
@@ -106,6 +107,9 @@ def parse_args() -> RunConfig:
                         "recovery (0 = blind weight merge, historical arm)")
     p.add_argument("--fit-lr", type=float, default=defaults.fit_lr,
                    help="AdamW lr of the per-layer fit")
+    p.add_argument("--surrogate-ratio", type=float, default=defaults.surrogate_ratio,
+                   help="replace each span with one shrunken decoder layer "
+                        "(FFN width ratio, e.g. 0.25); 0 = off")
     p.add_argument("--collapse-mode", default=defaults.collapse_mode,
                    choices=["merge", "drop"],
                    help="'merge' collapses each span into one layer (ours); "
@@ -148,7 +152,12 @@ def parse_args() -> RunConfig:
     p.add_argument("--wandb-project", default="lth-llm-collapse")
     p.add_argument("--run-name", default=defaults.run_name)
     p.add_argument("--skip-existing", action="store_true")
-    return RunConfig(**vars(p.parse_args()))
+    cfg = RunConfig(**vars(p.parse_args()))
+    if cfg.surrogate_ratio and cfg.replacement:
+        raise SystemExit("--surrogate-ratio and --replacement are mutually exclusive")
+    if cfg.surrogate_ratio and cfg.collapse_mode == "drop":
+        raise SystemExit("--surrogate-ratio needs collapse-mode merge (drop installs nothing)")
+    return cfg
 
 
 def run(cfg: RunConfig) -> dict:
@@ -350,13 +359,19 @@ def run(cfg: RunConfig) -> dict:
         spans = done
         merge_desc = "drop"
     else:
-        replacement = _load_replacement(cfg.replacement) if cfg.replacement else None
+        if cfg.surrogate_ratio:
+            replacement = build_surrogate(model, cfg.surrogate_ratio)
+            merge_desc = f"surrogate{cfg.surrogate_ratio}"
+        elif cfg.replacement:
+            replacement = _load_replacement(cfg.replacement)
+            merge_desc = f"replacement:{cfg.replacement}"
+        else:
+            replacement, merge_desc = None, cfg.merge
         model = collapse_only(model=model, compression_set=spans, merge=cfg.merge,
                               replacement=replacement,
                               stack_name=cfg.stack,
                               device=str(resolve_device(cfg.device)))
         reports = getattr(model, "_collapse_reports", [])
-        merge_desc = f"replacement:{cfg.replacement}" if replacement else cfg.merge
     metrics["collapse"] = {
         "spans": [list(s) for s in spans],
         "mode": cfg.collapse_mode,

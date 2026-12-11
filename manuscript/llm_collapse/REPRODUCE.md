@@ -81,6 +81,11 @@ python run_experiment.py --model opt-350m --span-policy variance \
     --variance-tol 0.25 --merge mean --finetune-steps 500 \
     --eval-windows 256 --seed 42 --device cuda --skip-existing
 
+# the surrogate arm: one shrunken layer per collapsed span (FFN width ratio)
+python run_experiment.py --model opt-350m --span-policy variance \
+    --variance-tol 0.25 --surrogate-ratio 0.25 --finetune-steps 500 \
+    --eval-windows 256 --seed 42 --device cuda --skip-existing
+
 # offline re-evaluation of any checkpoint
 python eval_benchmarks.py --model-path /path/to/hf-checkpoint
 ```

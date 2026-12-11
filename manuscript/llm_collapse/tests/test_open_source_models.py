@@ -22,6 +22,7 @@ from transformers import AutoModelForCausalLM
 from pyPrune.collapseMethods import (collapse_only, count_params,
                                      find_decoder_stack)
 from heuristics import analyze_spans, span_mergeable
+from replacements import build_surrogate
 from model_io import ByteTokenizer, load_corpus
 from config import RunConfig
 import run_experiment
@@ -97,6 +98,28 @@ def test_collapse_on_open_source_architecture(arch):
     assert len(stack) == 3
     assert count_params(collapsed) < params_before
     assert collapsed.config.num_hidden_layers == 3
+    out_after = forward(collapsed)
+    assert out_after.shape == out_before.shape
+    assert torch.isfinite(out_after).all()
+
+
+@pytest.mark.parametrize("arch", list(ARCHS))
+def test_surrogate_on_open_source_architecture(arch):
+    model = tiny(arch)
+    span = ARCHS[arch][2]
+    try:
+        out_before = forward(model)
+    except Exception as e:  # arch unusable on this transformers build
+        pytest.skip(f"transformers {transformers.__version__} cannot run tiny {arch}: {e}")
+
+    merged = collapse_only(model=tiny(arch), compression_set=[span], inplace=True)
+    collapsed = collapse_only(model=model, compression_set=[span],
+                              replacement=build_surrogate(model, 0.25),
+                              inplace=True)
+
+    _, stack = find_decoder_stack(collapsed)
+    assert len(stack) == 3
+    assert count_params(collapsed) < count_params(merged)  # smaller than merge
     out_after = forward(collapsed)
     assert out_after.shape == out_before.shape
     assert torch.isfinite(out_after).all()

@@ -97,6 +97,26 @@ def test_end_to_end_run_record(tmp_path):
     assert not list((tmp_path / cfg.name()).glob("*_ckpt.pt"))  # cleaned up
 
 
+def test_surrogate_replacement_fits_and_shrinks(tmp_path):
+    base = dict(model="toy-lm", span_policy="relevance", collapse_width=2,
+                max_length=32, eval_windows=4, max_new_tokens=4, device="cpu",
+                out_dir=str(tmp_path), corpus=CORPUS, fit_steps=5,
+                finetune_steps=2, finetune_trainable="norm,bias")
+    merged = run_experiment.run(RunConfig(**{**base, "merge": "mean"}))
+    surr = run_experiment.run(RunConfig(**{**base, "surrogate_ratio": 0.5}))
+
+    # same span set, strictly smaller model than the merge arm
+    assert surr["collapse"]["spans"] == merged["collapse"]["spans"]
+    assert surr["collapsed"]["footprint"]["params"] < merged["collapsed"]["footprint"]["params"]
+    assert surr["param_reduction"] > merged["param_reduction"]
+    # the fit drives the surrogate onto the span's I/O
+    assert surr["fit"]["final_loss"] <= surr["fit"]["initial_loss"]
+    assert surr["fit"]["trained_params"] > 0
+    # restricted recovery still co-trains the surrogate's own weights
+    assert surr["finetune"]["trained_params"] >= surr["fit"]["trained_params"]
+    assert surr["collapsed"]["perplexity"]["ppl"] > 0
+
+
 def test_killed_job_resumes_from_phase_progress(tmp_path, monkeypatch, capsys):
     # a job killed out of time leaves phase.json but no report.json; the
     # resubmitted run must resume after the finished phases -- the baseline

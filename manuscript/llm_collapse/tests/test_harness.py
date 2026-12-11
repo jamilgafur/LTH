@@ -47,6 +47,13 @@ def test_run_name_separates_training_budgets():
     assert "ft500_ev256" in RunConfig(finetune_steps=500, eval_windows=256).name()
 
 
+def test_run_name_marks_surrogate_ratio():
+    n = RunConfig(surrogate_ratio=0.25).name()
+    assert "surrogate" in n and n.endswith("_sr0.25")
+    assert RunConfig(surrogate_ratio=0.5).name() != n
+    assert "_sr" not in RunConfig().name()  # default name unchanged
+
+
 def test_hellaswag_acc_is_task_exact():
     assert hellaswag_acc({"hellaswag": {"acc": 0.3, "acc_norm": 0.35}}) == 0.35
     assert hellaswag_acc({"hellaswag": {"acc": 0.3, "acc_norm": None}}) == 0.3

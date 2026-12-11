@@ -60,6 +60,8 @@ for MODEL in $MODELS; do
   # one run per baseline/alternative arm at the default seed
   submit "${MODEL}_replacement_ft${STEPS}" \
     "$BASE,SWEEP_SPAN_POLICY=variance,SWEEP_REPLACEMENT=replacements.CheapLayer,SWEEP_SEED=42"
+  submit "${MODEL}_surrogate_ft${STEPS}" \
+    "$BASE,SWEEP_SPAN_POLICY=variance,SWEEP_SURROGATE_RATIO=0.25,SWEEP_SEED=42"
   submit "${MODEL}_drop_ft${STEPS}" \
     "$BASE,SWEEP_SPAN_POLICY=variance,SWEEP_COLLAPSE_MODE=drop,SWEEP_SEED=42"
   submit "${MODEL}_relevance_ft${STEPS}" \

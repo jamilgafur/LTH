@@ -61,6 +61,9 @@ class RunConfig:
                                       # function-preserving surrogate init);
                                       # 0 = blind weight merge (historical arm)
     fit_lr: float = 1e-3              # AdamW lr of that per-layer fit
+    surrogate_ratio: float = 0.0      # replace each collapsed span with one
+                                      # shrunken decoder layer (FFN width ratio,
+                                      # e.g. 0.25); 0 = off (merge/drop arms)
     tail_frac: float = 0.15           # depth gate: fraction of the stack top
                                       # demoted in span ranking (damage probe:
                                       # late spans are the fragile ones);
@@ -97,7 +100,8 @@ class RunConfig:
         tail = "control" if self.span_policy == "none" else \
             (f"tol{self.variance_tol}" if self.span_policy == "variance"
              else f"width{self.collapse_width}")
-        merge = "drop" if self.collapse_mode == "drop" else self.merge
+        merge = "drop" if self.collapse_mode == "drop" else \
+            ("surrogate" if self.surrogate_ratio else self.merge)
         name = f"{self.model}_{self.span_policy}_{tail}_{merge}"
         if self.replacement:
             name += f"_{self.replacement.split('.')[-1]}"
@@ -110,6 +114,8 @@ class RunConfig:
             name += f"_fit{self.fit_steps}"
         if self.tail_frac:
             name += f"_tail{self.tail_frac}"
+        if self.surrogate_ratio:
+            name += f"_sr{self.surrogate_ratio}"
         if self.seed != 42:  # default-seed runs keep their historical names
             name += f"_s{self.seed}"
         if self.finetune_trainable:  # BitFit runs must not overwrite full-ft runs
