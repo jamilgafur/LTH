@@ -248,13 +248,20 @@ def process_checkpoint(model_before_path, checkpoints, args, device, quant=False
         # equal_budget (post-hoc): the round whose sparsity is nearest the
         # collapse's parameter reduction — reporting only, never trains anything.
         eq_key = nearest_equal_budget(sweep_rows, target_sparsity)
-        _merge_long_csv(f"imp_sweep_{sweep_stem}.csv", [
+        rows_out = [
             {"model": model_name, "dataset": dataset_name,
              "pre_epochs": parse_epoch_tokens(model_before_path)[1],
              "post_epochs": imp_epochs, "imp_epochs": args.imp_epochs,
              "equal_budget": (r.get("source") != "legacy"
-                              and r["sparsity"] == eq_key), **r} for r in sweep_rows],
-            sweep_fields, key=("model", "dataset", "pre_epochs", "post_epochs", "sparsity", "source"))
+                              and r["sparsity"] == eq_key), **r} for r in sweep_rows]
+        # Write the current sweep only (no merge): a re-run replays every round
+        # from its artifacts, while merging would resurrect stale rows (e.g.
+        # pre-cap rounds) carrying stale chosen/best flags.
+        with open(f"imp_sweep_{sweep_stem}.csv", "w", newline="") as f:
+            w = csv.DictWriter(f, fieldnames=sweep_fields, extrasaction="ignore")
+            w.writeheader()
+            w.writerows(rows_out)
+        print(f"[INFO] Wrote {len(rows_out)} rows to imp_sweep_{sweep_stem}.csv")
 
     # True IMP sweep, independent of the collapse: each round rewinds to
     # model_before, retrains --imp-epochs epochs with the current nested mask,
