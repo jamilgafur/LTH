@@ -34,7 +34,8 @@ def _load(path: Path):
 
 def _arm(d: dict) -> str:
     """The experimental arm: what replaced the spans, how the spans were
-    chosen, and the recovery budget. Arms must never share a table row."""
+    chosen, and the recovery budget. Arms must never share a table row:
+    every knob that changes the result (dose, recovery recipe) is a label."""
     cfg = d["config"]
     arm = (f"{d['collapse']['merge']} ({cfg.get('span_policy', '?')}, "
            f"ft{cfg.get('finetune_steps', 0)}")
@@ -42,6 +43,14 @@ def _arm(d: dict) -> str:
         arm += f", fit{cfg['fit_steps']}"
     if cfg.get("tail_frac"):
         arm += f", tail{cfg['tail_frac']}"
+    if cfg.get("span_policy") == "variance" and cfg.get("variance_tol", 0.25) != 0.25:
+        arm += f", tol{cfg['variance_tol']}"
+    if cfg.get("finetune_trainable"):
+        arm += f", {cfg['finetune_trainable'].replace(',', '/')}"
+    if (cfg.get("kl_max", 1.0), cfg.get("score_min", 0.0),
+            cfg.get("budget_frac", 0.25), cfg.get("w_max", 3)) != (1.0, 0.0, 0.25, 3):
+        arm += (f", g{cfg.get('kl_max', 1.0)}-{cfg.get('score_min', 0.0)}"
+                f"-b{cfg.get('budget_frac', 0.25)}-w{cfg.get('w_max', 3)}")
     return arm + ")"
 
 

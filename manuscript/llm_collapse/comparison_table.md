@@ -17,14 +17,25 @@ Perplexity is measured on the **held-out** evaluation corpus after recovery trai
 | pythia-410m | mean (relevance, ft500) | 1 | 21.48 | 31.64 | 10.16 | -2.0% | 3.1% | 3.1% | 2.8% |
 | pythia-410m | mean (tiling, ft500) | 1 | 21.48 | 496.32 | 474.84 | -23.0% | 37.3% | 37.3% | 46.2% |
 | pythia-410m | mean (variance, ft500) | 1 | 21.48 | 41.52 | 20.04 | -4.0% | 9.3% | 9.3% | 10.1% |
+| pythia-410m | mean (variance, ft500, fit300, tail0.15) | 1 | 21.48 | 40.14 | 18.65 | -2.0% | 9.3% | 9.3% | 12.0% |
 | pythia-410m | replacement:replacements.CheapLayer (variance, ft500) | 1 | 21.48 | 61.84 | 40.36 | -8.0% | 15.0% | 15.0% | 17.4% |
-| tinyllama-1.1b | control (none, ft500) | 2 | 10.80±0.00 | 10.77±0.00 | -0.03±0.00 | +0.0% | 0.0% | 0.0% | -5.5%±8.5% |
+| qwen2.5-3b | drop (variance, ft500, norm/bias) | 1 | 10.67 | 17.67 | 7.01 | -7.0% | 22.5% | 22.5% | 24.0% |
+| qwen2.5-3b | drop (variance, ft500, norm/bias, g1.0-0.0-b0.15-w3) | 1 | 10.67 | 11.95 | 1.28 | -3.0% | 7.5% | 7.5% | 8.2% |
+| qwen2.5-3b | mean (variance, ft500, fit300, tail0.15, norm/bias) | 1 | 10.67 | 14.67 | 4.00 | -7.0% | 15.0% | 15.0% | 15.7% |
+| qwen2.5-3b | mean (variance, ft500, fit300, tail0.15, tol0.4, norm/bias, g1.0-0.0-b0.35-w3) | 1 | 10.67 | 16.38 | 5.72 | -6.0% | 17.5% | 17.5% | 18.7% |
+| tinyllama-1.1b | control (none, ft500, norm/bias) | 2 | 10.80±0.00 | 10.77±0.00 | -0.03±0.00 | +0.0% | 0.0% | 0.0% | -5.5%±8.5% |
 | tinyllama-1.1b | drop (variance, ft500) | 1 | 10.80 | 20.06 | 9.26 | -17.0% | 20.0% | 20.0% | 20.4% |
+| tinyllama-1.1b | drop (variance, ft500, norm/bias) | 3 | 10.80 | 34.64±0.06 | 23.83±0.06 | -19.0% | 20.0% | 20.0% | 20.9%±0.4% |
+| tinyllama-1.1b | drop (variance, ft500, norm/bias, g1.0-0.0-b0.15-w3) | 3 | 10.80 | 16.62±0.02 | 5.82±0.02 | -16.0% | 12.0% | 12.0% | 12.5%±0.7% |
 | tinyllama-1.1b | mean (random, ft500) | 1 | 10.80 | 18.25 | 7.45 | -9.0% | 4.0% | 4.0% | 2.6% |
 | tinyllama-1.1b | mean (relevance, ft500) | 1 | 10.80 | 14.71 | 3.91 | -14.0% | 4.0% | 4.0% | 17.6% |
 | tinyllama-1.1b | mean (tiling, ft500) | 1 | 10.80 | 426.50 | 415.70 | -37.0% | 44.0% | 44.0% | 45.5% |
-| tinyllama-1.1b | mean (variance, ft500) | 2 | 10.80±0.00 | 28.93±0.07 | 18.12±0.07 | -18.0% | 12.0% | 12.0% | 14.6%±0.5% |
-| tinyllama-1.1b | mean (variance, ft500, fit300, tail0.15) | 2 | 10.80 | 20.31±0.23 | 9.51±0.23 | -14.0%±1.4% | 12.0% | 12.0% | 11.9%±0.3% |
+| tinyllama-1.1b | mean (variance, ft500, fit300, tail0.15, norm/bias) | 3 | 10.80 | 19.58±1.28 | 8.78±1.28 | -15.0%±2.0% | 12.0% | 12.0% | 11.9%±0.2% |
+| tinyllama-1.1b | mean (variance, ft500, fit300, tail0.15, tol0.5, norm/bias, g1.0-0.0-b0.35-w3) | 1 | 10.80 | 19.66 | 8.86 | -18.0% | 16.0% | 16.0% | 16.6% |
+| tinyllama-1.1b | mean (variance, ft500, fit300, tail0.15, tol0.6, norm/bias, g1.0-0.0-b0.45-w3) | 1 | 10.80 | 32.13 | 21.33 | -21.0% | 24.0% | 24.0% | 25.5% |
+| tinyllama-1.1b | mean (variance, ft500, fit300, tail0.15, tol0.7, norm/bias, g1.0-0.0-b0.45-w3) | 1 | 10.80 | 32.13 | 21.33 | -21.0% | 24.0% | 24.0% | 25.5% |
+| tinyllama-1.1b | mean (variance, ft500, fit300, tail0.15, tol0.75, norm/bias, g1.0-0.0-b0.5-w3) | 1 | 10.80 | 177.59 | 166.79 | -29.0% | 28.0% | 28.0% | 29.4% |
+| tinyllama-1.1b | mean (variance, ft500, norm/bias) | 2 | 10.80±0.00 | 28.93±0.07 | 18.12±0.07 | -18.0% | 12.0% | 12.0% | 14.6%±0.5% |
 
 ## Example outputs
 
@@ -408,6 +419,75 @@ The Unrecorded Chronicles is a Japanese manga series written and illustrated by 
 
 The Chronicles of the Kingdom of the Kingdom of the Kingdom of the Kingdom of the Kingdom of the Kingdom of the Kingdom of the
 
+### pythia-410m -- pythia-410m_variance_tol0.25_mean_ft500_ev256_fit300_tail0.15
+
+**prompt:** `= Valkyria Chronicles III =`
+- **before:** = Valkyria Chronicles III = Valkyria Chronicles IV = Valkyria Chronicles V = Valkyria Chronicles VI = Valkyria Chronicles VII =
+- **after:** = Valkyria Chronicles III = Valkyrie Chronicles III
+
+The game's main system is a 3D 3D platformer with a 3D engine. The game's main
+
+**prompt:** `Senjō no Valkyria 3 : Unrecorded Chronic`
+- **before:** Senjō no Valkyria 3 : Unrecorded Chronicles
+
+The Unrecorded Chronicles is a Japanese manga series written and illustrated by Takeshi Obata. It was serialized in the magazine Shogak
+- **after:** Senjō no Valkyria 3 : Unrecorded Chronicles
+
+The Chronicles of the Chronicles of the Chronicles of the Chronicles of the Chronicles of the Chronicles of the Chronicles of the
+
+### qwen2.5-3b -- qwen2.5-3b_variance_tol0.25_drop_ft500_ev256_norm-bias
+
+**prompt:** `= Valkyria Chronicles III =`
+- **before:** = Valkyria Chronicles III = [[Image:ValkyriaChroniclesIII.jpg|thumb|200px|Valkyria Chronicles III]] === Description === Valkyria
+- **after:** = Valkyria Chronicles III = Valkyria Chronicles III is a 2008 video game developed by Konami. It is the third game in the series. The game is a
+
+**prompt:** `Senjō no Valkyria 3 : Unrecorded Chronic`
+- **before:** Senjō no Valkyria 3 : Unrecorded Chronicler
+Senjō no Valkyria 3 : Unrecorded Chronicler
+Senjō no Valkyria 3 : Unrecorded Chronic
+- **after:** Senjō no Valkyria 3 : Unrecorded Chronicler of the War of the Nations
+The Valkyrie Chronicles is a series of video games based on the Valkyrie Profile, a series of role-playing
+
+### qwen2.5-3b -- qwen2.5-3b_variance_tol0.25_drop_ft500_ev256_norm-bias_g1.0-0.0-b0.15-w3
+
+**prompt:** `= Valkyria Chronicles III =`
+- **before:** = Valkyria Chronicles III = [[Image:ValkyriaChroniclesIII.jpg|thumb|200px|Valkyria Chronicles III]] === Description === Valkyria
+- **after:** = Valkyria Chronicles III = [[Image:Valkyria Chronicles III.jpg|thumb|200px|left|Valkyria Chronicles III]] [[Category:Valk
+
+**prompt:** `Senjō no Valkyria 3 : Unrecorded Chronic`
+- **before:** Senjō no Valkyria 3 : Unrecorded Chronicler
+Senjō no Valkyria 3 : Unrecorded Chronicler
+Senjō no Valkyria 3 : Unrecorded Chronic
+- **after:** Senjō no Valkyria 3 : Unrecorded Chronicler
+Senjō no Valkyria 3 : Unrecorded Chronicler
+Senjō no Valkyria 3 : Unrecorded Chronic
+
+### qwen2.5-3b -- qwen2.5-3b_variance_tol0.25_mean_ft500_ev256_fit300_tail0.15_norm-bias
+
+**prompt:** `= Valkyria Chronicles III =`
+- **before:** = Valkyria Chronicles III = [[Image:ValkyriaChroniclesIII.jpg|thumb|200px|Valkyria Chronicles III]] === Description === Valkyria
+- **after:** = Valkyria Chronicles III = [[Category: Valkyria Chronicles]] [[Category: Valkyria Chronicles]] [[Category: Valkyria Chronicles]] [[Category: Valkyria Chronicles]]
+
+**prompt:** `Senjō no Valkyria 3 : Unrecorded Chronic`
+- **before:** Senjō no Valkyria 3 : Unrecorded Chronicler
+Senjō no Valkyria 3 : Unrecorded Chronicler
+Senjō no Valkyria 3 : Unrecorded Chronic
+- **after:** Senjō no Valkyria 3 : Unrecorded Chronicler of the War of the Roses
+The Valkyria Chronicles is a video game developed by Konami for the PlayStation 3. It was released in 
+
+### qwen2.5-3b -- qwen2.5-3b_variance_tol0.4_mean_ft500_ev256_fit300_tail0.15_norm-bias_g1.0-0.0-b0.35-w3
+
+**prompt:** `= Valkyria Chronicles III =`
+- **before:** = Valkyria Chronicles III = [[Image:ValkyriaChroniclesIII.jpg|thumb|200px|Valkyria Chronicles III]] === Description === Valkyria
+- **after:** = Valkyria Chronicles III = [[Image:Valkyria Chronicles III]] [[Image:Valkyria Chronicles III]] [[Image:Valkyria Chronicles III]] [[Image
+
+**prompt:** `Senjō no Valkyria 3 : Unrecorded Chronic`
+- **before:** Senjō no Valkyria 3 : Unrecorded Chronicler
+Senjō no Valkyria 3 : Unrecorded Chronicler
+Senjō no Valkyria 3 : Unrecorded Chronic
+- **after:** Senjō no Valkyria 3 : Unrecorded Chronicler of the War of the Roses
+The Valkyrie Chronicles is a 2011 video game developed by the Japanese developer, Square Enix,
+
 ### tinyllama-1.1b -- tinyllama-1.1b_none_control_mean_ft500_ev256_norm-bias
 
 **prompt:** `= Valkyria Chronicles III =`
@@ -528,6 +608,54 @@ The Chronicles of the Kingdom of the Kingdom of the Kingdom of the Kingdom of th
  
  
 
+### tinyllama-1.1b -- tinyllama-1.1b_variance_tol0.25_drop_ft500_ev256_norm-bias
+
+**prompt:** `= Valkyria Chronicles III =`
+- **before:** <s> = Valkyria Chronicles III = Valkyria Chronicles 4 = Valkyria Chronicles 4: The Last Hope = Valkyria Chronicles 4: The
+- **after:** <s> = Valkyria Chronicles III = Valkyria Chronicles III
+
+The game's storyline:
+
+The storyline is a story of a group of people who are str
+
+**prompt:** `Senjō no Valkyria 3 : Unrecorded Chronic`
+- **before:** <s> Senjō no Valkyria 3 : Unrecorded Chronicler
+
+2019
+
+ Senjō no Valkyria 4 : The Last Stand 
+ Senjō no Valky
+- **after:** <s> Senjō no Valkyria 3 : Unrecorded Chronicler
+
+Sen Senekan
+
+Sen Senekan
+
+Sen Senekan
+
+Sen Senekan
+
+S
+
+### tinyllama-1.1b -- tinyllama-1.1b_variance_tol0.25_drop_ft500_ev256_norm-bias_g1.0-0.0-b0.15-w3
+
+**prompt:** `= Valkyria Chronicles III =`
+- **before:** <s> = Valkyria Chronicles III = Valkyria Chronicles 4 = Valkyria Chronicles 4: The Last Hope = Valkyria Chronicles 4: The
+- **after:** <s> = Valkyria Chronicles III = Valkyria Chronicles III (PS3)
+
+The game features a story mode where the player can choose to play as a male or female protagon
+
+**prompt:** `Senjō no Valkyria 3 : Unrecorded Chronic`
+- **before:** <s> Senjō no Valkyria 3 : Unrecorded Chronicler
+
+2019
+
+ Senjō no Valkyria 4 : The Last Stand 
+ Senjō no Valky
+- **after:** <s> Senjō no Valkyria 3 : Unrecorded Chronicler, a Valkyrie who has been a Valkyrie for 1000 years.
+
+The Valkyrie is a
+
 ### tinyllama-1.1b -- tinyllama-1.1b_variance_tol0.25_mean_ft500_ev256_fit300_tail0.15_norm-bias
 
 **prompt:** `= Valkyria Chronicles III =`
@@ -606,3 +734,83 @@ The game is a combination of turn-based and real-time strategy games. The game h
 Sen Senjō no Valkyria 3: The Chronicler
 
 Sen Senjō no Valkyria
+
+### tinyllama-1.1b -- tinyllama-1.1b_variance_tol0.5_mean_ft500_ev256_fit300_tail0.15_norm-bias_g1.0-0.0-b0.35-w3
+
+**prompt:** `= Valkyria Chronicles III =`
+- **before:** <s> = Valkyria Chronicles III = Valkyria Chronicles 4 = Valkyria Chronicles 4: The Last Hope = Valkyria Chronicles 4: The
+- **after:** <s> = Valkyria Chronicles III = Valkyria Chronicles III = Valkyria Chronicles III = Valkyria Chronicles III = Valkyria Chronicles III =
+
+**prompt:** `Senjō no Valkyria 3 : Unrecorded Chronic`
+- **before:** <s> Senjō no Valkyria 3 : Unrecorded Chronicler
+
+2019
+
+ Senjō no Valkyria 4 : The Last Stand 
+ Senjō no Valky
+- **after:** <s> Senjō no Valkyria 3 : Unrecorded Chronicler 
+
+Senjūto no Kuni 
+
+Senjūto no Kuni 
+
+Senjūto no
+
+### tinyllama-1.1b -- tinyllama-1.1b_variance_tol0.6_mean_ft500_ev256_fit300_tail0.15_norm-bias_g1.0-0.0-b0.45-w3
+
+**prompt:** `= Valkyria Chronicles III =`
+- **before:** <s> = Valkyria Chronicles III = Valkyria Chronicles 4 = Valkyria Chronicles 4: The Last Hope = Valkyria Chronicles 4: The
+- **after:** <s> = Valkyria Chronicles III = Valkyria Chronicles = Valkyria Chronicles = Valkyria Chronicles = Valkyria Chronicles = Valkyria
+
+**prompt:** `Senjō no Valkyria 3 : Unrecorded Chronic`
+- **before:** <s> Senjō no Valkyria 3 : Unrecorded Chronicler
+
+2019
+
+ Senjō no Valkyria 4 : The Last Stand 
+ Senjō no Valky
+- **after:** <s> Senjō no Valkyria 3 : Unrecorded Chronic 
+ 2011
+ 2012
+ 2013
+ 2013
+ 2013
+
+
+### tinyllama-1.1b -- tinyllama-1.1b_variance_tol0.75_mean_ft500_ev256_fit300_tail0.15_norm-bias_g1.0-0.0-b0.5-w3
+
+**prompt:** `= Valkyria Chronicles III =`
+- **before:** <s> = Valkyria Chronicles III = Valkyria Chronicles 4 = Valkyria Chronicles 4: The Last Hope = Valkyria Chronicles 4: The
+- **after:** <s> = Valkyria Chronicles III = Valtia 1911
+  = = = = = = = = = = = = = = = = = = = = = =
+
+**prompt:** `Senjō no Valkyria 3 : Unrecorded Chronic`
+- **before:** <s> Senjō no Valkyria 3 : Unrecorded Chronicler
+
+2019
+
+ Senjō no Valkyria 4 : The Last Stand 
+ Senjō no Valky
+- **after:** <s> Senjō no Valkyria 3 : Unrecorded Chronic 1911
+ 1911 , 1911 , 1911 , 1911 , 1
+
+### tinyllama-1.1b -- tinyllama-1.1b_variance_tol0.7_mean_ft500_ev256_fit300_tail0.15_norm-bias_g1.0-0.0-b0.45-w3
+
+**prompt:** `= Valkyria Chronicles III =`
+- **before:** <s> = Valkyria Chronicles III = Valkyria Chronicles 4 = Valkyria Chronicles 4: The Last Hope = Valkyria Chronicles 4: The
+- **after:** <s> = Valkyria Chronicles III = Valkyria Chronicles = Valkyria Chronicles = Valkyria Chronicles = Valkyria Chronicles = Valkyria
+
+**prompt:** `Senjō no Valkyria 3 : Unrecorded Chronic`
+- **before:** <s> Senjō no Valkyria 3 : Unrecorded Chronicler
+
+2019
+
+ Senjō no Valkyria 4 : The Last Stand 
+ Senjō no Valky
+- **after:** <s> Senjō no Valkyria 3 : Unrecorded Chronic 
+ 2011
+ 2012
+ 2013
+ 2013
+ 2013
+
