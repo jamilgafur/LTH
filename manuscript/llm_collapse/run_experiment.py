@@ -84,7 +84,7 @@ def parse_args() -> RunConfig:
     defaults = RunConfig()
     p.add_argument("--model", default=defaults.model)
     p.add_argument("--span-policy", default=defaults.span_policy,
-                   choices=["variance", "relevance", "random", "tiling", "none"],
+                   choices=["variance", "relevance", "random", "tiling", "shortgpt", "none"],
                    help="'none' = the control arm: collapse nothing but run "
                         "the identical recovery training + eval")
     p.add_argument("--variance-tol", type=float, default=defaults.variance_tol)

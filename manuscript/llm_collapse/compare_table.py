@@ -65,22 +65,27 @@ def _delta_hs(zs: dict) -> Optional[float]:
 
 
 def _delta_zs_mean(zs: dict) -> Optional[float]:
-    """Mean accuracy change over the 5 common-sense tasks (mmlu excluded so
-    every row stays comparable), or None when nothing was benchmarked."""
-    before, after = zs.get("baseline") or {}, zs.get("collapsed") or {}
-    tasks = [t for t in before if t in after and t != "mmlu"]
+    """Mean accuracy change over the 5 common-sense tasks (mmlu and its
+    subjects excluded so every row stays comparable), or None when nothing
+    was benchmarked."""
+    def accs(block):
+        return {t: v["acc"] for t, v in (block or {}).items()
+                if isinstance(v, dict) and "acc" in v}
+    before, after = accs(zs.get("baseline")), accs(zs.get("collapsed"))
+    tasks = [t for t in before if t in after and not t.startswith("mmlu")]
     if not tasks:
         return None
-    return sum(after[t]["acc"] - before[t]["acc"] for t in tasks) / len(tasks)
+    return sum(after[t] - before[t] for t in tasks) / len(tasks)
 
 
 def _mmlu_acc(block: dict) -> Optional[float]:
     """MMLU accuracy from a zero-shot block (aggregate or subject mean)."""
     if not block:
         return None
-    if "mmlu" in block:
+    if isinstance(block.get("mmlu"), dict):
         return block["mmlu"]["acc"]
-    subs = [v["acc"] for k, v in block.items() if k.startswith("mmlu")]
+    subs = [v["acc"] for k, v in block.items()
+            if k.startswith("mmlu") and isinstance(v, dict) and "acc" in v]
     return sum(subs) / len(subs) if subs else None
 
 

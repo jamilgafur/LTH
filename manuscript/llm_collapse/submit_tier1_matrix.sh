@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # submit_tier1_matrix.sh -- Tier-1 strengthening of the study:
-#   1. qwen2.5-13b triangle (surrogate/merge/drop) -- the scaling endpoint;
+#   1. qwen2.5-14b triangle (surrogate/merge/drop) -- the scaling endpoint;
 #   2. ShortGPT dose-response at 1B (bi0.10/0.20/0.25; bi0.15 already runs in
 #      submit_baseline_matrix.sh) so the baseline is a curve, not one point;
 #   3. seeds 45/46 for the six headline matched-dose arms (1B/3B triangle),
 #      taking them to 5 seeds for honest error bars.
-# All runs: full-size benchmarks + mmlu. 3h time override (13B load + 6-task
+# All runs: full-size benchmarks + mmlu. 3h time override (14B load + 6-task
 # eval exceeds sweep.sbatch's default 1h). Usage: bash submit_tier1_matrix.sh
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -22,11 +22,11 @@ RECIPE="SWEEP_SPAN_POLICY=variance,SWEEP_FINETUNE_STEPS=500,SWEEP_FINETUNE_TRAIN
 BENCH="SWEEP_BENCH_LIMIT=none,SWEEP_BENCH_TASKS=hellaswag arc_easy arc_challenge piqa winogrande mmlu"
 SHORT="SWEEP_SPAN_POLICY=shortgpt,SWEEP_COLLAPSE_MODE=drop,SWEEP_FIT_STEPS=0,SWEEP_TAIL_FRAC=0,SWEEP_FINETUNE_STEPS=500,SWEEP_FINETUNE_TRAINABLE=norm bias,SWEEP_WANDB=1"
 
-# --- 1. qwen2.5-13b triangle at the default operating point (like the 7B trio) ---
-P13="SWEEP_MODEL=qwen2.5-13b,$RECIPE,SWEEP_EVAL_WINDOWS=64,$BENCH"
-submit "q13b_surr_sr0.25" "$P13,SWEEP_SURROGATE_RATIO=0.25"
-submit "q13b_merge" "$P13"
-submit "q13b_drop" "$P13,SWEEP_COLLAPSE_MODE=drop"
+# --- 1. qwen2.5-14b triangle at the default operating point (like the 7B trio) ---
+P14="SWEEP_MODEL=qwen2.5-14b,$RECIPE,SWEEP_EVAL_WINDOWS=64,$BENCH"
+submit "q14b_surr_sr0.25" "$P14,SWEEP_SURROGATE_RATIO=0.25"
+submit "q14b_merge" "$P13"
+submit "q14b_drop" "$P14,SWEEP_COLLAPSE_MODE=drop"
 
 # --- 2. ShortGPT dose-response at 1B (0.15 runs elsewhere; curve completes) ---
 for B in 0.10 0.20 0.25; do
