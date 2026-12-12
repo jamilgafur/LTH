@@ -77,7 +77,9 @@ def finetune(model, tokenizer, texts: List[str], steps: int = 50,
     losses, kls = [], []
     start = 0
     if ckpt_path and Path(ckpt_path).exists():
-        state = torch.load(ckpt_path, map_location=device, weights_only=False)
+        # map_location="cpu": restoring onto the GPU doubles peak memory (the
+        # live model is already there) and OOMs 14B; load_state_dict copies in
+        state = torch.load(ckpt_path, map_location="cpu", weights_only=False)
         model.load_state_dict(state["model"])
         opt.load_state_dict(state["opt"])
         rng.setstate(state["rng"])

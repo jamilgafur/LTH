@@ -384,6 +384,7 @@ def run(cfg: RunConfig) -> dict:
         model = collapse_only(model=model, compression_set=spans, merge=cfg.merge,
                               replacement=replacement,
                               stack_name=cfg.stack,
+                              inplace=True,  # the deepcopy alone doubles peak mem at 7B+
                               device=str(resolve_device(cfg.device)))
         reports = getattr(model, "_collapse_reports", [])
     metrics["collapse"] = {
