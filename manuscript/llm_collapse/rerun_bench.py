@@ -24,5 +24,20 @@ for d in sys.argv[1:]:
     if cfg.name() != run_dir.name:
         raise SystemExit(f"{run_dir}: config no longer round-trips to this "
                          f"name (would write {cfg.name()}) -- fix config.json first")
+    # a report whose eval blocks silently skipped (e.g. concurrent dataset
+    # downloads racing on the shared cache) is NOT complete: drop it so
+    # run() rebuilds the run in place (same seed -> same collapsed model)
+    rep = run_dir / "report.json"
+    if rep.exists() and cfg.bench_tasks:
+        def _ok(block):
+            return (isinstance(block, dict) and "skipped" not in block
+                    and any(isinstance(v, dict) and "acc" in v
+                            for v in block.values()))
+        zs = json.loads(rep.read_text()).get("zero_shot") or {}
+        if not (_ok(zs.get("baseline")) and _ok(zs.get("collapsed"))):
+            print(f"[full-bench] {run_dir}: eval blocks defective -- rebuilding",
+                  flush=True)
+            rep.unlink()
+            (run_dir / "phase.json").unlink(missing_ok=True)
     print(f"[full-bench] {run_dir}", flush=True)
     run_experiment.run(cfg)
