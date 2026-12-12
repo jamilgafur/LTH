@@ -27,6 +27,7 @@ from pyPrune.collapseMethods import collapse_only, find_decoder_stack, remove_la
 from config import RunConfig
 from model_io import load_corpus, load_model, resolve_device
 from evaluate import (benchmark, best_window, footprint, generate_samples,
+                      layer_block_influence,
                       layer_relevance, perplexity)
 from eval_benchmarks import held_out_flag, load_heldout_texts, zero_shot
 from finetune import finetune, fit_collapsed
@@ -139,7 +140,9 @@ def parse_args() -> RunConfig:
     p.add_argument("--eval-max-length", type=int, default=defaults.eval_max_length)
     p.add_argument("--bench-tasks", default=defaults.bench_tasks,
                    help="comma list of lm-eval-harness zero-shot tasks ('' to skip)")
-    p.add_argument("--bench-limit", type=int, default=defaults.bench_limit,
+    p.add_argument("--bench-limit",
+                   type=lambda s: None if str(s).lower() == "none" else int(s),
+                   default=defaults.bench_limit,
                    help="cap items per zero-shot task (smoke tests)")
     p.add_argument("--max-new-tokens", type=int, default=defaults.max_new_tokens)
     p.add_argument("--seed", type=int, default=defaults.seed)
@@ -309,6 +312,16 @@ def run(cfg: RunConfig) -> dict:
                  for i in range(0, len(stack) - cfg.collapse_width + 1,
                                 cfg.collapse_width)]
         metrics["heuristics"] = {}
+    elif cfg.span_policy == "shortgpt":
+        # ShortGPT baseline (Men et al. 2024): remove the k lowest
+        # block-influence layers, globally over the stack -- so the spans are
+        # single layers, and k = budget_frac of the stack (the dose knob)
+        bi = layer_block_influence(model, tokenizer, calib_texts, cfg.max_length,
+                                   stack_name=cfg.stack)
+        k = max(1, int(cfg.budget_frac * len(stack)))
+        spans = [(i, i) for i in sorted(sorted(range(len(stack)),
+                                               key=bi.__getitem__)[:k])]
+        metrics["heuristics"] = {"block_influence": bi, "k": k}
     elif cfg.span_policy == "none":
         # control arm: collapse nothing but run the identical recovery
         # training + eval (separates collapse damage from "just training")

@@ -14,7 +14,8 @@ sys.path.insert(0, str(HERE.parents[3]))  # repo root: pyPrune
 
 from config import RunConfig
 from model_io import load_corpus, load_model
-from evaluate import best_window, footprint, layer_relevance, perplexity
+from evaluate import (best_window, footprint, layer_block_influence,
+                      layer_relevance, perplexity)
 from finetune import finetune
 import run_experiment
 
@@ -42,6 +43,32 @@ def test_relevance_and_window():
     assert score == pytest.approx(sum(rel[start:start + 2]))
     with pytest.raises(ValueError):
         best_window(rel, len(rel) + 1)
+
+
+def test_block_influence_and_shortgpt_drop(tmp_path):
+    # ShortGPT baseline: BI scores one float per layer, and the policy removes
+    # the k lowest-BI layers outright (k = budget fraction of the stack)
+    model, tok = tiny_model()
+    texts = load_corpus(CORPUS)[:4]
+    bi = layer_block_influence(model, tok, texts, max_length=32)
+    assert len(bi) == model.config.num_hidden_layers
+    assert all(isinstance(b, float) for b in bi)
+
+    cfg = RunConfig(model="toy-lm", span_policy="shortgpt", budget_frac=0.25,
+                    collapse_mode="drop", finetune_steps=2, max_length=32,
+                    eval_windows=4, max_new_tokens=4, device="cpu",
+                    out_dir=str(tmp_path), corpus=CORPUS)
+    metrics = run_experiment.run(cfg)
+    n = model.config.num_hidden_layers
+    k = max(1, int(0.25 * n))
+    spans = [tuple(s) for s in metrics["collapse"]["spans"]]
+    assert spans and all(e == s for s, e in spans) and len(spans) == k
+    # the picked layers are the k lowest-BI ones, per the run's own scores
+    picked = {s for s, _ in spans}
+    bi_run = metrics["heuristics"]["block_influence"]
+    lowest = set(sorted(sorted(range(n), key=bi_run.__getitem__)[:k]))
+    assert picked == lowest
+    assert metrics["collapsed"]["footprint"]["layers"] == n - k
 
 
 def test_finetune_runs_and_reports():

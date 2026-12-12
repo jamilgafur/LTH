@@ -21,7 +21,8 @@ from eval_benchmarks import hellaswag_acc
 
 HERE = Path(__file__).resolve().parent
 COLUMNS = ["model", "arm", "seeds", "ppl_before", "ppl_after",
-           "delta_ppl", "delta_hs", "params_saved", "size_saved", "fwd_ms_saved"]
+           "delta_ppl", "delta_hs", "delta_zs_mean", "delta_mmlu",
+           "params_saved", "size_saved", "fwd_ms_saved"]
 
 
 def _load(path: Path):
@@ -47,7 +48,10 @@ def _arm(d: dict) -> str:
         arm += f", tol{cfg['variance_tol']}"
     if cfg.get("finetune_trainable"):
         arm += f", {cfg['finetune_trainable'].replace(',', '/')}"
-    if (cfg.get("kl_max", 1.0), cfg.get("score_min", 0.0),
+    if cfg.get("span_policy") == "shortgpt":
+        # its dose knob is the number of removed layers (budget fraction)
+        arm += f", bi{cfg.get('budget_frac', 0.25)}"
+    elif (cfg.get("kl_max", 1.0), cfg.get("score_min", 0.0),
             cfg.get("budget_frac", 0.25), cfg.get("w_max", 3)) != (1.0, 0.0, 0.25, 3):
         arm += (f", g{cfg.get('kl_max', 1.0)}-{cfg.get('score_min', 0.0)}"
                 f"-b{cfg.get('budget_frac', 0.25)}-w{cfg.get('w_max', 3)}")
@@ -57,6 +61,32 @@ def _arm(d: dict) -> str:
 def _delta_hs(zs: dict) -> Optional[float]:
     """HellaSwag accuracy change over the recovery training, or None."""
     before, after = hellaswag_acc(zs.get("baseline")), hellaswag_acc(zs.get("collapsed"))
+    return after - before if after is not None and before is not None else None
+
+
+def _delta_zs_mean(zs: dict) -> Optional[float]:
+    """Mean accuracy change over the 5 common-sense tasks (mmlu excluded so
+    every row stays comparable), or None when nothing was benchmarked."""
+    before, after = zs.get("baseline") or {}, zs.get("collapsed") or {}
+    tasks = [t for t in before if t in after and t != "mmlu"]
+    if not tasks:
+        return None
+    return sum(after[t]["acc"] - before[t]["acc"] for t in tasks) / len(tasks)
+
+
+def _mmlu_acc(block: dict) -> Optional[float]:
+    """MMLU accuracy from a zero-shot block (aggregate or subject mean)."""
+    if not block:
+        return None
+    if "mmlu" in block:
+        return block["mmlu"]["acc"]
+    subs = [v["acc"] for k, v in block.items() if k.startswith("mmlu")]
+    return sum(subs) / len(subs) if subs else None
+
+
+def _delta_mmlu(zs: dict) -> Optional[float]:
+    before = _mmlu_acc(zs.get("baseline"))
+    after = _mmlu_acc(zs.get("collapsed"))
     return after - before if after is not None and before is not None else None
 
 
@@ -99,6 +129,8 @@ def collapse_rows(runs: Path):
             "ppl_after": d["collapsed"]["perplexity"]["ppl"],
             "delta_ppl": d["delta_ppl"],
             "delta_hs": _delta_hs(zs),
+            "delta_zs_mean": _delta_zs_mean(zs),
+            "delta_mmlu": _delta_mmlu(zs),
             "params_saved": rr["params"],
             "size_saved": rr["size_mb"],
             "fwd_ms_saved": rr["forward_ms"],
@@ -157,7 +189,7 @@ def _fmt(agg: dict, col: str) -> str:
     if col == "seeds" or not isinstance(v, tuple):
         return str(v)
     mean, std = v
-    if col == "delta_hs":
+    if col in ("delta_hs", "delta_zs_mean", "delta_mmlu"):
         s = f"{mean:+.1%}"
         return s if not std else f"{s}±{std:.1%}"
     if col.endswith("_saved"):
@@ -169,7 +201,8 @@ def _fmt(agg: dict, col: str) -> str:
 
 def render(agg_rows) -> str:
     header = ["model", "arm", "seeds", "ppl before", "ppl after", "Δ ppl",
-              "Δ HS acc", "params saved", "size saved", "fwd ms saved"]
+              "Δ HS acc", "Δ zs mean", "Δ MMLU", "params saved", "size saved",
+              "fwd ms saved"]
     lines = ["| " + " | ".join(header) + " |",
              "|" + "|".join(["---"] * len(header)) + "|"]
     for row in agg_rows:
@@ -203,7 +236,13 @@ def main():
         "recovery training (each run's `eval_source` names it); runs that "
         "evaluated on the recovery corpus are excluded. Multi-seed "
         "cells are mean±std. `Δ HS acc` is the HellaSwag zero-shot accuracy "
-        "change. `fwd ms saved` is measured on the same hardware per model.\n\n"
+        "change; `Δ zs mean` averages the 5 common-sense tasks (hellaswag, "
+        "arc_easy, arc_challenge, piqa, winogrande) at full task sizes "
+        "(mmlu excluded for comparability); `Δ MMLU` is filled where mmlu "
+        "was measured. `fwd ms saved` is measured on the same hardware per "
+        "model. Caveats: identical reruns reproduce Δ ppl to <1% except near "
+        "the collapse cliff (single-seed rows there can wander under fp16 "
+        "nondeterminism), and timing cells vary up to 2x across nodes.\n\n"
         + body + footnote + "\n")
     print(f"{len(agg_rows)} arms ({len(rows)} runs) -> {args.out}\n")
     print(table)

@@ -18,6 +18,8 @@ for d in sys.argv[1:]:
     # exactly fit-off, so backfill zeros to round-trip the name
     stored.setdefault("fit_steps", 0)
     stored.setdefault("tail_frac", 0.0)
+    if "mmlu" not in stored.get("bench_tasks", ""):
+        stored["bench_tasks"] = stored.get("bench_tasks", "") + ",mmlu"
     cfg = RunConfig(**{**stored, "bench_limit": None, "skip_existing": True})
     if cfg.name() != run_dir.name:
         raise SystemExit(f"{run_dir}: config no longer round-trips to this "

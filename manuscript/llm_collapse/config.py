@@ -103,6 +103,7 @@ class RunConfig:
             return self.run_name
         tail = "control" if self.span_policy == "none" else \
             (f"tol{self.variance_tol}" if self.span_policy == "variance"
+             else f"bi{self.budget_frac}" if self.span_policy == "shortgpt"
              else f"width{self.collapse_width}")
         merge = "drop" if self.collapse_mode == "drop" else \
             ("surrogate" if self.surrogate_ratio else self.merge)
@@ -124,7 +125,10 @@ class RunConfig:
             name += f"_s{self.seed}"
         if self.finetune_trainable:  # BitFit runs must not overwrite full-ft runs
             name += "_" + self.finetune_trainable.replace(",", "-")
-        if (self.kl_max, self.score_min, self.budget_frac, self.w_max) != (1.0, 0.0, 0.25, 3):
+        # shortgpt's dose knob is already self-named by bi{budget} above; the
+        # gate knobs (kl/score/w) do not apply to it
+        if self.span_policy != "shortgpt" and \
+                (self.kl_max, self.score_min, self.budget_frac, self.w_max) != (1.0, 0.0, 0.25, 3):
             name += f"_g{self.kl_max}-{self.score_min}-b{self.budget_frac}-w{self.w_max}"
         return name.replace("/", "-")
 

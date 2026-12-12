@@ -27,6 +27,10 @@ def test_run_name_seed_and_mode_suffixes():
     assert RunConfig(finetune_trainable="norm,bias").name().endswith("_norm-bias")
     assert RunConfig(collapse_mode="drop").name().endswith("_drop_ft0_ev64_fit300_tail0.15")
     assert RunConfig(span_policy="tiling").name().startswith("toy-lm_tiling_width2")
+    # shortgpt self-names its dose knob (bi = block influence, budget fraction)
+    # and must not double-name it via the gate suffix
+    sg = RunConfig(span_policy="shortgpt", budget_frac=0.15).name()
+    assert sg.startswith("toy-lm_shortgpt_bi0.15_mean_") and "-b0.15" not in sg
 
 
 def test_run_name_marks_algorithm_changes():

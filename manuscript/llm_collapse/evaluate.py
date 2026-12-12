@@ -52,6 +52,41 @@ def layer_relevance(model, tokenizer, texts: List[str], max_length: int = 128,
     return [s / c for s, c in zip(sums, counts)]
 
 
+def layer_block_influence(model, tokenizer, texts: List[str], max_length: int = 128,
+                          stack_name=None) -> List[float]:
+    """ShortGPT Block Influence (Men et al. 2024): BI_i = 1 - mean_t cos(x_in, x_out)
+    per decoder layer over the calibration texts. A low BI layer barely rotates its
+    hidden state, i.e. is redundant -- ShortGPT removes the lowest-BI layers."""
+    device = next(model.parameters()).device
+    _, stack = find_decoder_stack(model, stack_name)
+    sims = [0.0] * len(stack)
+    counts = [0] * len(stack)
+
+    def make_hook(i):
+        def hook(module, inp, out):
+            x = inp[0]
+            y = out[0] if isinstance(out, tuple) else out
+            sims[i] += torch.nn.functional.cosine_similarity(
+                y, x, dim=-1).mean().item()
+            counts[i] += 1
+        return hook
+
+    handles = [layer.register_forward_hook(make_hook(i)) for i, layer in enumerate(stack)]
+    try:
+        for text in texts:
+            ids = tokenizer.encode(text)[:max_length]
+            if len(ids) < 2:
+                continue
+            inp = torch.tensor([ids], dtype=torch.long, device=device)
+            model(input_ids=inp)
+    finally:
+        for h in handles:
+            h.remove()
+    if not any(counts):
+        raise ValueError("no calibration windows were evaluable")
+    return [1.0 - s / c for s, c in zip(sims, counts)]
+
+
 def best_window(layer_scores: List[float], width: int) -> Tuple[int, float]:
     """Contiguous span of `width` layers with the lowest total relevance."""
     if not 1 <= width <= len(layer_scores):
