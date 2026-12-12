@@ -34,6 +34,10 @@ MODEL_REGISTRY: Dict[str, Dict[str, Any]] = {
         "hf_id": "Qwen/Qwen2.5-7B",
         "dtype": "float16",
     },
+    "qwen2.5-13b": {  # ungated 13B: the scaling endpoint (teacher+student ~52GB fp16)
+        "hf_id": "Qwen/Qwen2.5-13B",
+        "dtype": "float16",
+    },
     "llama-2-7b": {
         "hf_id": "meta-llama/Llama-2-7b-hf",
         "dtype": "float16",
