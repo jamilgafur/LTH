@@ -55,6 +55,9 @@ def _arm(d: dict) -> str:
             cfg.get("budget_frac", 0.25), cfg.get("w_max", 3)) != (1.0, 0.0, 0.25, 3):
         arm += (f", g{cfg.get('kl_max', 1.0)}-{cfg.get('score_min', 0.0)}"
                 f"-b{cfg.get('budget_frac', 0.25)}-w{cfg.get('w_max', 3)}")
+    if cfg.get("distill_lambda", 1.0) != 1.0:
+        # 14B recovery drops KL distillation (teacher + fp32 student OOMs)
+        arm += f", distill{cfg['distill_lambda']}"
     return arm + ")"
 
 

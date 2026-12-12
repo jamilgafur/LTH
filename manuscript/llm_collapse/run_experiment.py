@@ -420,6 +420,10 @@ def run(cfg: RunConfig) -> dict:
                 # the collapsed layers are the surgery site: a restricted
                 # recovery (e.g. norm,bias) must still be allowed to tune them
                 trainable = trainable + collapsed_param_names(model, cfg.stack, spans)
+            if teacher is not None and cfg.distill_lambda == 0:
+                # fit is done; without KL recovery the fp16 teacher only eats
+                # memory -- at 13B+ it collides with finetune's fp32 student
+                teacher = None
             metrics["finetune"] = finetune(model, tokenizer, texts,
                                            cfg.finetune_steps, cfg.finetune_lr,
                                            cfg.max_length, cfg.seed,
