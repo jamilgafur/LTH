@@ -9,6 +9,7 @@
 #   runs/<name>/config.json    the exact configuration
 import argparse
 import copy
+import gc
 import importlib
 import json
 import random
@@ -422,8 +423,16 @@ def run(cfg: RunConfig) -> dict:
                 trainable = trainable + collapsed_param_names(model, cfg.stack, spans)
             if teacher is not None and cfg.distill_lambda == 0:
                 # fit is done; without KL recovery the fp16 teacher only eats
-                # memory -- at 13B+ it collides with finetune's fp32 student
+                # memory -- at 13B+ it collides with finetune's fp32 student.
+                # Move to CPU first: some hidden ref survived plain `= None`
+                # (14B OOMed with the teacher's 29GB still allocated), and
+                # .to("cpu") frees the GPU storage regardless of who holds it.
+                teacher.to("cpu")
                 teacher = None
+                gc.collect()
+                torch.cuda.empty_cache()
+                print(f"[mem] pre-finetune "
+                      f"{torch.cuda.memory_allocated() / 2**30:.1f}GiB")
             metrics["finetune"] = finetune(model, tokenizer, texts,
                                            cfg.finetune_steps, cfg.finetune_lr,
                                            cfg.max_length, cfg.seed,

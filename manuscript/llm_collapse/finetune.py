@@ -115,6 +115,7 @@ def finetune(model, tokenizer, texts: List[str], steps: int = 50,
         _save_ckpt(ckpt_path, model, opt, rng, losses, steps)
     model.eval()
     if src_dtype != torch.float32:
+        del opt  # AdamW states can be GBs; don't hold them during the cast
         model.to(src_dtype)
     # `steps` counts real optimizer updates: too-short windows are skipped
     return {"steps": len(losses), "requested_steps": steps, "lr": lr,
