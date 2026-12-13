@@ -1,50 +1,59 @@
 # Compression and resource savings
 
-Perplexity is measured on the **held-out** evaluation corpus after recovery training (each run's `eval_source` names it); runs that evaluated on the recovery corpus are excluded. Multi-seed cells are mean±std. `Δ HS acc` is the HellaSwag zero-shot accuracy change. `fwd ms saved` is measured on the same hardware per model.
+Perplexity is measured on the **held-out** evaluation corpus after recovery training (each run's `eval_source` names it); runs that evaluated on the recovery corpus are excluded. Multi-seed cells are mean±std. `Δ HS acc` is the HellaSwag zero-shot accuracy change; `Δ zs mean` averages the 5 common-sense tasks (hellaswag, arc_easy, arc_challenge, piqa, winogrande) at full task sizes (mmlu excluded for comparability); `Δ MMLU` is filled where mmlu was measured. `fwd ms saved` is measured on the same hardware per model. Caveats: identical reruns reproduce Δ ppl to <1% except near the collapse cliff (single-seed rows there can wander under fp16 nondeterminism), and timing cells vary up to 2x across nodes.
 
-| model | arm | seeds | ppl before | ppl after | Δ ppl | Δ HS acc | params saved | size saved | fwd ms saved |
-|---|---|---|---|---|---|---|---|---|---|
-| opt-350m | control (none, ft500) | 1 | 30.76 | 32.29 | 1.53 | -0.9% | 0.0% | 0.0% | -3.9% |
-| opt-350m | drop (variance, ft500) | 1 | 30.76 | 48.59 | 17.84 | -5.0% | 22.8% | 22.8% | 23.6% |
-| opt-350m | mean (random, ft500) | 1 | 30.76 | 35.77 | 5.02 | -2.0% | 3.8% | 3.8% | 2.1% |
-| opt-350m | mean (relevance, ft500) | 1 | 30.76 | 34.58 | 3.83 | -0.6% | 3.8% | 3.8% | 2.9% |
-| opt-350m | mean (variance, ft500) | 1 | 30.76 | 47.53 | 16.77 | -4.9% | 15.2% | 15.2% | 17.1% |
-| opt-350m | mean (variance, ft500, fit300, tail0.15) | 1 | 30.76 | 44.82 | 14.06 | -4.5% | 15.2% | 15.2% | 15.0% |
-| opt-350m | replacement:replacements.CheapLayer (variance, ft500) | 1 | 30.76 | 63.69 | 32.93 | -6.1% | 22.2% | 22.2% | 23.8% |
-| pythia-410m | control (none, ft500) | 1 | 21.48 | 29.07 | 7.59 | -1.9% | 0.0% | 0.0% | -2.8% |
-| pythia-410m | drop (variance, ft500) | 1 | 21.48 | 43.23 | 21.75 | -7.0% | 15.5% | 15.5% | 18.7% |
-| pythia-410m | mean (random, ft500) | 1 | 21.48 | 32.61 | 11.13 | -3.5% | 3.1% | 3.1% | 0.1% |
-| pythia-410m | mean (relevance, ft500) | 1 | 21.48 | 31.64 | 10.16 | -4.0% | 3.1% | 3.1% | 5.4% |
-| pythia-410m | mean (tiling, ft500) | 1 | 21.48 | 496.32 | 474.84 | -14.7% | 37.3% | 37.3% | 45.9% |
-| pythia-410m | mean (variance, ft500) | 1 | 21.48 | 42.23 | 20.76 | -7.0% | 9.3% | 9.3% | 11.5% |
-| pythia-410m | mean (variance, ft500, fit300, tail0.15) | 1 | 21.48 | 39.79 | 18.31 | -6.7% | 9.3% | 9.3% | 11.7% |
-| pythia-410m | replacement:replacements.CheapLayer (variance, ft500) | 1 | 21.48 | 61.11 | 39.63 | -9.5% | 15.0% | 15.0% | 15.8% |
-| qwen2.5-3b | drop (variance, ft500, norm/bias) | 1 | 10.67 | 17.67 | 7.01 | -19.8% | 22.5% | 22.5% | 22.9% |
-| qwen2.5-3b | drop (variance, ft500, norm/bias, g1.0-0.0-b0.15-w3) | 1 | 10.67 | 11.95 | 1.28 | -5.2% | 7.5% | 7.5% | 9.7% |
-| qwen2.5-3b | mean (variance, ft500, fit300, tail0.15, norm/bias) | 1 | 10.67 | 14.35 | 3.69 | -18.2% | 15.0% | 15.0% | 16.8% |
-| qwen2.5-3b | mean (variance, ft500, fit300, tail0.15, tol0.4, norm/bias, g1.0-0.0-b0.35-w3) | 1 | 10.67 | 17.03 | 6.36 | -24.4% | 17.5% | 17.5% | 5.5% |
-| qwen2.5-3b | surrogate0.25 (variance, ft500, fit300, tail0.15, norm/bias) | 3 | 10.67 | 15.17±0.14 | 4.51±0.14 | -21.0%±0.2% | 19.9% | 19.9% | 15.5%±1.8% |
-| qwen2.5-3b | surrogate0.5 (variance, ft500, fit300, tail0.15, norm/bias) | 1 | 10.67 | 15.38 | 4.71 | -21.2% | 18.3% | 18.3% | 16.2% |
-| qwen2.5-7b | drop (variance, ft500, fit300, tail0.15, norm/bias) | 1 | 8.74 | 12.62 | 3.88 | -15.9% | 18.4% | 18.4% | 21.0% |
-| qwen2.5-7b | mean (variance, ft500, fit300, tail0.15, norm/bias) | 1 | 8.74 | 11.88 | 3.14 | -16.1% | 12.2% | 12.2% | 13.0% |
-| qwen2.5-7b | surrogate0.25 (variance, ft500, fit300, tail0.15, norm/bias) | 1 | 8.74 | 11.15 | 2.41 | -13.4% | 16.3% | 16.3% | 15.4% |
-| tinyllama-1.1b | control (none, ft500, norm/bias) | 2 | 10.80 | 10.77±0.00 | -0.03±0.00 | -0.0%±0.0% | 0.0% | 0.0% | 2.2%±1.1% |
-| tinyllama-1.1b | drop (variance, ft500) | 1 | 10.80 | 20.08 | 9.28 | -18.0% | 20.0% | 20.0% | 12.4% |
-| tinyllama-1.1b | drop (variance, ft500, norm/bias) | 3 | 10.80 | 34.63±0.06 | 23.83±0.06 | -21.6%±0.0% | 20.0% | 20.0% | 24.6%±6.9% |
-| tinyllama-1.1b | drop (variance, ft500, norm/bias, g1.0-0.0-b0.15-w3) | 3 | 10.80 | 16.62±0.02 | 5.82±0.02 | -16.9%±0.0% | 12.0% | 12.0% | 13.9%±1.8% |
-| tinyllama-1.1b | mean (random, ft500) | 1 | 10.80 | 18.25 | 7.45 | -8.8% | 4.0% | 4.0% | 13.9% |
-| tinyllama-1.1b | mean (relevance, ft500) | 1 | 10.80 | 14.71 | 3.91 | -6.2% | 4.0% | 4.0% | 6.5% |
-| tinyllama-1.1b | mean (tiling, ft500) | 1 | 10.80 | 426.50 | 415.70 | -34.6% | 44.0% | 44.0% | 42.7% |
-| tinyllama-1.1b | mean (variance, ft500, fit300, tail0.15, norm/bias) | 3 | 10.80 | 20.79±3.10 | 9.99±3.10 | -17.9%±1.6% | 12.0% | 12.0% | 12.8%±3.8% |
-| tinyllama-1.1b | mean (variance, ft500, fit300, tail0.15, tol0.5, norm/bias, g1.0-0.0-b0.35-w3) | 1 | 10.80 | 18.71 | 7.91 | -19.9% | 16.0% | 16.0% | 18.3% |
-| tinyllama-1.1b | mean (variance, ft500, fit300, tail0.15, tol0.6, norm/bias, g1.0-0.0-b0.45-w3) | 1 | 10.80 | 41.45 | 30.65 | -29.0% | 24.0% | 24.0% | 26.2% |
-| tinyllama-1.1b | mean (variance, ft500, fit300, tail0.15, tol0.7, norm/bias, g1.0-0.0-b0.45-w3) | 1 | 10.80 | 41.45 | 30.65 | -29.0% | 24.0% | 24.0% | 17.7% |
-| tinyllama-1.1b | mean (variance, ft500, fit300, tail0.15, tol0.75, norm/bias, g1.0-0.0-b0.5-w3) | 1 | 10.80 | 69.37 | 58.57 | -31.3% | 28.0% | 28.0% | 28.9% |
-| tinyllama-1.1b | mean (variance, ft500, norm/bias) | 2 | 10.80 | 28.93±0.07 | 18.13±0.07 | -20.1%±0.1% | 12.0% | 12.0% | 18.5%±4.4% |
-| tinyllama-1.1b | surrogate0.25 (variance, ft500, fit300, tail0.15, norm/bias) | 3 | 10.80 | 18.81±0.12 | 8.01±0.12 | -16.8%±0.1% | 16.0% | 16.0% | 15.0%±0.9% |
-| tinyllama-1.1b | surrogate0.25 (variance, ft500, fit300, tail0.15, norm/bias, g1.0-0.0-b0.15-w3) | 1 | 10.80 | 12.84 | 2.04 | -11.1% | 10.0% | 10.0% | 27.1% |
-| tinyllama-1.1b | surrogate0.5 (variance, ft500, fit300, tail0.15, norm/bias) | 3 | 10.80 | 18.77±0.10 | 7.97±0.10 | -16.9%±0.1% | 15.2% | 15.2% | 14.6%±0.9% |
-| tinyllama-1.1b | surrogate0.5 (variance, ft500, fit300, tail0.15, norm/bias, g1.0-0.0-b0.15-w3) | 1 | 10.80 | 12.79 | 1.99 | -11.1% | 9.6% | 9.6% | 11.3% |
+| model | arm | seeds | ppl before | ppl after | Δ ppl | Δ HS acc | Δ zs mean | Δ MMLU | params saved | size saved | fwd ms saved |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| opt-350m | control (none, ft500) | 1 | 30.76 | 32.29 | 1.53 | -0.9% | -1.5% | - | 0.0% | 0.0% | -3.9% |
+| opt-350m | drop (variance, ft500) | 1 | 30.76 | 48.59 | 17.84 | -5.0% | -3.6% | - | 22.8% | 22.8% | 23.6% |
+| opt-350m | mean (random, ft500) | 1 | 30.76 | 35.77 | 5.02 | -2.0% | -1.5% | - | 3.8% | 3.8% | 2.1% |
+| opt-350m | mean (relevance, ft500) | 1 | 30.76 | 34.58 | 3.83 | -0.6% | -1.5% | - | 3.8% | 3.8% | 2.9% |
+| opt-350m | mean (variance, ft500) | 1 | 30.76 | 47.53 | 16.77 | -4.9% | -3.3% | - | 15.2% | 15.2% | 17.1% |
+| opt-350m | mean (variance, ft500, fit300, tail0.15) | 1 | 30.76 | 44.82 | 14.06 | -4.5% | -2.8% | - | 15.2% | 15.2% | 15.0% |
+| opt-350m | replacement:replacements.CheapLayer (variance, ft500) | 1 | 30.76 | 63.69 | 32.93 | -6.1% | -4.8% | - | 22.2% | 22.2% | 23.8% |
+| pythia-410m | control (none, ft500) | 1 | 21.48 | 29.07 | 7.59 | -1.9% | -1.0% | - | 0.0% | 0.0% | -2.8% |
+| pythia-410m | drop (variance, ft500) | 1 | 21.48 | 43.23 | 21.75 | -7.0% | -4.1% | - | 15.5% | 15.5% | 18.7% |
+| pythia-410m | mean (random, ft500) | 1 | 21.48 | 32.61 | 11.13 | -3.5% | -2.4% | - | 3.1% | 3.1% | 0.1% |
+| pythia-410m | mean (relevance, ft500) | 1 | 21.48 | 31.64 | 10.16 | -4.0% | -2.8% | - | 3.1% | 3.1% | 5.4% |
+| pythia-410m | mean (tiling, ft500) | 1 | 21.48 | 496.32 | 474.84 | -14.7% | -10.7% | - | 37.3% | 37.3% | 45.9% |
+| pythia-410m | mean (variance, ft500) | 1 | 21.48 | 42.23 | 20.76 | -7.0% | -4.5% | - | 9.3% | 9.3% | 11.5% |
+| pythia-410m | mean (variance, ft500, fit300, tail0.15) | 1 | 21.48 | 39.79 | 18.31 | -6.7% | -3.9% | - | 9.3% | 9.3% | 11.7% |
+| pythia-410m | replacement:replacements.CheapLayer (variance, ft500) | 1 | 21.48 | 61.11 | 39.63 | -9.5% | -5.8% | - | 15.0% | 15.0% | 15.8% |
+| qwen2.5-14b | drop (variance, ft500, fit300, tail0.15, norm/bias) | 1 | 6.50 | 13.26 | 6.75 | -16.9% | -15.9% | -50.2% | 22.4% | 22.4% | -264.6% |
+| qwen2.5-14b | mean (variance, ft500, fit300, tail0.15, norm/bias) | 1 | 6.50 | 10.20 | 3.70 | -14.4% | -12.6% | -49.2% | 14.9% | 14.9% | -23.9% |
+| qwen2.5-14b | surrogate0.25 (variance, ft500, fit300, tail0.15, norm/bias) | 1 | 6.50 | 11.09 | 4.59 | -17.4% | -14.8% | -51.5% | 18.5% | 18.5% | 0.4% |
+| qwen2.5-3b | drop (shortgpt, ft500, norm/bias, bi0.2) | 1 | 10.67 | 14.79 | 4.13 | -13.2% | -11.1% | -31.9% | 17.5% | 17.5% | 12.9% |
+| qwen2.5-3b | drop (variance, ft500, norm/bias) | 5 | 10.67±0.00 | 17.66±0.01 | 6.99±0.01 | -19.8%±0.0% | -13.8%±0.1% | -40.4%±0.0% | 22.5% | 22.5% | 33.6%±19.5% |
+| qwen2.5-3b | drop (variance, ft500, norm/bias, g1.0-0.0-b0.15-w3) | 1 | 10.67 | 11.95 | 1.28 | -5.2% | -4.0% | - | 7.5% | 7.5% | 9.7% |
+| qwen2.5-3b | mean (variance, ft500, fit300, tail0.15, norm/bias) | 1 | 10.67 | 14.35 | 3.69 | -18.2% | -12.2% | - | 15.0% | 15.0% | 16.8% |
+| qwen2.5-3b | mean (variance, ft500, fit300, tail0.15, tol0.4, norm/bias, g1.0-0.0-b0.35-w3) | 5 | 10.67±0.00 | 17.93±2.39 | 7.26±2.39 | -24.3%±0.9% | -15.8%±0.7% | -41.7%±0.5% | 17.5% | 17.5% | 16.0%±6.2% |
+| qwen2.5-3b | surrogate0.25 (variance, ft500, fit300, tail0.15, norm/bias) | 5 | 10.67±0.00 | 15.28±0.20 | 4.61±0.20 | -21.2%±0.2% | -13.4%±0.3% | -41.1%±0.3% | 19.9% | 19.9% | 15.4%±2.4% |
+| qwen2.5-3b | surrogate0.5 (variance, ft500, fit300, tail0.15, norm/bias) | 1 | 10.67 | 15.38 | 4.71 | -21.2% | -14.0% | - | 18.3% | 18.3% | 16.2% |
+| qwen2.5-7b | drop (shortgpt, ft500, norm/bias, bi0.15) | 1 | 8.74 | 10.90 | 2.16 | -9.1% | -6.9% | -26.8% | 12.2% | 12.2% | 13.8% |
+| qwen2.5-7b | drop (variance, ft500, fit300, tail0.15, norm/bias) | 3 | 8.74 | 12.61±0.01 | 3.87±0.01 | -15.9%±0.0% | -12.8%±0.0% | -42.1%±0.0% | 18.4% | 18.4% | 20.8%±1.3% |
+| qwen2.5-7b | mean (variance, ft500, fit300, tail0.15, norm/bias) | 3 | 8.74 | 11.67±0.21 | 2.93±0.21 | -15.5%±0.6% | -13.0%±0.2% | -47.3%±0.8% | 12.2% | 12.2% | 13.6%±0.4% |
+| qwen2.5-7b | surrogate0.25 (variance, ft500, fit300, tail0.15, norm/bias) | 3 | 8.74 | 11.13±0.03 | 2.39±0.03 | -14.0%±0.5% | -11.2%±0.3% | -45.3%±1.0% | 16.3% | 16.3% | 16.5%±0.1% |
+| tinyllama-1.1b | control (none, ft500, norm/bias) | 2 | 10.80 | 10.77±0.00 | -0.03±0.00 | -0.0%±0.0% | +0.1%±0.0% | - | 0.0% | 0.0% | 2.2%±1.1% |
+| tinyllama-1.1b | drop (shortgpt, ft500, norm/bias, bi0.1) | 1 | 10.80 | 17.21 | 6.41 | -6.0% | -4.0% | -1.9% | 8.0% | 8.0% | 7.4% |
+| tinyllama-1.1b | drop (shortgpt, ft500, norm/bias, bi0.15) | 1 | 10.80 | 28.51 | 17.71 | -10.9% | -7.4% | -1.7% | 12.0% | 12.0% | 13.0% |
+| tinyllama-1.1b | drop (shortgpt, ft500, norm/bias, bi0.2) | 1 | 10.80 | 32.78 | 21.98 | -14.9% | -9.5% | -0.3% | 16.0% | 16.0% | 16.6% |
+| tinyllama-1.1b | drop (shortgpt, ft500, norm/bias, bi0.25) | 1 | 10.80 | 38.44 | 27.64 | -19.2% | -12.1% | -0.1% | 20.0% | 20.0% | 17.2% |
+| tinyllama-1.1b | drop (variance, ft500) | 1 | 10.80 | 20.08 | 9.28 | -18.0% | -10.1% | - | 20.0% | 20.0% | 12.4% |
+| tinyllama-1.1b | drop (variance, ft500, norm/bias) | 3 | 10.80 | 34.63±0.06 | 23.83±0.06 | -21.6%±0.0% | -12.6%±0.0% | - | 20.0% | 20.0% | 24.6%±6.9% |
+| tinyllama-1.1b | drop (variance, ft500, norm/bias, g1.0-0.0-b0.15-w3) | 5 | 10.80±0.00 | 16.62±0.02 | 5.82±0.02 | -16.9%±0.0% | -9.2%±0.1% | -1.5%±0.1% | 12.0% | 12.0% | 10.1%±10.6% |
+| tinyllama-1.1b | mean (random, ft500) | 1 | 10.80 | 18.25 | 7.45 | -8.8% | -5.9% | - | 4.0% | 4.0% | 13.9% |
+| tinyllama-1.1b | mean (relevance, ft500) | 1 | 10.80 | 14.71 | 3.91 | -6.2% | -4.0% | - | 4.0% | 4.0% | 6.5% |
+| tinyllama-1.1b | mean (tiling, ft500) | 1 | 10.80 | 426.50 | 415.70 | -34.6% | -20.8% | - | 44.0% | 44.0% | 42.7% |
+| tinyllama-1.1b | mean (variance, ft500, fit300, tail0.15, norm/bias) | 5 | 10.80±0.00 | 20.22±1.62 | 9.42±1.62 | -17.5%±0.9% | -10.8%±0.6% | -1.7%±0.3% | 12.0% | 12.0% | 10.2%±6.9% |
+| tinyllama-1.1b | mean (variance, ft500, fit300, tail0.15, tol0.5, norm/bias, g1.0-0.0-b0.35-w3) | 1 | 10.80 | 18.71 | 7.91 | -19.9% | -10.5% | - | 16.0% | 16.0% | 18.3% |
+| tinyllama-1.1b | mean (variance, ft500, fit300, tail0.15, tol0.6, norm/bias, g1.0-0.0-b0.45-w3) | 1 | 10.80 | 41.45 | 30.65 | -29.0% | -16.9% | - | 24.0% | 24.0% | 26.2% |
+| tinyllama-1.1b | mean (variance, ft500, fit300, tail0.15, tol0.7, norm/bias, g1.0-0.0-b0.45-w3) | 1 | 10.80 | 41.45 | 30.65 | -29.0% | -16.9% | - | 24.0% | 24.0% | 17.7% |
+| tinyllama-1.1b | mean (variance, ft500, fit300, tail0.15, tol0.75, norm/bias, g1.0-0.0-b0.5-w3) | 1 | 10.80 | 69.37 | 58.57 | -31.3% | -19.1% | - | 28.0% | 28.0% | 28.9% |
+| tinyllama-1.1b | mean (variance, ft500, norm/bias) | 2 | 10.80 | 28.93±0.07 | 18.13±0.07 | -20.1%±0.1% | -12.1%±0.0% | - | 12.0% | 12.0% | 18.5%±4.4% |
+| tinyllama-1.1b | surrogate0.25 (variance, ft500, fit300, tail0.15, norm/bias) | 3 | 10.80 | 18.81±0.12 | 8.01±0.12 | -16.8%±0.1% | -9.8%±0.2% | - | 16.0% | 16.0% | 15.0%±0.9% |
+| tinyllama-1.1b | surrogate0.25 (variance, ft500, fit300, tail0.15, norm/bias, g1.0-0.0-b0.15-w3) | 5 | 10.80±0.00 | 12.88±0.04 | 2.08±0.04 | -10.9%±0.3% | -6.3%±0.3% | -0.8%±0.4% | 10.0% | 10.0% | 7.2%±2.2% |
+| tinyllama-1.1b | surrogate0.5 (variance, ft500, fit300, tail0.15, norm/bias) | 3 | 10.80 | 18.77±0.10 | 7.97±0.10 | -16.9%±0.1% | -9.7%±0.2% | - | 15.2% | 15.2% | 14.6%±0.9% |
+| tinyllama-1.1b | surrogate0.5 (variance, ft500, fit300, tail0.15, norm/bias, g1.0-0.0-b0.15-w3) | 1 | 10.80 | 12.79 | 1.99 | -11.1% | -6.2% | - | 9.6% | 9.6% | 11.3% |
 
 ## Example outputs
 
@@ -461,11 +470,73 @@ The Unrecorded Chronicles is a Japanese manga series written and illustrated by 
 
 The game's soundtrack is a mix of the original soundtrack from the original series, and the soundtrack of the original series . The soundtrack is a mix
 
+### qwen2.5-14b -- qwen2.5-14b_variance_tol0.25_drop_ft500_ev64_fit300_tail0.15_norm-bias
+
+**prompt:** `= Valkyria Chronicles III =`
+- **before:** = Valkyria Chronicles III = == Overview == Valkyria Chronicles III is a tactical role-playing game developed by Sega and published by Sega for the PlayStation Portable. It is the third game in
+- **after:** = Valkyria Chronicles III = = Valkyria Chronicles = = Valkyria Chronicles = = Valkyria Chronicles = = Valkyria Chronicles = = Valkyria = = Valky
+
+**prompt:** `Senjō no Valkyria 3 : Unrecorded Chronic`
+- **before:** Senjō no Valkyria 3 : Unrecorded Chronicler - Jeux vidéo (PS3)
+Unrecorded Chronicler
+Senjō no Valkyria 3 : Unrecorded Chronicler (PS
+- **after:** Senjō no Valkyria 3 : Unrecorded Chronicler of the War
+The Japanese invasion of China is a subject that has been the focus of much debate. The Japanese military was defeated in China, but the
+
+### qwen2.5-14b -- qwen2.5-14b_variance_tol0.25_mean_ft500_ev64_fit300_tail0.15_norm-bias
+
+**prompt:** `= Valkyria Chronicles III =`
+- **before:** = Valkyria Chronicles III = == Overview == Valkyria Chronicles III is a tactical role-playing game developed by Sega and published by Sega for the PlayStation Portable. It is the third game in
+- **after:** = Valkyria Chronicles III = == Valkyria Chronicles III == The third game in the series, Valkyria Chronicles III, was released on the PlayStation 3 in 201
+
+**prompt:** `Senjō no Valkyria 3 : Unrecorded Chronic`
+- **before:** Senjō no Valkyria 3 : Unrecorded Chronicler - Jeux vidéo (PS3)
+Unrecorded Chronicler
+Senjō no Valkyria 3 : Unrecorded Chronicler (PS
+- **after:** Senjō no Valkyria 3 : Unrecorded Chronicler of the War
+
+Senjō no Valkyria 3
+
+Senjō no Valkyria 3
+
+The third game in the Valky
+
+### qwen2.5-14b -- qwen2.5-14b_variance_tol0.25_surrogate_ft500_ev64_fit300_tail0.15_sr0.25_norm-bias
+
+**prompt:** `= Valkyria Chronicles III =`
+- **before:** = Valkyria Chronicles III = == Overview == Valkyria Chronicles III is a tactical role-playing game developed by Sega and published by Sega for the PlayStation Portable. It is the third game in
+- **after:** = Valkyria Chronicles III = == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == ==
+
+**prompt:** `Senjō no Valkyria 3 : Unrecorded Chronic`
+- **before:** Senjō no Valkyria 3 : Unrecorded Chronicler - Jeux vidéo (PS3)
+Unrecorded Chronicler
+Senjō no Valkyria 3 : Unrecorded Chronicler (PS
+- **after:** Senjō no Valkyria 3 : Unrecorded Chronicler
+The Unrecorded Chronicles
+The Unrecorded Chronicles
+The Unrecorded Chronicles
+The Unrecorded Chronicles
+The Unrecorded Chronicles
+
+
+### qwen2.5-3b -- qwen2.5-3b_shortgpt_bi0.2_drop_ft500_ev256_norm-bias
+
+**prompt:** `= Valkyria Chronicles III =`
+- **before:** = Valkyria Chronicles III = [[Image:ValkyriaChroniclesIII.jpg|thumb|200px|Valkyria Chronicles III]] === Description === Valkyria
+- **after:** = Valkyria Chronicles III = The game is a remake of the original Valkyria Chronicles. It is a turn-based strategy game. = Valkyria Chronicles = = = = = =
+
+**prompt:** `Senjō no Valkyria 3 : Unrecorded Chronic`
+- **before:** Senjō no Valkyria 3 : Unrecorded Chronicler
+Senjō no Valkyria 3 : Unrecorded Chronicler
+Senjō no Valkyria 3 : Unrecorded Chronic
+- **after:** Senjō no Valkyria 3 : Unrecorded Chronicler of the War of the Three Kingdoms
+The War of the Three Kingdoms is a historical fiction set in the 17th century. It is
+
 ### qwen2.5-3b -- qwen2.5-3b_variance_tol0.25_drop_ft500_ev256_norm-bias
 
 **prompt:** `= Valkyria Chronicles III =`
 - **before:** = Valkyria Chronicles III = [[Image:ValkyriaChroniclesIII.jpg|thumb|200px|Valkyria Chronicles III]] === Description === Valkyria
-- **after:** = Valkyria Chronicles III = Valkyria Chronicles III is a 2010 video game developed by Konami. It is the third game in the series. It is a third
+- **after:** = Valkyria Chronicles III = Valkyria Chronicles III is a 2008 video game developed by Konami. It is the third game in the series. The game is a
 
 **prompt:** `Senjō no Valkyria 3 : Unrecorded Chronic`
 - **before:** Senjō no Valkyria 3 : Unrecorded Chronicler
@@ -488,6 +559,19 @@ Senjō no Valkyria 3 : Unrecorded Chronic
 Senjō no Valkyria 3 : Unrecorded Chronicler
 Senjō no Valkyria 3 : Unrecorded Chronic
 
+### qwen2.5-3b -- qwen2.5-3b_variance_tol0.25_drop_ft500_ev256_s43_norm-bias
+
+**prompt:** `= Valkyria Chronicles III =`
+- **before:** = Valkyria Chronicles III = [[Image:ValkyriaChroniclesIII.jpg|thumb|200px|Valkyria Chronicles III]] === Description === Valkyria
+- **after:** = Valkyria Chronicles III = Valkyria Chronicles III is a 2008 video game developed by Konami. It is the third game in the series. The game is a
+
+**prompt:** `Senjō no Valkyria 3 : Unrecorded Chronic`
+- **before:** Senjō no Valkyria 3 : Unrecorded Chronicler
+Senjō no Valkyria 3 : Unrecorded Chronicler
+Senjō no Valkyria 3 : Unrecorded Chronic
+- **after:** Senjō no Valkyria 3 : Unrecorded Chronicler of the War of the Nations
+The Valkyrie Chronicles is a series of video games based on the Valkyrie Profile, a series of role-playing
+
 ### qwen2.5-3b -- qwen2.5-3b_variance_tol0.25_mean_ft500_ev256_fit300_tail0.15_norm-bias
 
 **prompt:** `= Valkyria Chronicles III =`
@@ -505,7 +589,7 @@ The Valkyria Chronicles is a video game developed by the Japanese developer, Koe
 
 **prompt:** `= Valkyria Chronicles III =`
 - **before:** = Valkyria Chronicles III = [[Image:ValkyriaChroniclesIII.jpg|thumb|200px|Valkyria Chronicles III]] === Description === Valkyria
-- **after:** = Valkyria Chronicles III = The Valkyria Chronicles is a video game developed by Konami Computer Entertainment Studios. It is a third-person shooter set in a post-apocalyptic world. The
+- **after:** = Valkyria Chronicles III = The Valkyria Chronicles is a video game developed by Konami Computer Entertainment Studios. It is the third installment in the Valkyria Chronicles series, and is
 
 **prompt:** `Senjō no Valkyria 3 : Unrecorded Chronic`
 - **before:** Senjō no Valkyria 3 : Unrecorded Chronicler
@@ -525,22 +609,58 @@ Senjō no Valkyria is a 2012 video game developed by Atlus. It is the
 Senjō no Valkyria 3 : Unrecorded Chronicler
 Senjō no Valkyria 3 : Unrecorded Chronic
 - **after:** Senjō no Valkyria 3 : Unrecorded Chronicler of the War of the Worlds
-Senjō no Valkyria is a 2012 video game developed by FromSoftware. The game is
+
+Senjō no Valkyria is a 2013 video game developed by FromSoftware. It is the
 
 ### qwen2.5-3b -- qwen2.5-3b_variance_tol0.4_mean_ft500_ev256_fit300_tail0.15_norm-bias_g1.0-0.0-b0.35-w3
 
 **prompt:** `= Valkyria Chronicles III =`
 - **before:** = Valkyria Chronicles III = [[Image:ValkyriaChroniclesIII.jpg|thumb|200px|Valkyria Chronicles III]] === Description === Valkyria
-- **after:** = Valkyria Chronicles III = [[Valkyria Chronicles]] is a [[Valkyria Chronicles]] video game for the PlayStation 3. It is a [[Valkyria
+- **after:** = Valkyria Chronicles III = [[Image:Valkyria Chronicles III]] [[Image:Valkyria Chronicles III]] [[Image:Valkyria Chronicles III]] [[Image
 
 **prompt:** `Senjō no Valkyria 3 : Unrecorded Chronic`
 - **before:** Senjō no Valkyria 3 : Unrecorded Chronicler
 Senjō no Valkyria 3 : Unrecorded Chronicler
 Senjō no Valkyria 3 : Unrecorded Chronic
 - **after:** Senjō no Valkyria 3 : Unrecorded Chronicler of the War of the Roses
-The Valkyrie Chronicles is a 2015 Japanese anime series created by Studio Ghibli. The series
+The Valkyrie Chronicles is a video game developed by the Japanese company Atlus. It is a remake of the original
+
+### qwen2.5-3b -- qwen2.5-3b_variance_tol0.4_mean_ft500_ev256_fit300_tail0.15_s43_norm-bias_g1.0-0.0-b0.35-w3
+
+**prompt:** `= Valkyria Chronicles III =`
+- **before:** = Valkyria Chronicles III = [[Image:ValkyriaChroniclesIII.jpg|thumb|200px|Valkyria Chronicles III]] === Description === Valkyria
+- **after:** = Valkyria Chronicles III = [[Image: Valkyria Chronicles III]] [[Image: Valkyria Chronicles III]] [[Image: Valkyria Chronicles III]] [[Image: Valky
+
+**prompt:** `Senjō no Valkyria 3 : Unrecorded Chronic`
+- **before:** Senjō no Valkyria 3 : Unrecorded Chronicler
+Senjō no Valkyria 3 : Unrecorded Chronicler
+Senjō no Valkyria 3 : Unrecorded Chronic
+- **after:** Senjō no Valkyria 3 : Unrecorded Chronicler of the War, a new game from the developers of the Valkyria Chronicles, is now available for download on the PlayStation Store. The game is also
+
+### qwen2.5-7b -- qwen2.5-7b_shortgpt_bi0.15_drop_ft500_ev128_norm-bias
+
+**prompt:** `= Valkyria Chronicles III =`
+- **before:** = Valkyria Chronicles III = == Story == The story takes place in the year 2010, in a world where the nations of the world are divided into two factions: the
+- **after:** = Valkyria Chronicles III = == Story == The story takes place in the year 2007, in a world where the [[War of the World]] has been raging for 
+
+**prompt:** `Senjō no Valkyria 3 : Unrecorded Chronic`
+- **before:** Senjō no Valkyria 3 : Unrecorded Chronicler (戦場のヴァルキュリア3 未記録の録音者, Senjō no Valkyria 3:
+- **after:** Senjō no Valkyria 3 : Unrecorded Chronicler's Tale
+Senjō no Valkyria 3 : Unrecorded Chronicler's Tale
+Senjō no Valkyria 3 :
 
 ### qwen2.5-7b -- qwen2.5-7b_variance_tol0.25_drop_ft500_ev128_fit300_tail0.15_norm-bias
+
+**prompt:** `= Valkyria Chronicles III =`
+- **before:** = Valkyria Chronicles III = == Story == The story takes place in the year 2010, in a world where the nations of the world are divided into two factions: the
+- **after:** = Valkyria Chronicles III = == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == ==
+
+**prompt:** `Senjō no Valkyria 3 : Unrecorded Chronic`
+- **before:** Senjō no Valkyria 3 : Unrecorded Chronicler (戦場のヴァルキュリア3 未記録の録音者, Senjō no Valkyria 3:
+- **after:** Senjō no Valkyria 3 : Unrecorded Chronicler's Tale (Valkyria Chronicles) - 2011-03-11
+Valkyria Chronicles - 20
+
+### qwen2.5-7b -- qwen2.5-7b_variance_tol0.25_drop_ft500_ev128_fit300_tail0.15_s43_norm-bias
 
 **prompt:** `= Valkyria Chronicles III =`
 - **before:** = Valkyria Chronicles III = == Story == The story takes place in the year 2010, in a world where the nations of the world are divided into two factions: the
@@ -563,6 +683,17 @@ Valkyria Chronicles - 20
 Senjō no Valkyria 3 : Unrecorded Chronicler (2013)
 Senjō no
 
+### qwen2.5-7b -- qwen2.5-7b_variance_tol0.25_mean_ft500_ev128_fit300_tail0.15_s43_norm-bias
+
+**prompt:** `= Valkyria Chronicles III =`
+- **before:** = Valkyria Chronicles III = == Story == The story takes place in the year 2010, in a world where the nations of the world are divided into two factions: the
+- **after:** = Valkyria Chronicles III = == Story == The story takes place in the year 2010, in the fictional country of Valkyria Chronicles. The main character, Emilie
+
+**prompt:** `Senjō no Valkyria 3 : Unrecorded Chronic`
+- **before:** Senjō no Valkyria 3 : Unrecorded Chronicler (戦場のヴァルキュリア3 未記録の録音者, Senjō no Valkyria 3:
+- **after:** Senjō no Valkyria 3 : Unrecorded Chronicler - 2012-03-25
+Senjō no Valkyria 3 : Unrecorded Chronicler - 2
+
 ### qwen2.5-7b -- qwen2.5-7b_variance_tol0.25_surrogate_ft500_ev128_fit300_tail0.15_sr0.25_norm-bias
 
 **prompt:** `= Valkyria Chronicles III =`
@@ -572,6 +703,19 @@ Senjō no
 **prompt:** `Senjō no Valkyria 3 : Unrecorded Chronic`
 - **before:** Senjō no Valkyria 3 : Unrecorded Chronicler (戦場のヴァルキュリア3 未記録の録音者, Senjō no Valkyria 3:
 - **after:** Senjō no Valkyria 3 : Unrecorded Chronicler (Senjō no Valkyria 3) est un jeu vidéo de rôle développé par Clover Studio, sorti le 2010
+
+### qwen2.5-7b -- qwen2.5-7b_variance_tol0.25_surrogate_ft500_ev128_fit300_tail0.15_sr0.25_s43_norm-bias
+
+**prompt:** `= Valkyria Chronicles III =`
+- **before:** = Valkyria Chronicles III = == Story == The story takes place in the year 2010, in a world where the nations of the world are divided into two factions: the
+- **after:** = Valkyria Chronicles III = = Valkyria Chronicles III = = Valkyria Chronicles III = = Valkyria Chronicles III = = Valkyria Chronicles III = = Valkyria
+
+**prompt:** `Senjō no Valkyria 3 : Unrecorded Chronic`
+- **before:** Senjō no Valkyria 3 : Unrecorded Chronicler (戦場のヴァルキュリア3 未記録の録音者, Senjō no Valkyria 3:
+- **after:** Senjō no Valkyria 3 : Unrecorded Chronicler
+Sujet: Unrecorded Chronicler
+Sujet: Re: Unrecorded Chronicler
+Sujet: Re: Unrecorded Chronicler
 
 ### tinyllama-1.1b -- tinyllama-1.1b_none_control_mean_ft500_ev256_norm-bias
 
@@ -643,6 +787,25 @@ Senjō no
  Senjō no Valky
 - **after:** <s> Senjō no Valkyria 3 : Unrecorded Chronic World War ( 2019 )
 - The game is a first-person shooter set in a post-apocalyptic world where the
+
+### tinyllama-1.1b -- tinyllama-1.1b_shortgpt_bi0.15_drop_ft500_ev256_norm-bias
+
+**prompt:** `= Valkyria Chronicles III =`
+- **before:** <s> = Valkyria Chronicles III = Valkyria Chronicles 4 = Valkyria Chronicles 4: The Last Hope = Valkyria Chronicles 4: The
+- **after:** <s> = Valkyria Chronicles III = Valkyria Rising = Valkyria: Rilana's Path = Valkyria: Rilana's Rift =
+
+**prompt:** `Senjō no Valkyria 3 : Unrecorded Chronic`
+- **before:** <s> Senjō no Valkyria 3 : Unrecorded Chronicler
+
+2019
+
+ Senjō no Valkyria 4 : The Last Stand 
+ Senjō no Valky
+- **after:** <s> Senjō no Valkyria 3 : Unrecorded Chronicler
+
+References:
+
+1. "The Battle of the Thousand Bags of Clothing: The Battle of the Thousand Cl
 
 ### tinyllama-1.1b -- tinyllama-1.1b_tiling_width2_mean_ft500_ev256
 
@@ -746,7 +909,7 @@ The Valkyrie is a
 
 **prompt:** `= Valkyria Chronicles III =`
 - **before:** <s> = Valkyria Chronicles III = Valkyria Chronicles 4 = Valkyria Chronicles 4: The Last Hope = Valkyria Chronicles 4: The
-- **after:** <s> = Valkyria Chronicles III = Chronicle of the Fourth Legend of the Fourth Legend of the Fourth Legend of the Fourth Legend of the Fourth Legend
+- **after:** <s> = Valkyria Chronicles III = Valkyria Chronicles III = Valkyria Chronicles III = Valkyria Chronicles III = Valkyria Chronicles III =
 
 **prompt:** `Senjō no Valkyria 3 : Unrecorded Chronic`
 - **before:** <s> Senjō no Valkyria 3 : Unrecorded Chronicler
@@ -756,8 +919,9 @@ The Valkyrie is a
  Senjō no Valkyria 4 : The Last Stand 
  Senjō no Valky
 - **after:** <s> Senjō no Valkyria 3 : Unrecorded Chronicler
- 2019 : Senjō no Valkyria 3 : Unrecorded Chronicler
- 2019 :
+- Senjō no Valkyria 3: Unrecorded Chronicler
+
+The first two are based on the same story.
 
 ### tinyllama-1.1b -- tinyllama-1.1b_variance_tol0.25_mean_ft500_ev256_norm-bias
 
