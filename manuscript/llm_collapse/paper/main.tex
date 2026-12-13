@@ -148,6 +148,38 @@ reduction (``dose''). Multi-seed cells report mean$\pm$std over seeds
 
 \section{Results}
 \label{sec:results}
+\begin{table}[t]
+\centering\small
+\caption{Headline cells (mean$\pm$std over seeds). $\Delta$ppl on held-out
+WikiText-2; $\Delta$zs mean over 5 zero-shot tasks; dose = parameters
+removed. BI = ShortGPT block influence under our full recovery recipe.}
+\label{tab:headline}
+\begin{tabular}{llrrrr}
+\toprule
+model & arm & dose & $\Delta$ppl & $\Delta$zs mean & $\Delta$MMLU \\
+\midrule
+1.1B & surrogate $\rho{=}.25$ & 10.0\% & $2.08{\pm}0.04$ & $-6.3{\pm}0.3\%$ & $-0.8{\pm}0.4\%$ \\
+1.1B & drop & 12.0\% & $5.82{\pm}0.02$ & $-9.2{\pm}0.1\%$ & $-1.5{\pm}0.1\%$ \\
+1.1B & merge & 12.0\% & $9.42{\pm}1.62$ & $-10.8{\pm}0.6\%$ & $-1.7{\pm}0.3\%$ \\
+1.1B & BI (ShortGPT) & 12.0\% & $17.71$ & $-7.4\%$ & $-1.7\%$ \\
+\midrule
+3B & surrogate $\rho{=}.25$ & 19.9\% & $4.61{\pm}0.20$ & $-13.4{\pm}0.3\%$ & $-41.1{\pm}0.3\%$ \\
+3B & drop & 22.5\% & $6.99{\pm}0.01$ & $-13.8{\pm}0.1\%$ & $-40.4{\pm}0.0\%$ \\
+3B & merge & 17.5\% & $7.26{\pm}2.39$ & $-15.8{\pm}0.7\%$ & $-41.7{\pm}0.5\%$ \\
+3B & BI (ShortGPT) & 17.5\% & $4.13$ & $-11.1\%$ & $-31.9\%$ \\
+\midrule
+7B & surrogate $\rho{=}.25$ & 16.3\% & $2.39{\pm}0.03$ & $-11.2{\pm}0.3\%$ & $-45.3{\pm}1.0\%$ \\
+7B & drop & 18.4\% & $3.87{\pm}0.01$ & $-12.8{\pm}0.0\%$ & $-42.1{\pm}0.0\%$ \\
+7B & merge & 12.2\% & $2.93{\pm}0.21$ & $-13.0{\pm}0.2\%$ & $-47.3{\pm}0.8\%$ \\
+7B & BI (ShortGPT) & 12.2\% & $2.16$ & $-6.9\%$ & $-26.8\%$ \\
+\midrule
+14B & surrogate $\rho{=}.25$ & 18.5\% & $4.59$ & $-14.8\%$ & $-51.5\%$ \\
+14B & drop & 22.4\% & $6.75$ & $-15.9\%$ & $-50.2\%$ \\
+14B & merge & 14.9\% & $3.70$ & $-12.6\%$ & $-49.2\%$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
 \paragraph{The triangle at 1.1B (5 seeds).} Table~\ref{tab:headline} (top
 block): at 10\% dose the fitted surrogate is at $\Delta$ppl $2.08\pm0.04$
 against removal at $5.82\pm0.02$ (12\%) and merging at $9.42\pm1.62$ (12\%).
