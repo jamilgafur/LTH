@@ -38,6 +38,14 @@ MODEL_REGISTRY: Dict[str, Dict[str, Any]] = {
         "hf_id": "Qwen/Qwen2.5-14B",
         "dtype": "float16",
     },
+    "mistral-nemo-12b": {  # 14B-class, non-Qwen: MistralMLP gate/up/down sandwich
+        "hf_id": "mistralai/Mistral-Nemo-Base-2407",
+        "dtype": "float16",
+    },
+    "pythia-12b": {  # 14B-class, non-Qwen: GPTNeoX mlp.dense_h_to_4h sandwich
+        "hf_id": "EleutherAI/pythia-12b",
+        "dtype": "float16",
+    },
     "llama-2-7b": {
         "hf_id": "meta-llama/Llama-2-7b-hf",
         "dtype": "float16",
