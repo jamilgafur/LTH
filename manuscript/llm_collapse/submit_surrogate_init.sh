@@ -22,9 +22,9 @@ set -euo pipefail
 cd "$(dirname "$0")"
 mkdir -p logs
 
-# collision self-check: config.name() self-names non-default surrogate_init as
-# _simag; these exact names must not exist yet or --skip-existing would reuse
-# the wrong report
+# self-check: report what each cell will do. run() itself validates that an
+# existing dir matches this config (stale dirs are rebuilt) and resumes
+# partial ones from phase.json, so partial dirs must NOT block resubmission
 for N in \
   qwen2.5-3b_variance_tol0.25_surrogate_ft500_ev256_fit300_tail0.15_sr0.25_simag_norm-bias \
   qwen2.5-3b_variance_tol0.25_surrogate_ft500_ev256_fit300_tail0.15_sr0.25_simag_s43_norm-bias \
@@ -35,9 +35,10 @@ for N in \
   tinyllama-1.1b_variance_tol0.25_surrogate_ft500_ev256_fit300_tail0.15_sr0.25_simag_norm-bias \
   tinyllama-1.1b_variance_tol0.25_surrogate_ft500_ev256_fit300_tail0.15_sr0.25_simag_s43_norm-bias
 do
-  if [ -e "runs/$N" ]; then echo "collision: runs/$N exists" >&2; exit 1; fi
+  if [ -f "runs/$N/report.json" ]; then echo "[self-check] complete, will skip: $N"
+  elif [ -e "runs/$N" ]; then echo "[self-check] resume: $N"
+  else echo "[self-check] fresh: $N"; fi
 done
-echo "[self-check] 8 run names, no collisions"
 
 submit() {  # submit <job-name> <export-env>
   OUT=$(sbatch --time=3:00:00 --constraint="a100-80gb|h100" --job-name="$1" --export="ALL,$2" sweep.sbatch)
