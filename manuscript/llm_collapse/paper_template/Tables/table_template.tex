@@ -1,0 +1,26 @@
+% [STYLE] Table house rules (see STYLE_GUIDE.md 4):
+%  - booktabs: \toprule / \midrule / \bottomrule; \cmidrule(l){} for grouped headers;
+%    \multirow for grouped rows; @{} trim in the tabular spec; \resizebox{\textwidth}{!} when wide.
+%  - Caption starts with a BOLD takeaway sentence, then defines every column abbreviation,
+%    then the legend: "Bold values indicate the optimal... Missing values (-) denote...".
+%  - Bold the optimal value per group; write (-) for "no result / empty candidate set".
+%  - Numbers to two decimals; signed deltas in math mode: $-0.01$, $+5.18$.
+\begin{table}[htbp]
+    \centering
+    \caption{\textbf{<Bold takeaway sentence.>} <Definitions of column abbreviations>. Bold values indicate the optimal <criterion> for each <group>. Missing values (-) denote <meaning>.}
+    \label{tab:<label>}
+    \resizebox{\columnwidth}{!}{
+    \begin{tabular}{@{}ll | ccc@{}}
+    \toprule
+    \multirow{2}{*}{\textbf{<Group>}} & \multirow{2}{*}{\textbf{<Config>}} & \multicolumn{3}{c}{\textbf{<Condition>}} \\
+    \cmidrule(l){3-5}
+     & & \textbf{<M1(\%)}> & \textbf{<M2(\%)}> & \textbf{$\Delta$<M3(\%)}> \\
+    \midrule
+    \multirow{2}{*}{\textbf{<Item>}} & <cfg> & <v> & <v> & \textbf{<v>} \\
+     & <cfg> & <v> & <v> & <v> \\
+    \midrule
+    <Item> & <cfg> & - & - & - \\
+    \bottomrule
+    \end{tabular}
+    }
+\end{table}

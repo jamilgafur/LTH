@@ -1,0 +1,105 @@
+\section{Results}
+\label{sec:4_Results}
+
+% [STYLE] EVALUATION TRIAD (Generic Technical Paper Skeleton) — the results section answers three
+% questions in order: (1) How we tested our solution: performance metrics, performance parameters,
+% experimental design. (2) How our solution performed, how it compares to the solutions in related
+% work, and how these results show it is effective: presentation and interpretation; why the reader
+% should be impressed. (3) Context and limitations: what the results do and do not say.
+% Title variants: "Results" (IEEE), "Exploring the Pruned Structure" (IJACSA — named after the
+% question being answered), "Evaluation" (skeleton).
+% [STYLE] Roadmap paragraph: intro sentence + control-metrics table + one sentence per subsection.
+In this section, we present the results of applying our <method> across <scope>. \Tabref{tab:control_metrics} reports the <baseline metrics> for each control model, which serve as the baseline for all comparisons. Section~\ref{sec:51_<name>} demonstrates <topic 1>. Section~\ref{sec:52_<name>} analyzes <topic 2>.
+%% rest of this paragraph commented out for 8-page version
+%Section~\ref{subsec:53_<name>} <topic 3>. Finally, Section~\ref{subsec:54_<name>} situates these results against prior <methods>.
+
+\input{Tables/table_control_metrics}
+
+\subsection{<Layer Selection / Candidate Analysis>}
+\label{sec:51_<name>}
+
+% [STYLE] Artifact first: "Figref uses Eqref to plot <quantity> for each <unit> in <scope>.
+% The purpose of this figure is to visualize both <A> and <B>." Then the honest caveat in parentheses.
+\Figref{fig:<label>} uses \Eqref{eq:<label>} to plot <quantity> for each <unit> in <scope>. The purpose of this figure is to visualize both <A> and <B>.
+(We found similar results for the other <conditions> but show only this set of experiments due to space constraints.)
+
+% [STYLE] Legend key sentence pattern: threshold meaning, "Recall, however, that <constraint>.",
+% then one sentence per color class ("Gray bars mark...; these are excluded. Red bars mark...
+% these are also excluded. Orange bars mark... Green bars mark...").
+All bars below the zero line are <meaning>. Recall, however, that <constraint>. Gray bars mark <excluded class>; these are excluded. Red bars mark <class>; these are also excluded. Orange bars mark <class>. Green bars mark <selected>.
+
+\begin{figure*}[htbp]
+    \centering
+    % \includesvg[width=\textwidth]{Figures/<file>.svg}
+    \fbox{\parbox[c][0.25\textheight][c]{0.95\textwidth}{\centering <figure file>}}
+    \caption{Each panel shows one of the <N> \ac{CNN} architectures <condition> and its <what is shown>. Shaded green regions mark the layers that are selected for replacement with the surrogate.}
+    \label{fig:<results_label>}
+\end{figure*}
+
+% [STYLE] Result narration: influenced by both A and B -> limited case ("Thus, the opportunities for
+% <gain> are limited.") -> contrast case -> "For example, <model> ..., yet it achieves the greatest
+% <gain>. This is because <architectural reason>."
+The number of <X> is influenced by both <A> and <B>. The <model> trained with <dataset> has only <small case>. Thus, the opportunities for <gain> are limited. In contrast, <model 2> has <large case>. The <factor 1> affects the amount of <gain>, but <factor 2> also plays a significant factor in <outcome>. For example, <model 3> has <counter-intuitive observation>, yet it achieves the greatest <gain>. This is because <architectural reason>.
+
+% [STYLE] Negative-result framing (required when the method finds nothing):
+% "Notice that the <model> ... contains <absence>. Consequently, no <gain> for this <condition>.
+%  However, our algorithm is able to <gain> in the same <X> resulting in <numbers>. Interestingly,
+%  we saw <surprise>. These results confirm that <claim>."
+Notice that the <model> shown in \Figref{fig:<label>} contains <absence>. Consequently, no <gain> for this <condition>, and our approach is not able to achieve any <outcome> with this <scope>. However, our algorithm is able to <gain> in the same <X> resulting in a <XX.XX\%> <metric 1> reduction and a <XX.XX\%> <metric 2> reduction. Interestingly, we saw <surprise>. These results confirm that <claim>.
+
+\subsection{<Replacement / Trade-off Analysis>}
+\label{sec:52_<name>}
+
+% [STYLE] Table first ("summarizes the detailed analysis of our algorithm's performance in terms of
+% <metrics>."), optional space-limitation note ("Due to space limitations, those results are not
+% presented here, but they show that <finding>."), then trend -> best case -> worst case -> verdict.
+\Tabref{tab:<label>} summarizes the detailed analysis of our algorithm's performance in terms of <metric 1>, <metric 2>, and <metric 3>.
+We also evaluated <downstream aspect>. Due to space limitations, those results are not presented here, but they show that <finding>.
+
+\input{Tables/table_hardware_efficiency}
+
+We explored the impact of varying <budget dimension>. As shown in \Tabref{tab:<label>}, allocating more <budget> to <phase> allows <recovery>. This is the case for nearly every <pair>; <exception> is the only exception, differing by just <tiny number> percentage points.
+
+% [STYLE] Headline sentence pattern (reused in abstract/conclusion):
+% "our <compressed model> achieved a $X\%$ \textit{increase} in <metric> with a $Y\%$ reduction in
+%  <metric> and a $Z\%$ reduction in <metric>." Follow with the worst case.
+In many cases, our <approach> <benefit> using the <regimen> training regimen. In fact, our compressed <model> achieved a $<X.XX>\%$ \textit{increase} in <metric> with a $<Y.YY>\%$ reduction in <metric> and a $<Z.ZZ>\%$ reduction in <metric>. Following this same pre-/post-training regimen, the greatest <loss> was $-<X.XX>\%$ with <case>, which saw a $<Y.YY>\%$ reduction in <metric> and a $<Z.ZZ>\%$ reduction in <metric>.
+
+In general, however, <regimen> yielded similar performance gains with better accuracy results.
+The <other regimen> performed the worst in accuracy retention with only <count> instances of <best>.
+
+\subsection{Robustness to Downstream Quantization}
+\label{subsec:53_<name>}
+% [STYLE] Quantization/orthogonality subsection: isolate the downstream effect, note the fixed-factor
+% argument for why extra reductions are not reported, then the trend sentence.
+We evaluate our algorithm's compatibility with <downstream technique>. Because the algorithm <structural reason>, it introduces no <problem>. We measure the <delta> between each <base> model and its <converted> counterpart, isolating the <effect> from the <cost>; \Tabref{tab:<label>} details the results.
+\Tabref{tab:<label>} shows that the additional penalty is small for most <pairs>. This result extends the trend from \Tabref{tab:<other label>}: <finding>.
+
+\subsection{Comparison with Related Work}
+\label{subsec:54_<name>}
+
+% [STYLE] Honesty disclaimer first, then bold family headers, then the per-work pattern:
+% "<Author> et al.~\cite{} <what they did> on <arch+dataset>, reducing <metric> by up to $X\%$ with
+%  <accuracy qualifier> after <training>. Our method achieves a $Y\%$ <metric> reduction on the same
+%  architecture and dataset with the <regimen> training regimen. <Structural distinction: their
+%  granularity/requirement vs. our granularity/freedom>."
+Direct numerical comparison with prior work is complicated by differences in training protocols, baseline architectures, and datasets. We review a set of selected works that have comparable network architecture and dataset pairings.
+
+\textbf{<Family 1, e.g. Filter-level structured pruning.>}
+<Author> et al.~\cite{author2025method} <what they did> on <arch+dataset>, reducing <metric> by up to <X\%> with <accuracy qualifier> after <training>. Our method achieves a <Y\%> <metric> reduction on the same architecture and dataset with the <regimen> training regimen. <Structural distinction: their granularity vs. our granularity>.
+
+\textbf{<Family 2, e.g. Layer-level pruning.>}
+<Author> et al.~\cite{author2024survey} achieved a <X\%> <metric> reduction with <accuracy qualifier> for <arch+dataset>, but their approach requires <extra machinery>. Our method achieves <Y\%> <metric> reduction on the same architecture and dataset with an accuracy change of <delta>, <our advantage>. Their method also evaluates <unit-by-unit>; ours identifies contiguous \textit{sets} of <units> via <signal>, <advantage>.
+
+% [STYLE] Close with the recovery-dynamics distinction:
+% "This distinction drives the recovery dynamics: our method requires a <phase>, but achieves <outcome>."
+This distinction drives the recovery dynamics: our method requires a <phase>, but achieves <outcome>.
+
+\subsection{Lessons Learned}
+\label{subsec:<lessons>}
+% [STYLE] Long works close each study with a synthesis (proposal voice): "The <N> experiments return a
+% consistent picture. <Recap each finding with its section ref>. The <X> is real, but <approach> cannot
+% harvest it: <reason>. The study identified where <the problem> lives; it did not remove it. Section
+% <next> takes up that problem, <how>." Open questions variant: "Our experiments leave <question 1> and
+% <question 2> open; Section <n> proposes studies to answer them."
+The <N> experiments return a consistent picture. <Finding 1> (Section~\ref{<label>}), <finding 2> (Section~\ref{<label>}), and <finding 3> (Section~\ref{<label>}). The <X> is real, but <approach> cannot harvest it: <reason>. The study identified where <the problem> lives; it did not remove it. Section~\ref{<next>} takes up that problem, <how>.

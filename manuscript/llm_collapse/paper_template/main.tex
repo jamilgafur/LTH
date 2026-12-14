@@ -1,0 +1,79 @@
+\documentclass[conference]{IEEEtran}
+\usepackage{graphicx} % Required for inserting images
+\usepackage{multirow}
+\usepackage{makecell}
+\usepackage{subcaption}
+\usepackage{booktabs} 
+\usepackage{algorithmic}
+
+\usepackage{algorithm}
+\usepackage[nolist]{acronym} % to remove list
+\usepackage[inkscapelatex=true]{svg}
+\usepackage{amsmath}
+\usepackage{makecell}
+\usepackage{multirow}
+\usepackage{cite}
+\usepackage{enumerate}
+
+\pagestyle{plain} % Puts page numbers on subsequent pages
+
+% [STYLE] Title: noun-phrase naming the problem and the signal/method, no colons, no hype.
+%   Pattern: "<Action> through <Signal>" or "<Goal> via <Method>".
+% [STYLE] Venue variants (STYLE_GUIDE.md 12): this skeleton is IEEE (IEEEtran [conference]).
+%   ACM (PEARC): acmart + ABSTRACT/CCS CONCEPTS/KEYWORDS, numeric citations, optional FUTURE WORK
+%   section. Journal (IJACSA): Abstract—/Keywords—, roman section numbers I./II., Algorithm with
+%   Require/Ensure. Proposal/dissertation: roman chapters, bulleted bold-lead-in contributions,
+%   "Lessons Learned" subsections per study.
+\title{<Paper Title: Structured X through Y>}
+% \author{...commented alternative author block kept in house style...}
+\IEEEoverridecommandlockouts
+
+% [STYLE] Author block: corresponding author gets \thanks{...} with the submission note.
+\author{
+    \IEEEauthorblockN{<Author 1>\thanks{<Author 1> is the corresponding author. <Submission note.>} 
+    and <Author 2>}
+    \IEEEauthorblockA{<Department>, <University>, <City>, <Country>\\
+    \texttt{\{<email-1>, <email-2>\}@<domain>}}
+}
+\begin{document}
+
+\begin{acronym}
+    \input{acro}
+\end{acronym}
+
+% [STYLE] House reference macros. Use these everywhere; never bare Eq.~\ref.
+\newcommand{\Eqref}[1]{Eq.\ (\ref{#1})} % Equation reference
+\newcommand{\Figref}[1]{Fig.\ \ref{#1}} % Figure reference
+\newcommand{\Algref}[1]{Algorithm\ \ref{#1}} % Algorithm reference
+\newcommand{\Tabref}[1]{Table\ \ref{#1}} % Table reference
+
+\maketitle
+
+% [STYLE] FILE MAP (house layout: one file per top-level section; split subsections into
+% Sections/<Name>/NNsub_Name.tex and \input them when they grow, as Collapse/ does):
+%   Sections/0_abstract.tex          abstract + keywords          (STYLE_GUIDE.md 5.1)
+%   Sections/1_Introduction.tex      4 paragraphs + contributions + roadmap   (5.2)
+%   Sections/2_Related_Work.tex      thematic subsections, paragraph formula  (5.3)
+%   Sections/3_Method.tex            section titled after the method name     (5.4)
+%   Sections/4_Experimental_Setup.tex architectures/datasets/training/controls (5.5)
+%   Sections/5_Results.tex           analysis + comparison + lessons learned   (5.6)
+%   Sections/6_Conclusion.tex        4 paragraphs + closing future work       (5.7)
+%   Sections/7_Future_Work.tex       optional standalone future work section
+%   Sections/8_Acknowledgements.tex  optional, removed for 8-page versions
+%   Tables/, Figures/, acro.tex, references.bib
+\input{Sections/0_abstract}
+
+\input{Sections/1_Introduction}
+\input{Sections/2_Related_Work}
+\input{Sections/3_Method}
+\input{Sections/4_Experimental_Setup}
+\input{Sections/5_Results}
+\input{Sections/6_Conclusion}
+%% Standalone FUTURE WORK (PEARC-style papers). The Generic Technical Paper Skeleton keeps future
+%% work inside the Conclusion instead — use one place or the other, never both.
+% \input{Sections/7_Future_Work}
+%% Remove Acknowledgments for 8-page version
+% \input{Sections/8_Acknowledgements}
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+\end{document}

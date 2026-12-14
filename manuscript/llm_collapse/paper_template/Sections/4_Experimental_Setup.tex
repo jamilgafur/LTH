@@ -1,0 +1,82 @@
+\section{Experimental Setup}
+\label{sec:experimental_setup}
+
+% [STYLE] Fixed intro line pattern: "In this section, we describe the experimental conditions used to
+% evaluate our algorithm across a range of \ac{CNN} architectures and image classification datasets."
+In this section, we describe the experimental conditions used to evaluate our algorithm across a range of \ac{CNN} architectures and image classification datasets.
+
+% [STYLE] STRUCTURE VARIANTS: IEEE/journal papers use "Experimental Setup" (architectures, datasets,
+% training, baseline controls as below). Proposal/thesis chapters title this "Models and Datasets"
+% with subsections "Models" and "Datasets" shared across all studies. IJACSA folds training details
+% into the Methodology section instead. All variants end with the control/baseline definition.
+
+\subsection{\acl{CNN} architectures}
+% [STYLE] Founding model first in prose: "The foundational model, <Model>, is a <kind> \ac{CNN}.
+% It was first introduced by <Authors>~\cite{key}. This network is characterized by its <trait>,
+% utilizing <mechanism> that achieve <power>."
+The foundational model, <Model>, is a <kind> \ac{CNN}. It was first introduced by <Authors>~\cite{author2025method}. This network is characterized by its <trait>, utilizing <mechanism> that achieve <power>.
+
+% [STYLE] Then the remaining architectures as an itemize, one distinct design paradigm each:
+From there, we examine <N> other \ac{CNN} architectures to demonstrate the generalization of our approach across different design paradigms:
+\begin{itemize}
+    \item \textbf{<Name> \cite{author2024survey}:} <One-two sentences: defining mechanism and why it is a distinct design paradigm.>
+    \item \textbf{<Name> \cite{author2025method}:} <One-two sentences.>
+\end{itemize}
+
+% [STYLE] SELECTION JUSTIFICATION (IJACSA voice): "The experiment focuses on <scope> that <deployment
+% goal>. <Family> are studied because <reason>. These models were selected because they are widely used
+% <family> architectures with distinct design philosophies (i.e., <philosophy 1>, <philosophy 2>, and
+% <philosophy 3>). Together with the <M> aforementioned datasets, these models cover both the
+% <lightweight> and <larger scale> regimes, making them represent a broad class of widely used networks."
+
+\subsection{Datasets}
+We evaluate our approach on <M> standard image classification datasets: <list>.
+
+% [STYLE] One \textbf{\textit{Name:}} paragraph per dataset: composition (counts, resolution, classes,
+% split), then the purpose ("providing a standard benchmark for foundational validation" /
+% "presenting a significantly denser class distribution to evaluate the model's feature extraction
+% capacity" / "offering a more complex classification task to effectively evaluate the scalability of
+% our proposed method").
+\textbf{\textit{<Dataset 1>:}} This dataset consists of <N> $<H> \times <W>$ color images distributed evenly across <C> mutually exclusive classes, with <n> images per class. The data is partitioned into <split>, providing <purpose>.
+
+\textbf{\textit{<Dataset 2>:}} <Composition>, presenting <purpose>.
+
+\subsection{Training}
+The <N> networks are trained using the hyperparameters outlined in \Tabref{tab:training_params}.
+
+\begin{table}[htbp]
+    \centering
+    \caption{Training hyperparameters utilized for <datasets> evaluations.}
+    \label{tab:training_params}
+    \begin{tabular}{ll}
+        \toprule
+        \textbf{Hyperparameter} & \textbf{Value} \\
+        \midrule
+        Optimizer & <Adam / SGD> \\
+        Base Learning Rate & <value> \\
+        <Other hyperparameter> & <value> \\
+        Pre-<Phase> Epochs & $\{<a>, <b>, <c>\}$ \\
+        Post-<Phase> Epochs & $\{<c>, <b>, <a>\}$ \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+% [STYLE] Budget rationale -> "NOTE:" caveat (house signature) -> why the budget was chosen.
+An initial training of <epochs> was evaluated to find a minimal threshold needed to reliably <pre-phase>. After the designated <pre-phase> epoch was reached, our algorithm was applied, as explained in Section~\ref{sec:3_addressing}.
+NOTE: the <post-phase> resumed training with the same weights for existing layers and randomly initialized weights for the <new component>. The value of <N> total epochs was selected because <reason>, and this enabled all experiments to be conducted with the same amount of training.
+
+\subsection{Baseline Controls}
+% [STYLE] Ends with the "That is," clarification move listing the comparison metrics.
+To establish baseline controls for the experiments, all models were trained with the parameters found in Table~\ref{tab:training_params} except for <the varied dimension>, across all datasets. Each control model was trained for <N> consecutive epochs with no <intervention>. These control models are used to measure the performance of our algorithm. That is, all updated models will be compared against their respective control model for reductions in <metric 1> and <metric 2>, as well changes in <metric 3>. 
+
+% [STYLE] BASELINE VALIDATION AGAINST THE LITERATURE (IJACSA/proposal voice — required for empirical
+% work; put after Training or as its own short block):
+The accuracy of the <models> was measured to validate the <process>. The accuracy of all <N> models is consistent with reported results in the literature for the corresponding model and data set. <Author> et al.~\cite{author2024survey} report approximately <X\%> <metric> on <dataset> using <model>. Given that <our condition differs>, there was an expected <drop> in performance. This is because <reason>. Some of our results are not directly found in published works but can be extrapolated through similar publications. For example, <literature chain>.
+
+% [STYLE] Proposal humility variant: "As we are not focused on optimizing training, our accuracies as
+% described in Table <n> are a lower-bound footing, and match the results of similar models trained
+% from scratch."
+% [STYLE] Fixed-budget rationale: "The pre- and post-<phase> budgets sum to <N> epochs in every
+% experiment. We fix this amount to remove the <source of variability> across all models. We also
+% continue training the <uncollapsed> model for <N> epochs to have a control comparison for all the
+% <modified> architectures."

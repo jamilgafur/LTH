@@ -1,0 +1,20 @@
+% [STYLE] Wide trade-off table (table*, \resizebox{\textwidth}{!}, \multirow groups per architecture,
+% one row per pre/post regimen). Caption starts with the bold takeaway, defines PR/FR/$\Delta$A,
+% notes bold = optimal and (-) = empty candidate set. Format: Tables/table_template.tex.
+\begin{table}[htbp]
+    \centering
+    \caption{\textbf{Hardware Efficiency and Predictive Accuracy Trade-offs.} Parameter (PR) and FLOP (FR) reductions are given as percentages relative to the fully trained baseline models. The accuracy change ($\Delta$A) denotes the absolute percentage-point difference in top-1 accuracy between the recovered compressed model and the baseline. Bold values indicate the optimal predictive-recovery configuration for each architecture. Missing values (-) denote an empty architectural set (i.e., no layer reduction performed).}
+    \label{tab:consolidated_hardware_efficiency}
+    \resizebox{\columnwidth}{!}{
+    \begin{tabular}{@{}ll | ccc@{}}
+    \toprule
+    \multirow{2}{*}{\textbf{Architecture}} & \multirow{2}{*}{\textbf{Pre/Post}} & \multicolumn{3}{c}{\textbf{<Dataset>}} \\
+    \cmidrule(l){3-5}
+     & & \textbf{PR(\%)} & \textbf{FR(\%)} & \textbf{$\Delta$A(\%)} \\
+    \midrule
+    \multirow{2}{*}{\textbf{<Model>}} & <a>/<b> & <v> & <v> & \textbf{<v>} \\
+     & <c>/<d> & <v> & <v> & <v> \\
+    \bottomrule
+    \end{tabular}
+    }
+\end{table}

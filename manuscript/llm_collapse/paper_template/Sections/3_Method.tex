@@ -1,0 +1,99 @@
+% [STYLE] Section title = the METHOD'S NAME (e.g. "Mean Relative Activation Variance Pruning").
+% House option: split subsections into Sections/3_Method/NNsub_Name.tex and \input them here.
+\section{<Method Name>}
+\label{sec:3_addressing}
+
+% [STYLE] Opening = contrast + formal core + informal intuition (signature phrase "The idea being that..."):
+% "<Existing techniques> predominantly rely on localized, parameter-centric metrics, such as <A> or <B>.
+%  In contrast, we rely on <signal> to <goal> and <action>. The idea being that for <unit> $l_i$ its
+%  <signal> $\sigma^2_i$ captures <interpretation>. If <condition>, <consequence>. <Next step>,
+%  thus creating <outcome>."
+<Existing techniques> predominantly rely on localized, parameter-centric metrics, such as <A> or <B>. In contrast, we rely on <signal> to
+<goal> and <action>. The idea being that for <unit> $l_i$ its <signal> $\sigma^2_i$ captures <interpretation>. If <condition>, <consequence>. <Next step>, thus creating <outcome>.
+
+% [STYLE] High-level steps list (2-3 steps, each one sentence, style [a)]):
+The high-level steps of our algorithm are as follows:
+\begin{enumerate}[a)]
+\item After <initial phase> (<N> to <M> epochs), the <signal> $\sigma^2_i$ of the <units> within each <unit> $l_i$ is computed over <scope>. 
+\item For each <unit>, if <condition>, <unit> $l_i$ is identified as a <candidate> for <action>. 
+\item <Action> contiguous <candidates> when feasible by <replacement>, and applying a <post-phase>.
+\end{enumerate}
+
+% [STYLE] Long-form variant ("At a high level we:" bullets, proposal voice): a bullet per stage with a
+% section cross-ref -- "introduce an empirical data based heuristic for <X> from <signal> (Section <n>);
+% implement a <search> that <goal> (Section <n>); apply a <rule> that <action> without ever <failure>
+% (Section <n>)." The method section is a "paper within a paper" (Generic Technical Paper Skeleton):
+% first the overall structure of the solution and how it addresses the problem, then the structure of
+% the rest of the section, then the mechanism. Detail level scales with venue: short for conference,
+% long for journal, vaguer for proposals. Long works also add a generalized optimization form
+% ("min ... subject to ... (1), where L is ..., and eps bounds ...") before the algorithm block:
+% \begin{equation}
+%     \min_{<var>} <objective> \quad \text{subject to} \quad <constraint>,
+%     \label{eq:<general_form>}
+% \end{equation}
+% where <symbol> is <meaning>, and <symbol> bounds the tolerated <error/loss>. The operating rule then
+% follows in words ("The mask keeps the weights whose magnitudes exceed a threshold <tau>..."), and the
+% general form of <X> follows Algorithm~\ref{alg:<label>}."
+
+% [STYLE] Signature signpost sentence (keep it verbatim).
+The actual process of <X> is more complicated than this description, and the rest of this section walks through those details.
+
+\subsection{<Gerund title: Computing ...>}
+% [STYLE] Mechanism sentence -> equation with "where ..." definitions. Every display equation is
+% introduced by a sentence naming the symbol and pointing at the equation. For objective/optimization
+% equations, state the goal first ("The goal of Algorithm 1 is to minimize <objective>, as captured
+% in \Eqref{...}, where <symbol> is ...") -- an equation with no motivation comes out of the blue.
+% Notation: capital = the matrix/set ($M$ the mask), lowercase indexed = an entry ($m_{ij}$); never
+% one symbol for two things; name what the symbol is in words when it is new.
+the <quantity>, $\sigma_i^2$, is computed using \Eqref{s2}, where $n$ is the number of <values> and $\bar{x}$ is the mean of those values.
+\begin{equation}
+\sigma_i^2 = \frac{\sum_{j=1}^{n} (x_j - \bar{x})^2}{n - 1}
+\label{s2}
+\end{equation}
+
+\subsection{<Imperative/gerund title: Find candidate ...>}
+% [STYLE] After a non-obvious design choice, a justification paragraph is REQUIRED (see 5.4):
+% "A network's <signal> shifts with <depth>: <early regime> ... A global <naive alternative> conflates
+%  these regimes, <failure mode>. Our <choice> avoids this error by <mechanism>."
+% Honest parenthetical for arbitrary-but-effective choices:
+% "(This is an arbitrary <choice>, but based on trial and error is an effective choice.)"
+We define <unit> $l_i$ to be <property> when <condition>; such a <signal> <interpretation>, as similarly compared to <related finding> in~\cite{author2025method}. \Eqref{eq:<label>} captures <relative quantity>, $rv_i$, for <unit> $l_i$.
+\begin{equation}
+rv_i = \sigma^2_i - \bar{\sigma}^2_i
+\label{eq:<label>}
+\end{equation}
+
+% [STYLE] Figures in the method get a concrete walk-through ("For example, in the top portion of
+% \Figref{...}, the orange region denotes... The bottom portion of \Figref{...} shows...").
+\begin{figure}[htbp]
+    \centering
+    % \includesvg[width=.9\columnwidth]{Figures/<file>.svg}
+    \fbox{\parbox[c][0.30\columnwidth][c]{0.9\columnwidth}{\centering <figure file>}}
+    \caption{<What is plotted and the color/shading key, e.g. Each target layer $l_i$ (highlighted) is compared to the other layers within its local window.>}
+    \label{fig:<label>}
+\end{figure}
+
+% [STYLE] Each phase subsection ends with its algorithm ("...provides the pseudocode for these steps.").
+\subsection{<Gerund title: Replacing ...>}
+\label{subsec:<label>}
+With the candidate sequences in $R_{\text{candidates}}$ identified, the goal of this stage is to replace each sequence with a single, compact surrogate module $l_{\text{surr}}$. % [STYLE] acceptance rule: "accepted only when <criterion>; otherwise, <fallback>."
+The surrogate $l_{\text{surr}}$ is accepted only if it strictly reduces both <metric A> and <metric B> relative to $r$. If $l_{\text{surr}}$ inflates either metric, <fallback>. The model is then retrained (without resetting any of the weights) to <recovery goal>.
+
+% [STYLE] Algorithm pattern visibility: if the prose says "Algorithm 2 follows the same skeleton as
+% Algorithm 1 -- score, remove, retrain", Algorithm 1 must use those phase labels literally
+% (\STATE \textit{// Score: ...}, // Remove: ..., // Retrain: ...) in the same order, in both
+% algorithms. \ENSURE is a post-condition with a target ("a pruned model with sparsity target $p$");
+% if there is no post-condition to state, write an Output: line instead of \ENSURE.
+\begin{algorithm}
+\caption{<Short imperative caption>}
+\label{alg:<label>}
+\begin{algorithmic}[1]
+\REQUIRE <Input sets and hyperparameters, e.g. Trained network $G = (L, E)$, data $\mathcal{D}$, window size $w$>
+\ENSURE  <Output, e.g. Compressed network $G'$>
+\STATE \textit{// Phase 1: <name>}
+\STATE <step>
+\STATE \textit{// Phase 2: <name>}
+\STATE <step>
+\RETURN <result>
+\end{algorithmic}
+\end{algorithm}
