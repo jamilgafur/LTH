@@ -40,7 +40,7 @@ h_i = \operatorname{clip}\left(\frac{\sigma_i^2 - \bar{\sigma}^2_i}{\bar{\sigma}
 \label{eq:margin}
 \end{equation}
 
-A network's activation variance shifts with depth: stem layers, mid-stack layers, and the tail layers operate at different scales. A global threshold conflates these regimes and selects only from the lowest-variance one. Our sliding local mean avoids this error by comparing each layer only to its neighbors, so every layer is judged against its own depth regime. (This is an arbitrary tolerance and window size, but based on trial and error they are effective choices.) Every run is then chunked into spans of at most $w_{\max} = 3$ layers, the dose cap per span, and only chunks of two or more layers enter the candidate set $R_{\text{candidates}}$; a single layer is not collapsible.
+A network's activation variance shifts with depth: stem layers, mid-stack layers, and the tail layers operate at different scales. A global threshold conflates these regimes and selects only from the lowest-variance one. Our sliding local mean avoids this error by comparing each layer only to its neighbors, so every layer is judged against its own depth regime. (This is an arbitrary tolerance and window size, but based on trial and error they are effective choices.) Every run is then chunked into spans of at most $w_{\max} = 3$ layers (the width cap per span), and only chunks of two or more layers enter the candidate set $R_{\text{candidates}}$; a single layer is not collapsible.
 
 \subsection{Scoring and gating candidate spans}
 \label{subsec:gating}
@@ -63,7 +63,7 @@ C_s = \frac{r_s}{\max(rv_s, \epsilon)\,(1 + k_s)}
 \label{eq:score}
 \end{equation}
 
-A candidate is accepted only when its width is at most $w_{\max}$, its prediction shift $k_s \le \kappa_{\max} = 1.0$ nat, and its score $C_s \ge C_{\min} = 0.0$; otherwise the span is rejected and logged, and its layers are left untouched. Survivors are ranked by the depth-gated score $C'_s = C_s \cdot g^{\mathrm{stem}}_s \cdot g^{\mathrm{tail}}_s$, where $g^{\mathrm{stem}}_s$ and $g^{\mathrm{tail}}_s$ are sigmoid gates that softly demote spans adjacent to the stem and to the top of the stack, and are taken greedily until the dose budget $B = \max(w_{\max}, \lfloor \beta N \rfloor)$ collapsed layers is spent, with $\beta = 0.15$.
+A candidate is accepted only when its width is at most $w_{\max}$, its prediction shift $k_s \le \kappa_{\max} = 1.0$ nat (natural-log unit), and its score $C_s \ge C_{\min} = 0.0$; otherwise the span is rejected and logged, and its layers are left untouched. Survivors are ranked by the depth-gated score $C'_s = C_s \cdot g^{\mathrm{stem}}_s \cdot g^{\mathrm{tail}}_s$, where $g^{\mathrm{stem}}_s$ and $g^{\mathrm{tail}}_s$ are sigmoid gates that softly demote spans adjacent to the stem and to the top of the stack, and are taken greedily until the dose budget $B = \max(w_{\max}, \lfloor \beta N \rfloor)$ collapsed layers is spent, with $\beta = 0.15$. The dose $p$ is the fraction of the control model's parameters that the collapse removes, formalized in \Eqref{eq:dose}.
 
 A span's collapse damage grows with depth: our damage probe shows that a span at the top of the stack costs several times what a span near the bottom costs. A hard ban on the tail would over-protect a quarter of the stack. Our sigmoid demotion avoids this error by preferring middle spans while still admitting a high-score tail span when the budget allows. \Algref{alg:fsc} provides the pseudocode for these steps.
 
@@ -93,7 +93,7 @@ The fit runs for 300 steps of AdamW at a learning rate of $10^{-3}$, moving only
 \subsection{Post-replacement training}
 \label{subsec:post_training}
 
-Every arm then receives one identical post-replacement training pass on the calibration corpus. The goal of this pass is to recover the control model's next-token distribution while the newly installed layers settle, as captured in \Eqref{eq:recovery}, where $y$ is the reference next-token, $p$ the compressed model's distribution, $\tilde{p}$ the teacher's (the frozen pre-collapse control model), and $\lambda$ the distillation weight.
+Every arm then receives one identical post-replacement training pass (the recovery training of Section~\ref{sec:1_Intro}) on the calibration corpus. The goal of this pass is to recover the control model's next-token distribution while the newly installed layers settle, as captured in \Eqref{eq:recovery}, where $y$ is the reference next-token, $p$ the compressed model's distribution, $\tilde{p}$ the teacher's (the frozen pre-collapse control model), $\mathrm{CE}$ the cross-entropy loss, and $\lambda$ the distillation weight.
 \begin{equation}
 \mathcal{L}(\Theta) = \mathrm{CE}(y,\ p) + \lambda\,\mathrm{KL}\left(\tilde{p} \,\|\, p\right)
 \label{eq:recovery}
