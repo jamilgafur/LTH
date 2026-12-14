@@ -102,6 +102,23 @@ def test_finetune_resumes_from_checkpoint(tmp_path):
     assert ckpt.exists()  # kept until run_experiment.py writes report.json
 
 
+def test_ckpt_stores_only_trained_params(tmp_path):
+    # checkpoints must stay small: a full state_dict is a 13-55GB write and
+    # the home quota truncated those mid-save (zip corruption killed waves)
+    texts = load_corpus(CORPUS)[:4]
+    model, tok = tiny_model()
+    ckpt = tmp_path / "finetune_ckpt.pt"
+    finetune(model, tok, texts, steps=2, lr=1e-3, max_length=32,
+             trainable=["norm", "bias"], ckpt_path=ckpt, ckpt_every=1)
+    state = torch.load(ckpt, map_location="cpu", weights_only=False)
+    full = dict(model.named_parameters())
+    assert state["params"] and set(state["params"]) <= set(full)
+    assert all("norm" in n or "bias" in n for n in state["params"])
+    trained = sum(v.numel() for v in state["params"].values())
+    assert trained < sum(p.numel() for p in full.values())
+    assert state["step"] == 2 and len(state["losses"]) == 2
+
+
 def test_end_to_end_run_record(tmp_path):
     cfg = RunConfig(model="toy-lm", span_policy="relevance", collapse_width=2,
                     merge="mean", finetune_steps=2, fit_steps=5, max_length=32,

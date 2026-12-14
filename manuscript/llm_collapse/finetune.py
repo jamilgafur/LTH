@@ -19,10 +19,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from pyPrune.collapseMethods import find_decoder_stack
 
 
-def _save_ckpt(path, model, opt, rng, losses, step) -> None:
-    # atomic swap: a kill during the write leaves the previous checkpoint intact
+def _save_ckpt(path, named, opt, rng, losses, step) -> None:
+    # atomic swap: a kill during the write leaves the previous checkpoint intact.
+    # Only the trained params are stored: the frozen model is rebuilt by the
+    # deterministic pipeline, and a full state_dict is a 13-55GB write whose
+    # tail the home quota kept truncating (zip corruption killed whole waves).
     tmp = Path(path).with_suffix(".tmp")
-    torch.save({"model": model.state_dict(), "opt": opt.state_dict(),
+    torch.save({"params": {n: p.detach() for n, p in named},
+                "opt": opt.state_dict(),
                 "rng": rng.getstate(), "losses": losses, "step": step}, tmp)
     os.replace(tmp, path)
 
@@ -42,9 +46,10 @@ def finetune(model, tokenizer, texts: List[str], steps: int = 50,
     distillation -- it keeps the student near the base distribution instead of
     letting a short high-LR run destroy its knowledge; the nightly run's
     control arm lost 8x held-out ppl to pure recovery training).
-    `ckpt_path`, if given, is snapshotted every `ckpt_every` steps (weights,
-    AdamW state, data order, step) so a killed job restarts mid-training; the
-    caller deletes the file once the run's report.json is written."""
+    `ckpt_path`, if given, is snapshotted every `ckpt_every` steps (trained
+    weights, AdamW state, data order, step) so a killed job restarts
+    mid-training; the caller deletes the file once the run's report.json is
+    written."""
     device = next(model.parameters()).device
     rng = random.Random(seed)
 
@@ -80,7 +85,10 @@ def finetune(model, tokenizer, texts: List[str], steps: int = 50,
         # map_location="cpu": restoring onto the GPU doubles peak memory (the
         # live model is already there) and OOMs 14B; load_state_dict copies in
         state = torch.load(ckpt_path, map_location="cpu", weights_only=False)
-        model.load_state_dict(state["model"])
+        # strict=False: "params" holds only the trained params (frozen ones are
+        # rebuilt by the deterministic pipeline); "model" is the old full-dict
+        # format, kept loadable for checkpoints written before the change
+        model.load_state_dict(state.get("params") or state["model"], strict=False)
         opt.load_state_dict(state["opt"])
         rng.setstate(state["rng"])
         losses = state["losses"]
@@ -110,11 +118,11 @@ def finetune(model, tokenizer, texts: List[str], steps: int = 50,
         if log_fn is not None:
             log_fn(len(losses), loss.item())
         if ckpt_path and (step + 1) % ckpt_every == 0:
-            _save_ckpt(ckpt_path, model, opt, rng, losses, step + 1)
+            _save_ckpt(ckpt_path, named, opt, rng, losses, step + 1)
     if ckpt_path:
         # final snapshot: a restart during the post-training evaluation skips
         # straight to step `steps` instead of retraining
-        _save_ckpt(ckpt_path, model, opt, rng, losses, steps)
+        _save_ckpt(ckpt_path, named, opt, rng, losses, steps)
     model.eval()
     if src_dtype != torch.float32:
         del opt  # AdamW states can be GBs; don't hold them during the cast

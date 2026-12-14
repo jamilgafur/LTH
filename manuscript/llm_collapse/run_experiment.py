@@ -186,6 +186,8 @@ def run(cfg: RunConfig) -> dict:
             return json.loads((run_dir / "report.json").read_text())
         print(f"[skip] {run_dir} exists but was made with a different config -- re-running")
     run_dir.mkdir(parents=True, exist_ok=True)
+    for p in run_dir.glob("*.tmp"):
+        p.unlink()  # half-written checkpoints never promoted: quota garbage
     phase_path = run_dir / "phase.json"  # phase progress (resume a killed job)
     if stored and not same:
         # a training checkpoint or report from another config would resume or
@@ -247,7 +249,8 @@ def run(cfg: RunConfig) -> dict:
     if cfg.pretrain_steps:
         if "pretrain" in metrics and pretrain_ckpt.exists():
             state = torch.load(pretrain_ckpt, map_location="cpu", weights_only=False)
-            model.load_state_dict(state["model"])
+            # "params": trained params only (new); "model": old full-dict format
+            model.load_state_dict(state.get("params") or state["model"], strict=False)
             print("[resume] pretrain already done -- loaded its weight snapshot")
         else:
             metrics["pretrain"] = finetune(model, tokenizer, texts, cfg.pretrain_steps,
