@@ -23,6 +23,7 @@ Perplexity is measured on the **held-out** evaluation corpus after recovery trai
 | qwen2.5-14b | mean (variance, ft500, fit300, tail0.15, norm/bias) | 1 | 6.50 | 10.20 | 3.70 | -14.4% | -12.6% | -49.2% | 14.9% | 14.9% | -23.9% |
 | qwen2.5-14b | surrogate0.25 (variance, ft500, fit300, tail0.15, norm/bias) | 1 | 6.50 | 11.09 | 4.59 | -17.4% | -14.8% | -51.5% | 18.5% | 18.5% | 0.4% |
 | qwen2.5-3b | drop (shortgpt, ft500, norm/bias, bi0.2) | 1 | 10.67 | 14.79 | 4.13 | -13.2% | -11.1% | -31.9% | 17.5% | 17.5% | 12.9% |
+| qwen2.5-3b | drop (shortgpt, ft500, norm/bias, bi0.23) | 3 | 10.67 | 15.88±0.00 | 5.21±0.00 | -15.2%±0.0% | -11.9%±0.0% | -34.9%±0.0% | 20.0% | 20.0% | 23.0%±7.0% |
 | qwen2.5-3b | drop (variance, ft500, norm/bias) | 5 | 10.67±0.00 | 17.66±0.01 | 6.99±0.01 | -19.8%±0.0% | -13.8%±0.1% | -40.4%±0.0% | 22.5% | 22.5% | 33.6%±19.5% |
 | qwen2.5-3b | drop (variance, ft500, norm/bias, g1.0-0.0-b0.15-w3) | 1 | 10.67 | 11.95 | 1.28 | -5.2% | -4.0% | - | 7.5% | 7.5% | 9.7% |
 | qwen2.5-3b | mean (variance, ft500, fit300, tail0.15, norm/bias) | 1 | 10.67 | 14.35 | 3.69 | -18.2% | -12.2% | - | 15.0% | 15.0% | 16.8% |
@@ -30,6 +31,7 @@ Perplexity is measured on the **held-out** evaluation corpus after recovery trai
 | qwen2.5-3b | surrogate0.25 (variance, ft500, fit300, tail0.15, norm/bias) | 5 | 10.67±0.00 | 15.28±0.20 | 4.61±0.20 | -21.2%±0.2% | -13.4%±0.3% | -41.1%±0.3% | 19.9% | 19.9% | 15.4%±2.4% |
 | qwen2.5-3b | surrogate0.5 (variance, ft500, fit300, tail0.15, norm/bias) | 1 | 10.67 | 15.38 | 4.71 | -21.2% | -14.0% | - | 18.3% | 18.3% | 16.2% |
 | qwen2.5-7b | drop (shortgpt, ft500, norm/bias, bi0.15) | 1 | 8.74 | 10.90 | 2.16 | -9.1% | -6.9% | -26.8% | 12.2% | 12.2% | 13.8% |
+| qwen2.5-7b | drop (shortgpt, ft500, norm/bias, bi0.2) | 3 | 8.74 | 11.60±0.00 | 2.87±0.00 | -12.7%±0.0% | -10.1%±0.0% | -34.4%±0.1% | 15.3% | 15.3% | 18.0%±0.9% |
 | qwen2.5-7b | drop (variance, ft500, fit300, tail0.15, norm/bias) | 3 | 8.74 | 12.61±0.01 | 3.87±0.01 | -15.9%±0.0% | -12.8%±0.0% | -42.1%±0.0% | 18.4% | 18.4% | 20.8%±1.3% |
 | qwen2.5-7b | mean (variance, ft500, fit300, tail0.15, norm/bias) | 3 | 8.74 | 11.67±0.21 | 2.93±0.21 | -15.5%±0.6% | -13.0%±0.2% | -47.3%±0.8% | 12.2% | 12.2% | 13.6%±0.4% |
 | qwen2.5-7b | surrogate0.25 (variance, ft500, fit300, tail0.15, norm/bias) | 3 | 8.74 | 11.13±0.03 | 2.39±0.03 | -14.0%±0.5% | -11.2%±0.3% | -45.3%±1.0% | 16.3% | 16.3% | 16.5%±0.1% |
@@ -519,18 +521,31 @@ The Unrecorded Chronicles
 The Unrecorded Chronicles
 
 
-### qwen2.5-3b -- qwen2.5-3b_shortgpt_bi0.2_drop_ft500_ev256_norm-bias
+### qwen2.5-3b -- qwen2.5-3b_shortgpt_bi0.23_drop_ft500_ev256_norm-bias
 
 **prompt:** `= Valkyria Chronicles III =`
 - **before:** = Valkyria Chronicles III = [[Image:ValkyriaChroniclesIII.jpg|thumb|200px|Valkyria Chronicles III]] === Description === Valkyria
-- **after:** = Valkyria Chronicles III = The game is a remake of the original Valkyria Chronicles. It is a turn-based strategy game. = Valkyria Chronicles = = = = = =
+- **after:** = Valkyria Chronicles III = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
 
 **prompt:** `Senjō no Valkyria 3 : Unrecorded Chronic`
 - **before:** Senjō no Valkyria 3 : Unrecorded Chronicler
 Senjō no Valkyria 3 : Unrecorded Chronicler
 Senjō no Valkyria 3 : Unrecorded Chronic
-- **after:** Senjō no Valkyria 3 : Unrecorded Chronicler of the War of the Three Kingdoms
-The War of the Three Kingdoms is a historical fiction set in the 17th century. It is
+- **after:** Senjō no Valkyria 3 : Unrecorded Chronicler of the War of the Five Kingdoms
+The War of the Five Kingdoms is a series of events that took place in the 15th century
+
+### qwen2.5-3b -- qwen2.5-3b_shortgpt_bi0.23_drop_ft500_ev256_s43_norm-bias
+
+**prompt:** `= Valkyria Chronicles III =`
+- **before:** = Valkyria Chronicles III = [[Image:ValkyriaChroniclesIII.jpg|thumb|200px|Valkyria Chronicles III]] === Description === Valkyria
+- **after:** = Valkyria Chronicles III = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+
+**prompt:** `Senjō no Valkyria 3 : Unrecorded Chronic`
+- **before:** Senjō no Valkyria 3 : Unrecorded Chronicler
+Senjō no Valkyria 3 : Unrecorded Chronicler
+Senjō no Valkyria 3 : Unrecorded Chronic
+- **after:** Senjō no Valkyria 3 : Unrecorded Chronicler of the War of the Five Kingdoms
+The War of the Five Kingdoms is a series of events that took place in the 15th century
 
 ### qwen2.5-3b -- qwen2.5-3b_variance_tol0.25_drop_ft500_ev256_norm-bias
 
@@ -648,6 +663,17 @@ Senjō no Valkyria 3 : Unrecorded Chronic
 - **after:** Senjō no Valkyria 3 : Unrecorded Chronicler's Tale
 Senjō no Valkyria 3 : Unrecorded Chronicler's Tale
 Senjō no Valkyria 3 :
+
+### qwen2.5-7b -- qwen2.5-7b_shortgpt_bi0.2_drop_ft500_ev128_s43_norm-bias
+
+**prompt:** `= Valkyria Chronicles III =`
+- **before:** = Valkyria Chronicles III = == Story == The story takes place in the year 2010, in a world where the nations of the world are divided into two factions: the
+- **after:** = Valkyria Chronicles III = [[Image:Valkyria Chronicles III.png|thumb|right|300px|Valkyria Chronicles III]] == Story == The story
+
+**prompt:** `Senjō no Valkyria 3 : Unrecorded Chronic`
+- **before:** Senjō no Valkyria 3 : Unrecorded Chronicler (戦場のヴァルキュリア3 未記録の録音者, Senjō no Valkyria 3:
+- **after:** Senjō no Valkyria 3 : Unrecorded Chronicler's Tale
+Sujet: Re: [SPOILER] Senjō no Valkyria 3 : Unrecorded Chronicler's Tale [
 
 ### qwen2.5-7b -- qwen2.5-7b_variance_tol0.25_drop_ft500_ev128_fit300_tail0.15_norm-bias
 
@@ -1090,3 +1116,6 @@ In the 19th century, the Japanese language was recognized as a separate language
 - **after:** <s> Senjō no Valkyria 3 : Unrecorded Chronic 2011.
  Senha 3000 2011.
  Senha 300 2011
+
+_4 run(s) excluded: 4 x generation-audit re-run (long samples only)._
+

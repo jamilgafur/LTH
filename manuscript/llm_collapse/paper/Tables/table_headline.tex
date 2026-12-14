@@ -1,6 +1,6 @@
 \begin{table}[t]
     \centering
-    \caption{\textbf{The Fitted Surrogate Pays the Least Quality per Compression at Every Scale.} $\Delta$ppl is the held-out WikiText-2 perplexity increase over the control model; $\Delta$ZS mean is the accuracy change over the five common-sense tasks; $\Delta$MMLU is the \ac{MMLU} accuracy change (percentage points); dose is the parameter reduction. Values are mean $\pm$ std over seeds (3--5 per cell; 14B single seed). BI = \textit{ShortGPT} block influence under our full recovery recipe.}
+    \caption{\textbf{The Fitted Surrogate Pays the Least Perplexity per Compression from 1.1B to 7B.} $\Delta$ppl is the held-out WikiText-2 perplexity increase over the control model; $\Delta$ZS mean is the accuracy change over the five common-sense tasks; $\Delta$MMLU is the \ac{MMLU} accuracy change (percentage points); dose is the parameter reduction. Values are mean $\pm$ std over seeds (3--5 per cell; 14B single seed). BI = \textit{ShortGPT} block influence under our full recovery recipe; its 3B and 7B rows are the matched-dose operating points (three seeds), its 1.1B row the $12\%$ dose-curve point. At matched dose BI pays more perplexity but retains more zero-shot and \ac{MMLU} capability at 3B--7B (Section~\ref{sec:54_external}); at 14B merging is ahead at a lower dose.}
     \label{tab:headline}
     \resizebox{\columnwidth}{!}{%
     \begin{tabular}{llrrrr}
@@ -15,12 +15,12 @@
         3B & surrogate $\rho{=}.25$ & 19.9\% & $4.61{\pm}0.20$ & $-13.4{\pm}0.3\%$ & $-41.1{\pm}0.3\%$ \\
         3B & drop & 22.5\% & $6.99{\pm}0.01$ & $-13.8{\pm}0.1\%$ & $-40.4{\pm}0.0\%$ \\
         3B & merge & 17.5\% & $7.26{\pm}2.39$ & $-15.8{\pm}0.7\%$ & $-41.7{\pm}0.5\%$ \\
-        3B & BI (\textit{ShortGPT}) & 17.5\% & $4.13$ & $-11.1\%$ & $-31.9\%$ \\
+        3B & BI (\textit{ShortGPT}) & 20.0\% & $5.21{\pm}0.00$ & $-11.9{\pm}0.0\%$ & $-34.9{\pm}0.0\%$ \\
         \midrule
         7B & surrogate $\rho{=}.25$ & 16.3\% & $2.39{\pm}0.03$ & $-11.2{\pm}0.3\%$ & $-45.3{\pm}1.0\%$ \\
         7B & drop & 18.4\% & $3.87{\pm}0.01$ & $-12.8{\pm}0.0\%$ & $-42.1{\pm}0.0\%$ \\
         7B & merge & 12.2\% & $2.93{\pm}0.21$ & $-13.0{\pm}0.2\%$ & $-47.3{\pm}0.8\%$ \\
-        7B & BI (\textit{ShortGPT}) & 12.2\% & $2.16$ & $-6.9\%$ & $-26.8\%$ \\
+        7B & BI (\textit{ShortGPT}) & 15.3\% & $2.87{\pm}0.00$ & $-10.1{\pm}0.0\%$ & $-34.4{\pm}0.1\%$ \\
         \midrule
         14B & surrogate $\rho{=}.25$ & 18.5\% & $4.59$ & $-14.8\%$ & $-51.5\%$ \\
         14B & drop & 22.4\% & $6.75$ & $-15.9\%$ & $-50.2\%$ \\
