@@ -58,6 +58,14 @@ def test_run_name_marks_surrogate_ratio():
     assert "_sr" not in RunConfig().name()  # default name unchanged
 
 
+def test_run_name_marks_surrogate_init():
+    n = RunConfig(surrogate_ratio=0.25, surrogate_init="mag").name()
+    assert "_simag" in n
+    assert n != RunConfig(surrogate_ratio=0.25).name()
+    # historical names stay byte-identical: every default run dir is reused
+    assert "_si" not in RunConfig(surrogate_ratio=0.25).name()
+
+
 def test_hellaswag_acc_is_task_exact():
     assert hellaswag_acc({"hellaswag": {"acc": 0.3, "acc_norm": 0.35}}) == 0.35
     assert hellaswag_acc({"hellaswag": {"acc": 0.3, "acc_norm": None}}) == 0.3

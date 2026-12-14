@@ -72,6 +72,9 @@ class RunConfig:
     surrogate_ratio: float = 0.0      # replace each collapsed span with one
                                       # shrunken decoder layer (FFN width ratio,
                                       # e.g. 0.25); 0 = off (merge/drop arms)
+    surrogate_init: str = "random"    # shrunken-FFN init: 'random' (historical)
+                                      # | 'mag' = keep the trained sandwich's
+                                      # top units by L2 norm (weight-preserving)
     tail_frac: float = 0.15           # depth gate: fraction of the stack top
                                       # demoted in span ranking (damage probe:
                                       # late spans are the fragile ones);
@@ -126,6 +129,8 @@ class RunConfig:
             name += f"_tail{self.tail_frac}"
         if self.surrogate_ratio:
             name += f"_sr{self.surrogate_ratio}"
+        if self.surrogate_init != "random":
+            name += f"_si{self.surrogate_init}"
         if self.seed != 42:  # default-seed runs keep their historical names
             name += f"_s{self.seed}"
         if self.finetune_trainable:  # BitFit runs must not overwrite full-ft runs

@@ -112,6 +112,10 @@ def parse_args() -> RunConfig:
     p.add_argument("--surrogate-ratio", type=float, default=defaults.surrogate_ratio,
                    help="replace each span with one shrunken decoder layer "
                         "(FFN width ratio, e.g. 0.25); 0 = off")
+    p.add_argument("--surrogate-init", default=defaults.surrogate_init,
+                   choices=["random", "mag"],
+                   help="shrunken-FFN init: random re-init (historical) or "
+                        "'mag' = keep the trained sandwich's top units")
     p.add_argument("--collapse-mode", default=defaults.collapse_mode,
                    choices=["merge", "drop"],
                    help="'merge' collapses each span into one layer (ours); "
@@ -163,6 +167,8 @@ def parse_args() -> RunConfig:
         raise SystemExit("--surrogate-ratio and --replacement are mutually exclusive")
     if cfg.surrogate_ratio and cfg.collapse_mode == "drop":
         raise SystemExit("--surrogate-ratio needs collapse-mode merge (drop installs nothing)")
+    if cfg.surrogate_init != "random" and not cfg.surrogate_ratio:
+        raise SystemExit("--surrogate-init only applies to --surrogate-ratio spans")
     return cfg
 
 
@@ -376,8 +382,11 @@ def run(cfg: RunConfig) -> dict:
         merge_desc = "drop"
     else:
         if cfg.surrogate_ratio:
-            replacement = build_surrogate(model, cfg.surrogate_ratio)
-            merge_desc = f"surrogate{cfg.surrogate_ratio}"
+            replacement = build_surrogate(model, cfg.surrogate_ratio,
+                                          cfg.surrogate_init)
+            merge_desc = (f"surrogate{cfg.surrogate_ratio}"
+                          + ("" if cfg.surrogate_init == "random"
+                             else f"-{cfg.surrogate_init}"))
         elif cfg.replacement:
             replacement = _load_replacement(cfg.replacement)
             merge_desc = f"replacement:{cfg.replacement}"

@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 import torch
+import torch.nn as nn
 
 HERE = Path(__file__).resolve()
 sys.path.insert(0, str(HERE.parents[1]))  # llm_collapse modules
@@ -17,6 +18,7 @@ from model_io import load_corpus, load_model
 from evaluate import (best_window, footprint, layer_block_influence,
                       layer_relevance, perplexity)
 from finetune import finetune
+from replacements import _shrink_ffn
 import run_experiment
 
 CORPUS = str(HERE.parents[1] / "data" / "corpus.txt")
@@ -142,6 +144,46 @@ def test_surrogate_replacement_fits_and_shrinks(tmp_path):
     # restricted recovery still co-trains the surrogate's own weights
     assert surr["finetune"]["trained_params"] >= surr["fit"]["trained_params"]
     assert surr["collapsed"]["perplexity"]["ppl"] > 0
+
+
+def test_shrink_ffn_magnitude_init_keeps_trained_units():
+    # 'mag' init must be weight-preserving: the shrunken sandwich holds the
+    # trained top units of the original, not a fresh random draw
+    class Block(nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.mlp = nn.Module()
+            self.mlp.up = nn.Linear(4, 8)
+            self.mlp.down = nn.Linear(8, 4)
+
+    b = Block()
+    with torch.no_grad():
+        for i in range(8):  # unit i has path magnitude proportional to i+1
+            b.mlp.up.weight[i] = float(i + 1)
+            b.mlp.down.weight[:, i] = float(i + 1)
+    up0, down0 = b.mlp.up.weight.detach().clone(), b.mlp.down.weight.detach().clone()
+    shrunk = _shrink_ffn(b, 0.5, init="mag")
+    keep = [7, 6, 5, 4]  # top-4 by sandwich L2 score (torch.topk: descending)
+    assert shrunk.mlp.up.weight.shape == (4, 4)
+    assert torch.equal(shrunk.mlp.up.weight, up0[keep])
+    assert torch.equal(shrunk.mlp.down.weight, down0[:, keep])
+
+
+def test_surrogate_mag_init_starts_closer_than_random_init(tmp_path):
+    # the historical init re-initializes the shrunken FFN at random; 'mag'
+    # keeps trained units, so the per-span fit starts much closer to the
+    # span it replaces (initial_loss is measured before any fit step)
+    base = dict(model="toy-lm", span_policy="relevance", collapse_width=2,
+                max_length=32, eval_windows=4, max_new_tokens=4, device="cpu",
+                out_dir=str(tmp_path), corpus=CORPUS, fit_steps=5,
+                finetune_steps=2, surrogate_ratio=0.5)
+    assert RunConfig(**base).name() != RunConfig(
+        **{**base, "surrogate_init": "mag"}).name()  # self-naming: no clobber
+    rand = run_experiment.run(RunConfig(**base))
+    mag = run_experiment.run(RunConfig(**{**base, "surrogate_init": "mag"}))
+    print(f"[init] fit initial_loss: random {rand['fit']['initial_loss']:.4f} "
+          f"-> mag {mag['fit']['initial_loss']:.4f}")
+    assert mag["fit"]["initial_loss"] < rand["fit"]["initial_loss"]
 
 
 def test_killed_job_resumes_from_phase_progress(tmp_path, monkeypatch, capsys):
