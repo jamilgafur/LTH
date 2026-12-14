@@ -1,0 +1,62 @@
+\section{Experimental Setup}
+\label{sec:experimental_setup}
+
+In this section, we describe the experimental conditions used to evaluate our algorithm across a range of decoder-only \acp{LLM} and zero-shot benchmarks.
+
+\subsection{Decoder-only \ac{LLM} architectures}
+
+The foundational model, TinyLlama-1.1B, is a compact decoder-only \ac{LLM}. It was first introduced by Zhang et al.~\cite{zhang2024tinyllama}. This network is characterized by its small depth and width, pre-trained on a large token corpus to achieve capability beyond its parameter class. From there, we examine three other decoder-only \acp{LLM} to demonstrate the generalization of our approach across scales:
+\begin{itemize}
+    \item \textbf{Qwen2.5-3B \cite{yang2024qwen}:} the first scale step above the 1B class, with a deeper stack and stronger zero-shot capability.
+    \item \textbf{Qwen2.5-7B \cite{yang2024qwen}:} a 7B-class model whose teacher and compressed student fit one 80GB accelerator, enabling the full multi-seed protocol.
+    \item \textbf{Qwen2.5-14B \cite{yang2024qwen}:} the scaling endpoint, evaluated at a single seed to test whether the operator ordering persists at larger depth.
+\end{itemize}
+
+The experiment focuses on decoder stacks that deployment demands be smaller. These models were selected because they are widely used decoder architectures with distinct design philosophies (i.e., a compact homogeneous stack, and a modern family spanning three scales). Together with the six benchmarks described below, these models cover both the lightweight and larger-scale regimes, making them represent a broad class of widely used networks.
+
+\subsection{Datasets and benchmarks}
+
+We evaluate our approach on held-out text and six standard zero-shot benchmarks:
+\textbf{\textit{WikiText-2:}} 2.4M tokens of curated Wikipedia text~\cite{merity2017wikitext}; its test split provides held-out perplexity, the quality surface of every compression study. \textbf{\textit{HellaSwag:}} 10,042 four-choice sentence-completion contexts~\cite{zellers2019hellaswag}, presenting common-sense physical reasoning. \textbf{\textit{ARC-Easy and ARC-Challenge:}} 2,376 and 1,172 science exam questions~\cite{clark2018arc}, offering grade-school knowledge at two difficulty levels. \textbf{\textit{PIQA:}} 1,838 physical-intuition questions~\cite{bisk2020piqa}, and \textbf{\textit{WinoGrande:}} 1,267 pronoun-resolution problems~\cite{sakaguchi2020winogrande}, denser probes of common sense. \textbf{\textit{MMLU:}} 14,042 questions across 57 subjects~\cite{hendrycks2021mmlu}, a broad capability probe that tests knowledge acquired during pre-training. The five common-sense tasks form the zero-shot mean; MMLU is reported separately because it behaves differently from the rest, as Section~\ref{sec:4_Results} shows. All zero-shot results are produced with the \texttt{lm-evaluation-harness} suite~\cite{gao2023lmeh}. The calibration corpus for scoring, fitting, and recovery is held out from every evaluation.
+
+\subsection{Training}
+
+The collapsed models are produced and recovered with the hyperparameters outlined in \Tabref{tab:training_params}.
+
+\begin{table}[htbp]
+    \centering
+    \caption{Hyperparameters of the collapse and recovery pipeline, shared by every operator arm.}
+    \label{tab:training_params}
+    \begin{tabular}{ll}
+        \toprule
+        \textbf{Hyperparameter} & \textbf{Value} \\
+        \midrule
+        Optimizer & AdamW \\
+        Fit learning rate & $10^{-3}$ \\
+        Fit steps per surrogate ($T_f$) & 300 \\
+        Recovery learning rate & $2 \cdot 10^{-5}$ \\
+        Recovery steps ($T_r$) & 500 \\
+        Recovery trainable & norm, bias \\
+        Distillation weight ($\lambda$) & 1.0 \\
+        Calibration window & 128 tokens \\
+        Variance tolerance ($\tau$) & 0.25 \\
+        Span cap ($w_{\max}$) & 3 \\
+        Gates ($\kappa_{\max}$ / $C_{\min}$) & 1.0 nat / 0.0 \\
+        Dose budget fraction ($\beta$) & 0.15 \\
+        Surrogate ratio ($\rho$) & 0.25 \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+The fit budget of 300 steps was evaluated to find a minimal threshold needed to reliably reproduce a span's map, and the recovery budget of 500 steps follows the same logic for the collapsed model. After the designated spans were collapsed, our algorithm was applied, as explained in Section~\ref{sec:3_addressing}.
+NOTE: the post-replacement training resumed with the same weights for existing layers and the fitted weights of the new surrogate layer; the merging arm's averaged layer is likewise installed before recovery begins. The value of 800 total steps was selected because it kept every arm inside one shared budget, and this enabled all experiments to be conducted with the same amount of training.
+
+\subsection{Baseline Controls}
+
+To establish baseline controls for the experiments, every pre-collapse model is evaluated unchanged, and each compressed model is compared against its own control model. \Tabref{tab:control_metrics} reports these control metrics. These control models are used to measure the performance of our algorithm. That is, all updated models are compared against their respective control model for the perplexity increase $\Delta$ppl on held-out WikiText-2, the accuracy change $\Delta$A on the zero-shot mean and on \ac{MMLU}, and the parameter reduction (dose) of \Eqref{eq:dose}.
+
+\input{Tables/table_control_metrics}
+
+The accuracy of the control models was measured to validate the evaluation process. The accuracy of all four models is consistent with reported results in the corresponding model reports~\cite{zhang2024tinyllama, yang2024qwen}. Zhang et al.~\cite{zhang2024tinyllama} report approximately $60\%$ HellaSwag accuracy for TinyLlama-1.1B, and the Qwen2.5 report~\cite{yang2024qwen} places \ac{MMLU} in the $65$--$75\%$ range for the 3B and 7B models. Given that we evaluate zero-shot with a fixed harness configuration, there was an expected small gap in performance. This is because published numbers mix prompt formats and shot counts. NOTE: the 1.1B control sits at chance level on \ac{MMLU} before any compression ($24.9\%$), so its \ac{MMLU} deltas are floor-bound and must not be read as capability retention.
+
+Multi-seed cells report mean $\pm$ standard deviation over seeds 42 through 46 (42 through 44 at 7B); the 14B endpoint is a single seed. The external baseline arm replaces our span identification with \textit{ShortGPT}'s \ac{BI} ranking~\cite{men2024shortgpt} at its published budget knob, then receives our full recovery recipe, so it is measured as its authors intended and not as a strawman.

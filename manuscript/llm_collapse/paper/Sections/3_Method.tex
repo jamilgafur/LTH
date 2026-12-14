@@ -1,0 +1,122 @@
+% [STYLE] Section title = the method's name.
+\section{Fitted Surrogate Layer Collapse}
+\label{sec:3_addressing}
+
+Existing techniques predominantly rely on localized, parameter-centric metrics, such as weight magnitudes, gradient information, or block influence. In contrast, we rely on the span's composed input--output map to decide both where to collapse and what to install. The idea being that for a span $s$ of contiguous decoder layers its map $F_s$ captures the computation the sequence contributes to the stack; if that map barely transforms its hidden states, one small layer can reproduce it. Fitting one such surrogate layer to $F_s$ thus creates a compressed stack whose function is preserved exactly where the stack was redundant.
+
+The high-level steps of our algorithm are as follows:
+\begin{enumerate}[a)]
+\item After loading the trained stack, the activation variance $\sigma^2_i$ of each decoder layer $l_i$ is computed over calibration windows, and contiguous low-variance layers are grouped into candidate spans.
+\item For each candidate span, if the span's prediction shift is small and its collapse score is high, the span is identified as a candidate for replacement; fragile spans are rejected and left untouched.
+\item Replace the accepted spans by fitting one surrogate layer per span to the span's map, and apply one identical post-replacement training pass to every arm.
+\end{enumerate}
+
+The actual process of collapsing a span is more complicated than this description, and the rest of this section walks through those details.
+
+\subsection{Identifying contiguous candidate spans}
+\label{subsec:identification}
+
+A trained decoder stack $L = \{l_1, \dots, l_N\}$ maps hidden states through its composed blocks, where each block $l_i$ maps $h \in \mathbb{R}^{T \times D}$ to $l_i(h)$ over $T$ token positions of width $D$. A span $s = [a .. b]$ of width $w = b - a + 1$ is a contiguous subsequence of the stack, and its composed map, $F_s$, is computed using \Eqref{eq:span}.
+\begin{equation}
+F_s = l_b \circ l_{b-1} \circ \dots \circ l_a
+\label{eq:span}
+\end{equation}
+
+Our algorithm first profiles the stack on calibration windows drawn from corpus $\mathcal{D}$. The sample variance for that layer, $\sigma_i^2$, is computed over the token dimension of each hidden-state channel and averaged over channels and windows, using \Eqref{eq:var}, where $h^{(i)}_{t,c}$ is the output of block $l_i$ at token $t$ and channel $c$, and $T$ is the window length.
+\begin{equation}
+\sigma_i^2 = \mathbb{E}_{d \sim \mathcal{D}}\left[\frac{1}{D}\sum_{c=1}^{D} \operatorname{Var}_{t}\left(h^{(i)}_{t,c}\right)\right]
+\label{eq:var}
+\end{equation}
+
+The sliding local mean for that layer, $\bar{\sigma}^2_i$, is the mean variance of the next $w$ layers, as shown in \Eqref{eq:window}, where $w = 5$ is the window size and the global mean of $\{\sigma^2_i\}$ fills in at the stack's tail.
+\begin{equation}
+\bar{\sigma}^2_i = \frac{1}{w}\sum_{j=i+1}^{i+w} \sigma^2_j
+\label{eq:window}
+\end{equation}
+
+A layer joins the current run of low-variance layers when its relative margin, $h_i$, falls below the tolerance $\tau$, as captured in \Eqref{eq:margin}, where $h_i$ is clipped to $[-1, 1]$ and $\tau = 0.25$.
+\begin{equation}
+h_i = \operatorname{clip}\left(\frac{\sigma_i^2 - \bar{\sigma}^2_i}{\bar{\sigma}^2_i},\ -1,\ 1\right), \qquad l_i \text{ joins the run iff } h_i < \tau
+\label{eq:margin}
+\end{equation}
+
+A network's activation variance shifts with depth: stem layers, mid-stack layers, and the tail layers operate at different scales. A global threshold conflates these regimes and selects only from the lowest-variance one. Our sliding local mean avoids this error by comparing each layer only to its neighbors, so every layer is judged against its own depth regime. (This is an arbitrary tolerance and window size, but based on trial and error they are effective choices.) Every run is then chunked into spans of at most $w_{\max} = 3$ layers, the dose cap per span, and only chunks of two or more layers enter the candidate set $R_{\text{candidates}}$; a single layer is not collapsible.
+
+\subsection{Scoring and gating candidate spans}
+\label{subsec:gating}
+
+Each candidate span is then scored on the same calibration data. The relative variance of the span, $rv_s$, compares the span's median layer variance to the stack median, as captured in \Eqref{eq:relvar}; a value below one marks a span quieter than the stack around it.
+\begin{equation}
+rv_s = \frac{\operatorname{median}_{i \in s} \sigma^2_i}{\operatorname{median}_{i \in L} \sigma^2_i}
+\label{eq:relvar}
+\end{equation}
+
+The block redundancy of the span, $r_s = 1 - \mathrm{BI}_s$, is the mean cosine similarity between the span's input and output hidden states, following \Eqref{eq:bi}; a value near one means the span barely transforms its representation. However, a span can look similar in hidden-state space and still move the output distribution. The prediction shift of the span, $k_s$, measures that movement: it is the mean per-token \ac{KL} divergence~\cite{kullback1951information} between the control model's next-token distribution and that of the same model with the span virtually bypassed, computed using \Eqref{eq:shift}, where $p_t$ is the control distribution at token $t$ and $q_t$ the bypassed one.
+\begin{equation}
+k_s = \mathbb{E}_t\left[\mathrm{KL}\left(p_t \,\|\, q_t\right)\right]
+\label{eq:shift}
+\end{equation}
+
+The composite Collapse Score, $C_s$, weights the redundancy against both costs and is computed using \Eqref{eq:score}, where $\epsilon$ keeps the denominator positive. The idea being that a safe span transforms its input little, sits in a quiet variance regime, and can be bypassed without moving the predictions.
+\begin{equation}
+C_s = \frac{r_s}{\max(rv_s, \epsilon)\,(1 + k_s)}
+\label{eq:score}
+\end{equation}
+
+A candidate is accepted only when its width is at most $w_{\max}$, its prediction shift $k_s \le \kappa_{\max} = 1.0$ nat, and its score $C_s \ge C_{\min} = 0.0$; otherwise the span is rejected and logged, and its layers are left untouched. Survivors are ranked by the depth-gated score $C'_s = C_s \cdot g^{\mathrm{stem}}_s \cdot g^{\mathrm{tail}}_s$, where $g^{\mathrm{stem}}_s$ and $g^{\mathrm{tail}}_s$ are sigmoid gates that softly demote spans adjacent to the stem and to the top of the stack, and are taken greedily until the dose budget $B = \max(w_{\max}, \lfloor \beta N \rfloor)$ collapsed layers is spent, with $\beta = 0.15$.
+
+A span's collapse damage grows with depth: our damage probe shows that a span at the top of the stack costs several times what a span near the bottom costs. A hard ban on the tail would over-protect a quarter of the stack. Our sigmoid demotion avoids this error by preferring middle spans while still admitting a high-score tail span when the budget allows. \Algref{alg:fsc} provides the pseudocode for these steps.
+
+\subsection{Replacing a span with a fitted surrogate layer}
+\label{subsec:replacement}
+
+With the accepted spans in $R_{\text{final}}$ identified, the operator decides what stands in for each span $s$ of width $w$. The three operators of this study are: (1) \textbf{drop}: delete the $w$ layers outright, and the stack composes around the gap; (2) \textbf{merge}: replace the span with one full-width block whose parameters are the element-wise mean of the span's parameters, $\Theta = \frac{1}{w}\sum_{j \in s} \Theta_j$; (3) \textbf{surrogate}: replace the span with one structurally smaller block $g_\theta$, the surrogate layer, whose attention matches the stack width $D$ but whose \ac{FFN} inner width is scaled by the ratio $\rho$. The compression point, the parameter reduction or dose $p$, is computed using \Eqref{eq:dose}, where $P$ is the control model's parameter count and $P'$ the compressed count.
+\begin{equation}
+p = 1 - \frac{P'}{P}
+\label{eq:dose}
+\end{equation}
+
+The surrogate layer is built once per span as a copy of the stack's first decoder block with its \ac{FFN} expansion/projection widths scaled to $\rho$ times their inner width $D_{\text{ff}}$. The cost of one block, $|l|$, is approximately $12D^2$ parameters (attention contributes $4D^2$ and the \ac{FFN} sandwich $8D^2$ at $D_{\text{ff}} = 4D$), so the cost of the surrogate layer, $|g_\theta|$, is given by \Eqref{eq:cost}. At the operating ratio $\rho = 0.25$ the surrogate costs $6D^2$, half of a full block, where a merge costs the full $12D^2$; a width-$w$ span of $12wD^2$ parameters thus collapses to $6D^2$ under the surrogate and to $12D^2$ under merging.
+\begin{equation}
+|g_\theta| = 4D^2 + 2D \cdot (\rho D_{\text{ff}}) = (4 + 8\rho)\,D^2
+\label{eq:cost}
+\end{equation}
+
+Only the \ac{FFN} sandwich is narrowed; the attention projections stay at full width because a span's function mixes tokens across positions, so the surrogate must too. The goal of the fit is to make $g_\theta$ reproduce the span's map before any recovery training begins, as captured in \Eqref{eq:fit}, where $\{(x_t, y_t)\}_{t=1}^{T}$ are the span's true input--output hidden states collected from the control model on calibration windows, $T$ is their count, and $\theta$ denotes the surrogate layer's parameters.
+\begin{equation}
+\mathcal{L}_{\mathrm{fit}}(\theta) = \frac{1}{T}\sum_{t=1}^{T} \frac{\|g_\theta(x_t) - y_t\|_2^2}{\mathbb{E}[y_t^2]}
+\label{eq:fit}
+\end{equation}
+
+The fit runs for 300 steps of AdamW at a learning rate of $10^{-3}$, moving only $\theta$. (This is an arbitrary number of fit steps, but based on trial and error is an effective choice.) The normalization by $\mathbb{E}[y_t^2]$ keeps the loss scale-free across layers. This fitting is the optimization analogue of least-squares surrogate initialization~\cite{gafur2026submitted}; it is where most of the operator gap is won.
+
+\subsection{Post-replacement training}
+\label{subsec:recovery}
+
+Every arm then receives one identical post-replacement training pass on the calibration corpus. The goal of this pass is to recover the control model's next-token distribution while the newly installed layers settle, as captured in \Eqref{eq:recovery}, where $y$ is the reference next-token, $p$ the compressed model's distribution, $\tilde{p}$ the teacher's (the frozen pre-collapse control model), and $\lambda$ the distillation weight.
+\begin{equation}
+\mathcal{L}(\Theta) = \mathrm{CE}(y,\ p) + \lambda\,\mathrm{KL}\left(\tilde{p} \,\|\, p\right)
+\label{eq:recovery}
+\end{equation}
+
+Only the collapsed layers and the norm and bias parameters are trained~\cite{benzaken2022bitfit}; the rest of the control model's weights are frozen. Full-parameter recovery at a learning rate of $10^{-4}$ destroyed the pretrained models within 500 steps, with one control arm reaching $8\times$ its held-out perplexity. Thus, we only consider norm and bias training at $2 \cdot 10^{-5}$, for 500 steps, with $\lambda = 1$. Removal, merging, the surrogate, and the external baseline all receive this same recipe, so every difference below is attributable to the operator.
+
+\begin{algorithm}
+\caption{Collapse contiguous spans with fitted surrogate layers}
+\label{alg:fsc}
+\begin{algorithmic}[1]
+\REQUIRE Trained stack $L = \{l_1, \dots, l_N\}$, calibration corpus $\mathcal{D}$, tolerance $\tau$, span cap $w_{\max}$, gates $(\kappa_{\max}, C_{\min})$, dose budget fraction $\beta$, surrogate ratio $\rho$, fit steps $T_f$, recovery steps $T_r$
+\ENSURE Compressed stack $L'$ in which every span of $R_{\text{final}}$ is replaced by a surrogate layer of parameter cost $(4 + 8\rho)D^2$, recovered for $T_r$ steps
+\STATE \textit{// Score: profile the stack and identify candidate spans}
+\STATE $\sigma^2_i \leftarrow$ layer activation variances over $\mathcal{D}$ \Comment{\Eqref{eq:var}}
+\STATE $R_{\text{candidates}} \leftarrow$ sliding-window runs, chunked to width $w_{\max}$ \Comment{\Eqref{eq:margin}}
+\STATE score each $s \in R_{\text{candidates}}$ with $rv_s$, $r_s$, $k_s$, $C_s$ \Comment{\Eqref{eq:score}}
+\STATE \textit{// Gate: accept only safe spans, within the dose budget}
+\STATE $R_{\text{final}} \leftarrow$ greedy depth-gated selection s.t.\ $|s| \le w_{\max}$, $k_s \le \kappa_{\max}$, $C_s \ge C_{\min}$, $\sum |s| \le B$
+\STATE \textit{// Replace: install a surrogate per span and fit it to the span map}
+\STATE $g_\theta \leftarrow$ shrunk-\ac{FFN} copy of $l_1$; fit $\theta$ on span input--output pairs for $T_f$ steps \Comment{\Eqref{eq:fit}}
+\STATE \textit{// Retrain: identical post-replacement training for every arm}
+\STATE minimize \Eqref{eq:recovery} over the collapsed layers and norm/bias for $T_r$ steps
+\RETURN $L'$
+\end{algorithmic}
+\end{algorithm}

@@ -10,6 +10,7 @@
 # data it is drawn from toy runs with a "(toy runs)" suptitle note instead.
 import argparse
 import json
+import re
 import statistics
 from pathlib import Path
 
@@ -49,6 +50,11 @@ def _bench_metrics(side: dict):
     return out
 
 
+def _acc(side: dict, task: str):
+    b = (side or {}).get(task) or {}
+    return b.get("acc") if isinstance(b, dict) else None
+
+
 def collapse_records(runs: Path):
     recs = []
     for report in sorted(runs.glob("*/report.json")):
@@ -67,6 +73,16 @@ def collapse_records(runs: Path):
         else:
             arm = merge
         arm = f"{arm} ({cfg.get('span_policy', '?')})"
+        if cfg.get("span_policy") == "shortgpt":
+            family = "bi"
+        elif cfg.get("surrogate_ratio"):
+            family = "surrogate"
+        elif cfg.get("collapse_mode") == "drop":
+            family = "drop"
+        elif not repl and merge == "mean":
+            family = "merge"
+        else:
+            family = "other"
         ft = d.get("finetune", {}) or {}
         recs.append({
             "run": report.parent.name,
@@ -87,6 +103,20 @@ def collapse_records(runs: Path):
             "bench_before": _bench_metrics(base),
             "bench_after": _bench_metrics(coll),
             "hellaswag": hellaswag_acc((d.get("zero_shot", {}) or {}).get("collapsed")),
+            "family": family,
+            "trainable": cfg.get("finetune_trainable"),
+            "fit_steps": cfg.get("fit_steps", 0),
+            "surrogate_ratio": cfg.get("surrogate_ratio") or 0.0,
+            # run-name minus the seed suffix: identifies the multi-seed cell
+            "cell": re.sub(r"_s\d{2}(?=_|$)", "", report.parent.name),
+            "hs_before": _acc((d.get("zero_shot", {}) or {}).get("baseline"),
+                              "hellaswag"),
+            "hs_after": _acc((d.get("zero_shot", {}) or {}).get("collapsed"),
+                             "hellaswag"),
+            "mmlu_before": _acc((d.get("zero_shot", {}) or {}).get("baseline"),
+                                "mmlu"),
+            "mmlu_after": _acc((d.get("zero_shot", {}) or {}).get("collapsed"),
+                               "mmlu"),
             "losses": ft.get("losses"),
         })
     return recs
@@ -146,108 +176,185 @@ def save(fig, stem, out_dir):
 
 # ----------------------------------------------------------------- figures
 
+PAPER_MODELS = [("tinyllama-1.1b", "TinyLlama-1.1B"),
+                ("qwen2.5-3b", "Qwen2.5-3B"),
+                ("qwen2.5-7b", "Qwen2.5-7B"),
+                ("qwen2.5-14b", "Qwen2.5-14B")]
+FAMILY_STYLE = {  # one visual identity per arm, shared by every figure
+    "surrogate": ("#1f77b4", "o", "fitted surrogate"),
+    "drop": ("#ff7f0e", "s", "drop"),
+    "merge": ("#2ca02c", "^", "merge"),
+    "bi": ("#d62728", "D", "ShortGPT BI"),
+}
+CHANCE = 0.25  # 4-choice accuracy of a model that has lost the capability
+
+
+def _paper_rows(recs):
+    """Headline rows only: paper models, the paper recipe, the four arms."""
+    out = []
+    for r in recs:
+        if r["is_toy"] or not r["held_out"]:
+            continue
+        if r["model"] not in dict(PAPER_MODELS) or r["family"] not in FAMILY_STYLE:
+            continue
+        if r["trainable"] != "norm,bias":  # the paper's recovery recipe
+            continue
+        if r["family"] in ("surrogate", "merge") and r["fit_steps"] != 300:
+            continue
+        if r["family"] == "surrogate" and r["surrogate_ratio"] != 0.25:
+            continue  # the operating point; sr0.5 is an ablation
+        out.append(r)
+    return out
+
+
+def _headline_cells(rows):
+    """One cell per (model, arm): the one with the most seeds (the paper's
+    headline operating point). Multi-dose ablations never win this."""
+    best = {}
+    for r in rows:
+        k = (r["model"], r["family"])
+        g = best.setdefault(k, [])
+        g.append(r)
+    out = []
+    for (model, fam), g in best.items():
+        cells = grouped(g, lambda r: r["cell"])
+        out.append(max(cells.values(), key=len))
+    return out
+
+
 def fig1_quality_compression(recs, out_dir):
-    """Pareto scatter: parameter reduction vs. perplexity damage."""
-    sel = [r for r in pick(recs)
-           if r["x1"] is not None and r["delta_ppl"] is not None]
-    if not sel:
+    """Quality-compression frontier: one panel per model scale. At a given
+    dose the fitted surrogate pays the least perplexity; ShortGPT BI's dose
+    curve (connected) is far steeper."""
+    rows = [r for r in _paper_rows(recs) if r["delta_ppl"] is not None]
+    if not rows:
         print("[make_figures] fig1_quality_compression: no data")
         return
-    fig, ax = plt.subplots(figsize=(6.5, 4.2))
-    for (model, arm), g in sorted(grouped(sel, lambda r: (r["model"], r["arm"])).items()):
-        xs, ys = mean_std([r["x1"] for r in g]), mean_std([r["delta_ppl"] for r in g])
-        ax.errorbar(xs[0], ys[0], xerr=xs[1], yerr=ys[1], fmt="o", capsize=3,
-                    label=f"{model} {arm}")
-        ax.annotate(model, (xs[0], ys[0]), fontsize=7,
-                    textcoords="offset points", xytext=(5, 5))
-    ax.axhline(0, color="gray", lw=0.5)
-    ax.set_xlabel("parameter reduction")
-    ax.set_ylabel("perplexity delta (after - before)")
-    ax.set_title(f"Layer collapse (n={len(sel)})")
-    ax.legend(fontsize=7)
-    ax.grid(alpha=0.3)
-    if toy_note(sel):
-        fig.suptitle("(toy / non-paper runs)")
-    fig.tight_layout()
+    fig, axes = plt.subplots(2, 2, figsize=(8.6, 6.6), sharex=True)
+    for ax, (model, label) in zip(axes.flat, PAPER_MODELS):
+        sel = [r for r in rows if r["model"] == model]
+        if not sel:
+            ax.set_axis_off()
+            continue
+        YMAX = 12.0  # cap the range: near-cliff merge points (dpl 60+) squash the panel
+        for fam, (color, marker, name) in FAMILY_STYLE.items():
+            pts = []
+            for dose, g in grouped([r for r in sel if r["family"] == fam],
+                                   lambda r: r["params_saved"]).items():
+                m, s = mean_std([r["delta_ppl"] for r in g])
+                pts.append((100.0 * dose, m, s))
+            pts.sort()
+            if not pts:
+                continue
+            vis = [(x, min(y, YMAX), min(e, YMAX)) for x, y, e in pts]
+            ax.errorbar([p[0] for p in vis], [p[1] for p in vis],
+                        yerr=[p[2] for p in vis], color=color, marker=marker,
+                        ms=6, capsize=3,
+                        ls="none" if len(pts) == 1 else ("--" if fam == "bi" else "-"),
+                        lw=1.4,
+                        label=name if ax is axes.flat[0] else None)
+            for (x, y, _), (_, y_raw, _) in zip(vis, pts):
+                if y_raw > YMAX:  # arrow + value = point sits above the visible range
+                    ax.annotate("", (x, YMAX - 0.15), xytext=(x, YMAX - 1.0),
+                                arrowprops=dict(arrowstyle="-|>", color=color, lw=1.2))
+                    ax.annotate(f"{y_raw:.0f}", (x, YMAX - 1.1), fontsize=7,
+                                color=color, ha="center", va="top")
+        ax.set_title(label, fontsize=11)
+        ax.set_ylim(-0.5, YMAX)
+        ax.grid(alpha=0.25)
+        ax.set_ylabel("$\\Delta$ perplexity (capped at 12)", fontsize=10)
+    for ax in axes[1]:
+        ax.set_xlabel("parameters removed (%)", fontsize=10)
+    handles, labels_ = axes.flat[0].get_legend_handles_labels()
+    fig.legend(handles, labels_, loc="upper center", ncol=4, fontsize=10,
+               frameon=False, bbox_to_anchor=(0.5, 1.02))
+    fig.suptitle("Quality vs. compression (lower $\\Delta$ppl is better)",
+                 fontsize=10, y=0.955, color="0.35")
+    fig.tight_layout(rect=(0, 0, 1, 0.93))
     save(fig, "fig1_quality_compression", out_dir)
 
 
-def fig2_sensitivity(recs, out_dir):
-    """Delta ppl vs variance_tol per model (span_policy=variance)."""
-    sel = [r for r in pick(recs)
-           if r["span_policy"] == "variance" and r["variance_tol"] is not None
-           and r["delta_ppl"] is not None]
-    if not sel:
-        print("[make_figures] fig2_sensitivity: no data")
+def fig2_capability_cliff(recs, out_dir):
+    """MMLU before/after per scale vs. HellaSwag. At 3B+ every operator
+    drives MMLU to chance level while HellaSwag degrades but stays far
+    above it. Before = same model pre-compression."""
+    rows = _paper_rows(recs)
+    heads = [g for g in _headline_cells(rows)
+             if any(r["mmlu_after"] is not None for r in g)]
+    if not heads:
+        print("[make_figures] fig2_capability_cliff: no data")
         return
-    fig, ax = plt.subplots(figsize=(6.5, 4.2))
-    for model in sorted({r["model"] for r in sel}):
-        pts = []
-        for tol, g in grouped([r for r in sel if r["model"] == model],
-                              lambda r: r["variance_tol"]).items():
-            m, s = mean_std([r["delta_ppl"] for r in g])
-            pts.append((tol, m, s))
-        pts.sort()
-        ax.errorbar([p[0] for p in pts], [p[1] for p in pts],
-                    yerr=[p[2] for p in pts], fmt="o-", capsize=3, label=model)
-    ax.set_xlabel("variance tolerance")
-    ax.set_ylabel("perplexity delta (collapsed - baseline)")
-    ax.set_title("Collapse sensitivity")
-    ax.legend(fontsize=8)
-    ax.grid(alpha=0.3)
-    if toy_note(sel):
-        fig.suptitle("(toy / non-paper runs)")
-    fig.tight_layout()
-    save(fig, "fig2_sensitivity", out_dir)
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(9.2, 4.0))
+    for ax, key, title in ((ax1, "mmlu", "MMLU"), (ax2, "hs", "HellaSwag")):
+        for i, (model, label) in enumerate(PAPER_MODELS):
+            g = [r for cell in heads for r in cell if r["model"] == model]
+            if not g:
+                continue
+            b, bs = mean_std([r[f"{key}_before"] for r in g])
+            if b is not None:
+                ax.errorbar([i - 0.26], [b], yerr=[bs], fmt="o", color="0.45",
+                            ms=7, capsize=3, label="before compression"
+                            if (ax, i) == (ax1, 0) else None)
+            for j, (fam, (color, marker, name)) in enumerate(FAMILY_STYLE.items()):
+                vals = [r[f"{key}_after"] for r in g if r["family"] == fam]
+                m, s = mean_std(vals)
+                if m is None:
+                    continue
+                off = -0.02 + 0.11 * j
+                ax.errorbar([i + off], [m], yerr=[s], fmt=marker, color=color,
+                            ms=7, capsize=3, label=name if i == 0 else None)
+        ax.axhline(CHANCE, color="crimson", ls="--", lw=1,
+                   label="chance (0.25)" if ax is ax1 else None)
+        ax.set_xticks(range(len(PAPER_MODELS)))
+        ax.set_xticklabels([lbl for _, lbl in PAPER_MODELS], fontsize=9)
+        ax.set_title(title, fontsize=11)
+        ax.set_ylabel("zero-shot accuracy", fontsize=10)
+        ax.grid(alpha=0.25, axis="y")
+        ax.set_ylim(0.15, 0.85)
+    handles, labels_ = ax1.get_legend_handles_labels()
+    fig.legend(handles, labels_, loc="upper center", ncol=3, fontsize=9,
+               frameon=False, bbox_to_anchor=(0.5, 1.0))
+    fig.tight_layout(rect=(0, 0, 1, 0.84))
+    save(fig, "fig2_capability_cliff", out_dir)
 
 
-def fig3_speed_memory(recs, out_dir):
-    """Quality vs latency reduction, then speed/memory before vs after."""
-    sel = pick([r for r in recs
-                if r["x1"] is not None and r["fwd_ms_saved"] is not None])
-    if not sel:
-        print("[make_figures] fig3_speed_memory: no data")
+def fig3_seed_stability(recs, out_dir):
+    """Per-cell multi-seed spread of delta ppl. Merge wanders; the fitted
+    surrogate and drop are tight -- single-seed merge numbers are noise."""
+    rows = [r for r in _paper_rows(recs) if r["delta_ppl"] is not None]
+    cells = grouped(rows, lambda r: (r["model"], r["family"], r["cell"]))
+    rows_out = []
+    for (model, fam, cell), g in cells.items():
+        if len(g) < 2:
+            continue  # a seed spread needs seeds
+        m, s = mean_std([r["delta_ppl"] for r in g])
+        dose, _ = mean_std([r["params_saved"] for r in g])
+        rows_out.append((dict(PAPER_MODELS).get(model, model), fam, m, s, len(g), dose))
+    if not rows_out:
+        print("[make_figures] fig3_seed_stability: no data")
         return
-    # metrics that exist on both sides; older runs only record forward_ms
-    metrics = [k for k in ("decode_toks_per_s", "peak_mem_mb", "forward_ms")
-               if any(k in r["bench_before"] and k in r["bench_after"] for r in sel)]
-    fig = plt.figure(figsize=(5 + 2.6 * len(metrics), 4.2))
-    gs = fig.add_gridspec(1, 1 + len(metrics), width_ratios=[1.5] + [1] * len(metrics))
-
-    ax = fig.add_subplot(gs[0, 0])
-    for (model, arm), g in sorted(grouped(sel, lambda r: (r["model"], r["arm"])).items()):
-        xs, ys = mean_std([r["fwd_ms_saved"] for r in g]), mean_std([r["delta_ppl"] for r in g])
-        ax.errorbar(xs[0], ys[0], xerr=xs[1], yerr=ys[1], fmt="o", capsize=3,
-                    label=f"{model} {arm}")
-    ax.axhline(0, color="gray", lw=0.5)
-    ax.set_xlabel("forward latency reduction")
-    ax.set_ylabel("perplexity delta (collapsed - baseline)")
-    ax.set_title("Quality vs. speedup")
-    ax.legend(fontsize=7)
-    ax.grid(alpha=0.3)
-
-    for i, metric in enumerate(metrics):
-        bx = fig.add_subplot(gs[0, 1 + i])
-        keys = sorted({(r["model"], r["arm"]) for r in sel})
-        for j, key in enumerate(keys):
-            g = [r for r in sel if (r["model"], r["arm"]) == key]
-            before = mean_std([r["bench_before"].get(metric) for r in g])
-            after = mean_std([r["bench_after"].get(metric) for r in g])
-            xs = [j - 0.2, j + 0.2]
-            bx.bar(xs, [before[0] or 0, after[0] or 0], width=0.38,
-                   yerr=[before[1] or 0, after[1] or 0], capsize=3,
-                   color=["C0", "C1"], label=["before", "after"] if j == 0 else None)
-        bx.set_xticks(range(len(keys)))
-        bx.set_xticklabels([f"{m}\n{a}" for m, a in keys], fontsize=6)
-        bx.set_title(metric, fontsize=9)
-        bx.grid(alpha=0.3, axis="y")
-        if i == 0:
-            bx.legend(fontsize=7)
-
-    if toy_note(sel):
-        fig.suptitle("(toy / non-paper runs)")
+    order = {lbl: i for i, (_, lbl) in enumerate(PAPER_MODELS)}
+    fam_order = {f: i for i, f in enumerate(FAMILY_STYLE)}
+    rows_out.sort(key=lambda r: (order.get(r[0], 9), fam_order[r[1]]))
+    fig, ax = plt.subplots(figsize=(6.6, 4.8))
+    ys = list(range(len(rows_out)))
+    for y, (model, fam, m, s, n, dose) in zip(ys, rows_out):
+        color, marker, name = FAMILY_STYLE[fam]
+        ax.errorbar([m], [y], xerr=[s], fmt=marker, color=color, ms=8,
+                    capsize=4, elinewidth=2.5)
+        ax.annotate(f"$\\pm${s:.2f}", (m + s, y), xytext=(6, -3),
+                    textcoords="offset points", fontsize=8, color="0.3")
+        ax.annotate(f"{model}  {name}  @{100 * dose:.0f}%  (n={n})",
+                    (0, y), xycoords=("axes fraction", "data"),
+                    xytext=(-2, -3), textcoords="offset points",
+                    fontsize=8, ha="right", color="0.25")
+    ax.set_yticks([])
+    ax.set_xlabel("$\\Delta$ perplexity, mean $\\pm$ std over seeds", fontsize=10)
+    ax.set_title("Seed stability of each headline cell", fontsize=11)
+    ax.grid(alpha=0.25, axis="x")
+    ax.margins(y=0.04)
     fig.tight_layout()
-    save(fig, "fig3_speed_memory", out_dir)
+    save(fig, "fig3_seed_stability", out_dir)
 
 
 def fig4_recovery(recs, out_dir):
@@ -359,8 +466,8 @@ def main():
 
     steps = [
         ("fig1_quality_compression", lambda: fig1_quality_compression(recs, figs_dir)),
-        ("fig2_sensitivity", lambda: fig2_sensitivity(recs, figs_dir)),
-        ("fig3_speed_memory", lambda: fig3_speed_memory(recs, figs_dir)),
+        ("fig2_capability_cliff", lambda: fig2_capability_cliff(recs, figs_dir)),
+        ("fig3_seed_stability", lambda: fig3_seed_stability(recs, figs_dir)),
         ("fig4_recovery", lambda: fig4_recovery(recs, figs_dir)),
         ("table1_main", lambda: table1_main(recs, tabs_dir)),
     ]

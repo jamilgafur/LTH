@@ -1,0 +1,31 @@
+\section{Related Work}
+\label{sec:BNRW}
+
+In this section, we discuss layer-reduction work related to our methodology.
+
+\subsection{Structured Layer Removal}
+\label{subsec:removal}
+
+Men et al.~\cite{men2024shortgpt} introduced \textit{ShortGPT}, a method that ranks decoder layers by their block influence and removes the least influential ones. The block influence of layer $l_i$, $\mathrm{BI}_i$, measures how little the layer transforms its input, as captured in \Eqref{eq:bi}, where $x^{\mathrm{in}}_t$ and $x^{\mathrm{out}}_t$ are the layer's input and output hidden states at token $t$.
+\begin{equation}
+\mathrm{BI}_i = 1 - \mathbb{E}_t\left[\cos\left(x^{\mathrm{in}}_t, x^{\mathrm{out}}_t\right)\right]
+\label{eq:bi}
+\end{equation}
+The rule is simple, cheap, and, as the authors show across many model families, remarkably effective at picking layers. The pruned architecture, however, loses the removed layers' computation entirely, and the authors recover quality with additional training. In contrast, we keep the span's computation as a function and fit a compact layer to it, and we re-evaluate \textit{ShortGPT}'s rule under our full recovery protocol as the external baseline of this study.
+
+Ma et al.~\cite{ma2023llmpruner} introduced \textit{LLM-Pruner}, which identifies structurally coupled groups of parameters with gradient information and removes the groups with the least estimated impact. This requires computing first- and second-order information over a calibration set, and the pruned architecture suffers severe capability loss without knowledge distillation to recover performance. In contrast, we identify contiguous layer sequences with calibration forward passes only, allowing identification at a fraction of the compute. Their method also prunes at group granularity across the whole network; ours targets contiguous spans, where the layers are known to be mutually redundant~\cite{men2024shortgpt, gromov2024unreasonable}.
+
+\subsection{Layer Merging}
+\label{subsec:merging}
+
+Weight averaging is the simplest merge operator: the collapsed layer's parameters are the element-wise mean of the span's, so one full-width layer stands in for the sequence. The redundancy it exploits is well documented; Gromov et al.~\cite{gromov2024unreasonable} used layer removal to show that the deeper layers of a trained transformer contribute surprisingly little to quality, which is not surprising given that neighboring layers learn similar maps~\cite{men2024shortgpt}. Our approach is similar, but we merge into a structurally smaller layer and fit it to the span's map rather than averaging weights, and we treat weight averaging as the strongest simple baseline arm instead of the final step. Our use of a fitted replacement is related to the work of Gafur et al.~\cite{gafur2026submitted}, who collapsed contiguous layers of \acp{CNN} into least-squares surrogate modules and found the surrogate initialization to be the decisive ingredient. This paper carries that idea to decoder-only \acp{LLM}, where the collapsed unit is a decoder block and the maps are over token sequences.
+
+\subsection{Recovery Training and Function-Preserving Initialization}
+\label{subsec:recovery}
+
+Hinton et al.~\cite{hinton2015distilling} introduced knowledge distillation, in which a smaller student model is trained to match the output distribution of a larger teacher. Muralidharan et al.~\cite{muralidharan2024minitron} introduced \textit{Minitron}, which compresses models via width and depth pruning followed by distillation from the original model, recovering quality with remarkably little training data. This requires a teacher model and a distillation objective, and the recovery budget becomes part of the method's cost. In contrast, we run one identical recovery recipe on every operator arm, allowing the comparison to isolate the operator itself. Their results also show that the pruned initialization matters more than the recovery data, which motivates our emphasis on the operator's output before recovery begins.
+
+Chen et al.~\cite{chen2016net2net} used function-preserving transformations to transfer knowledge between network geometries, growing wider or deeper networks whose outputs match the original exactly. However, such analytic transformations cannot reproduce a width-$w$ span's map with one smaller block in general; the replacement must be fitted. In contrast, our surrogate layer, defined in \Eqref{eq:fit}, is a compact decoder block that is optimized against the span's true input--output pairs, providing a more complete initialization before recovery.
+
+% [STYLE] Section-ending bridge.
+While these methods successfully reduce parameter count, they introduce overhead in selection compute, recovery training, or both. Removal and merging treat a span's layers as isolated parameters rather than as one composed map, while distillation-based recovery demands a teacher and a tuning budget. The next section states our operator formally and describes the acceptance rule that keeps fragile spans untouched.

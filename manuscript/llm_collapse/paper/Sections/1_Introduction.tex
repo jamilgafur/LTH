@@ -1,0 +1,24 @@
+\section{Introduction}
+\label{sec:1_Intro}
+
+% [STYLE] P1 -- broad motivation ending at the hardware cost.
+\acp{LLM} are increasingly deployed across diverse environments, ranging from data-center chat services to on-device assistants~\cite{zhang2024tinyllama, yang2024qwen}. Despite their broad utility, these models become over-parameterized due to increases in the number of decoder layers~\cite{men2024shortgpt}, which is done to achieve higher capability~\cite{yang2024qwen}. This puts a strain on the hardware running the models: parameter count drives memory cost, and depth drives every decoding step~\cite{men2024shortgpt, ma2023llmpruner}.
+
+% [STYLE] P2 -- two-branch taxonomy, one branch per sentence pair.
+Layer reduction addresses this through removal and merging methodologies~\cite{men2024shortgpt, ma2023llmpruner}. Removal deletes layers of the stack to achieve parameter and compute savings~\cite{men2024shortgpt, ma2023llmpruner}; the resulting gap in the stack's computation needs recovery training to yield tangible optimizations~\cite{muralidharan2024minitron}. Merging replaces a contiguous sequence of layers with one full-width layer whose parameters average the span's, preserving the structured shape that accelerators can exploit~\cite{muralidharan2024minitron}.
+
+% [STYLE] P3 -- the gap.
+Recent advancements in layer reduction have moved toward data-driven layer selection~\cite{men2024shortgpt, ma2023llmpruner, muralidharan2024minitron}. However, current approaches rely on weight-space or parameter-centric criteria. By focusing on which layers to remove, how to average their weights, or which structural groups to prune~\cite{men2024shortgpt, ma2023llmpruner}, these methods fail to account for what the span actually computes as a function of its input. That is, the operator that replaces the span is chosen for parameter convenience, not for its ability to reproduce the span's map.
+
+% [STYLE] P4 -- our build-on + evaluation scope + lead-in.
+In this work, we build on \cite{men2024shortgpt}'s finding that neighboring decoder layers are redundant and \cite{gafur2026submitted}'s fitted surrogate initialization to introduce a layer-reduction operator based on function fitting. The operator replaces each accepted contiguous span with one structurally smaller surrogate layer, then fits that layer to the span's true input--output map before an identical post-replacement training recipe. We empirically evaluate our algorithm across four decoder-only \acp{LLM} from 1.1B to 14B parameters, with three to five random seeds per cell and a single-seed scaling endpoint, on held-out perplexity and six zero-shot benchmarks. Our contributions are as follows:
+
+% [STYLE] Contributions: 3 items -- conceptual reframe, the algorithm, downstream payoff.
+\begin{enumerate}
+    \item Layer reduction need not only be a weight-space selection problem; it can be function-space based. That is, what replaces a span matters as much as which span is chosen.
+    \item We introduce an algorithm that collapses contiguous spans and preserves their function by replacing each span with one fitted surrogate layer, and that accepts a span only when a variance signal and a prediction-shift gate agree, leaving fragile spans untouched.
+    \item Our evaluations show that the fitted surrogate models retain the most zero-shot capability per unit of compression, and they identify a capability cliff that perplexity does not see: \ac{MMLU} accuracy falls to chance level at 3B and above for every collapse operator we tested.
+\end{enumerate}
+
+% [STYLE] ROADMAP PARAGRAPH (plain register).
+The rest of this paper first discusses related work in Section~\ref{sec:BNRW}, and then describes our layer-reduction algorithm in Section~\ref{sec:3_addressing}. Section~\ref{sec:experimental_setup} describes how we evaluated our approach and Section~\ref{sec:4_Results} presents the results. Section~\ref{sec:conclusion} presents our conclusions and describes future work.

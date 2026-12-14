@@ -1,0 +1,21 @@
+\begin{abstract}
+    % [STYLE] 7 moves, 75-150 words, no citations, numbers to two decimals.
+    % 1. Setup.
+    \acp{LLM} commonly increase capability by stacking more decoder layers and correspondingly their parameter count.
+    % 2. Cost.
+    This however leads to redundant contiguous layers in the stack and strains the hardware running the models.
+    % 3. Prior work + its limit in ONE sentence.
+    Existing layer-reduction methods address this through removal or merging operators that discard a span's computation or approximate it with a full-width layer never trained for the task.
+    % 4. Our method.
+    We introduce a layer-reduction operator that uses a span's true input--output map to fit one structurally smaller surrogate layer before post-replacement training.
+    % 5. Mechanism + acceptance rule.
+    A span is collapsed only when a variance signal and a prediction-shift gate accept it; otherwise its layers are left untouched.
+    % 6. Headline result.
+    When evaluated across four decoder-only \acp{LLM} from 1.1B to 14B parameters and six zero-shot benchmarks, our algorithm achieves a $2.08 \pm 0.04$ perplexity increase at $10.00\%$ parameter removal versus $5.82 \pm 0.02$ for removal and $9.42 \pm 1.62$ for merging at $12.00\%$.
+    % 7. Takeaway: generalizable present-tense claim.
+    This shows that fitting the replacement, not only selecting the layers, decides quality per compression, and that perplexity alone understates capability loss.
+\end{abstract}
+
+\begin{IEEEkeywords}
+    Structured Pruning, Layer Reduction, \acl{LLM}
+\end{IEEEkeywords}

@@ -1,0 +1,89 @@
+\section{Results}
+\label{sec:4_Results}
+
+In this section, we present the results of applying our algorithm across four decoder-only \acp{LLM}. \Tabref{tab:control_metrics} reports the pre-compression metrics for each control model, which serve as the baseline for all comparisons. Section~\ref{sec:51_operator} demonstrates the operator comparison at matched compression. Section~\ref{sec:52_seed} analyzes the seed stability of each operator. Section~\ref{sec:53_instruments} analyzes the sensitivity of the evaluation instruments. Section~\ref{sec:54_external} compares our algorithm with the published external heuristic.
+
+\subsection{Operator Comparison at Matched Compression}
+\label{sec:51_operator}
+
+\Figref{fig:quality_compression} plots the perplexity increase, $\Delta$ppl, against the parameter reduction for every operator arm and model scale, using the doses of \Eqref{eq:dose}. The purpose of this figure is to visualize both the quality cost of each operator and how that cost grows with dose. In every panel, blue circles mark the fitted surrogate, orange squares removal, green triangles merging, and red diamonds the \textit{ShortGPT} \ac{BI} heuristic, whose dose points are connected because they trace its dose curve. Points above the visible range carry an arrow and their value. \Tabref{tab:headline} reports the same cells with their zero-shot deltas.
+
+\input{Tables/table_headline}
+
+\begin{figure*}[htbp]
+    \centering
+    \includegraphics[width=0.95\textwidth]{Figures/fig1_quality_compression.pdf}
+    \caption{Each panel shows one of the four decoder-only \acp{LLM} and plots $\Delta$ppl (lower is better, capped at 12 with off-scale values annotated) against parameters removed. Blue circles mark the fitted surrogate, orange squares removal, green triangles merging, and red diamonds the \textit{ShortGPT} \ac{BI} heuristic; connected points trace the \ac{BI} dose curve.}
+    \label{fig:quality_compression}
+\end{figure*}
+
+\paragraph{The triangle at 1.1B}
+\label{par:triangle_1b}
+\Tabref{tab:headline}, top block: at $10.0\%$ dose the fitted surrogate sits at $\Delta$ppl $2.08 \pm 0.04$ against removal at $5.82 \pm 0.02$ ($12.0\%$) and merging at $9.42 \pm 1.62$ ($12.0\%$). Per unit dose the surrogate dominates both: it compresses within 2 percentage points of the baseline arms while paying 3 to 4.5$\times$ less perplexity. Merging is the most expensive operator by a wide margin, and its near-cliff points in \Figref{fig:quality_compression} (values up to $\Delta$ppl $59$) show that aggressive averaging simply breaks the stack. These results confirm that at 1.1B the operator that replaces a span decides the quality cost more than the span selection does.
+
+\paragraph{Scaling to 3B and 7B}
+\label{par:scaling}
+At 3B the surrogate removes \emph{more} than merging ($19.9\%$ vs $17.5\%$) at $\Delta$ppl $4.61 \pm 0.20$ vs $7.26 \pm 2.39$; at 7B it again removes more ($16.3\%$ vs $12.2\%$) at $2.39 \pm 0.03$ vs $2.93 \pm 0.21$, and beats removal ($3.87 \pm 0.01$ at $18.4\%$) soundly. The zero-shot mean ranks the surrogate first at 1.1B and 7B and within noise of removal at 3B ($-13.4\%$ vs $-13.8\%$), which is not surprising given that both arms pay a similar capability cost at that scale. Thus, the operator ordering observed at 1.1B persists as the stack grows.
+
+\paragraph{The 14B endpoint}
+\label{par:14b}
+The 14B endpoint (single seed) keeps the perplexity ordering ($4.59$ at $18.5\%$ vs removal $6.75$ at $22.4\%$). Merging drew the lowest dose ($14.9\%$, $\Delta$ppl $3.70$), and linear interpolation between the two removal/merge points puts the surrogate ahead at matched dose, but we do not claim a matched-dose 14B comparison. The 14B cells are dose-unmatched by construction, and one seed cannot separate operator effects from seed effects; \Figref{fig:seed_stability} shows why that caution is cheap insurance.
+
+\subsection{Seed Stability of the Operators}
+\label{sec:52_seed}
+
+\Figref{fig:seed_stability} plots the per-cell mean $\Delta$ppl with its spread over seeds for every multi-seed cell. The purpose of this figure is to visualize how much of a single-seed number is signal. Each row is one (model, arm, dose) cell; the annotations give the standard deviation and the seed count.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.95\columnwidth]{Figures/fig3_seed_stability.pdf}
+    \caption{Seed stability of each headline cell: $\Delta$ppl mean $\pm$ std over seeds, per model, arm, and dose. Markers follow \Figref{fig:quality_compression}. The merging rows carry visibly larger bars than the fitted surrogate and removal rows.}
+    \label{fig:seed_stability}
+\end{figure}
+
+The 3B merge cell wanders ($7.26 \pm 2.39$ over five seeds), while surrogate and removal cells are tight ($\pm 0.20$ and $\pm 0.01$). Identical reruns of the same seed moved the merge cell from $5.72$ to $6.36$ near the collapse cliff, and the 1.1B merge cell shows the same pattern ($9.42 \pm 1.62$). Unexpectedly, we saw the instability concentrate in merging alone: the fitted surrogate and removal operators are reproducible across seeds and nodes. Single-seed merging numbers, including most published ones, should not be compared against multi-seed results. These results confirm that the merge operator sits near a stability cliff that its mean hides.
+
+\subsection{Sensitivity of the Evaluation Instruments}
+\label{sec:53_instruments}
+
+\Figref{fig:capability_cliff} plots \ac{MMLU} and HellaSwag accuracy before and after compression for every headline cell, against the chance level of $0.25$. The purpose of this figure is to visualize which evaluation instruments survive compression. Gray circles mark the control models before compression; the operator markers follow \Figref{fig:quality_compression}; the dashed line marks chance.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.95\columnwidth]{Figures/fig2_capability_cliff.pdf}
+    \caption{Zero-shot accuracy before (gray) and after compression, per model and arm. The dashed line marks the $0.25$ chance level of the four-choice tasks. The left panel shows \ac{MMLU} falling to chance at 3B and above for the collapse operators while the \ac{BI} arm retains more; the right panel shows HellaSwag degrading but staying far above chance.}
+    \label{fig:capability_cliff}
+\end{figure}
+
+\paragraph{The MMLU cliff}
+\label{par:cliff}
+At 3B and above, every collapse operator (removal, merging, and the fitted surrogate) drives \ac{MMLU} to chance level: $0.652 \to 0.244$ at 3B, $0.719 \to 0.273$ at 7B, and $0.776 \to 0.261$ at 14B for the surrogate, with $\Delta$MMLU between $-40.4$ and $-51.5$ percentage points across arms and budgets (\Tabref{tab:headline}). The effect is dose-agnostic within each scale. Meanwhile $\Delta$ppl stays in the single digits and HellaSwag falls 11 to 22 accuracy points -- degraded, but nowhere near chance. The 1.1B rows show no cliff only because the control sits at chance before compression ($24.9\%$); that is a floor effect, not survival.
+
+\paragraph{The instrument gap at matched quality}
+\label{par:gap}
+Interestingly, we saw perplexity rank two cells almost equally that \ac{MMLU} separates sharply: the surrogate at $19.9\%$ dose reaches $\Delta$ppl $4.61$ and the \ac{BI} arm at $17.5\%$ reaches $4.13$, yet their \ac{MMLU} accuracies are $0.244$ and $0.333$ -- a 9-point gap at near-equal perplexity (\Figref{fig:capability_cliff}, left panel, 3B group). The \ac{BI} arm retains more \ac{MMLU} at every scale where the control is above chance ($0.333$ at 3B, $0.451$ at 7B, vs $0.244$ and $0.273$ for the surrogate). These results confirm that perplexity lies by omission: it understates capability loss by an order of magnitude at 3B and above, and any compression study reporting only perplexity and HellaSwag is measuring the wrong surface.
+
+\subsection{Comparison with the External Baseline}
+\label{sec:54_external}
+
+We give \textit{ShortGPT}'s \ac{BI} rule our \emph{entire} recovery recipe: identical fit-off installation, identical post-replacement training, identical benchmarks. This is not a strawman; the arm is measured as its authors intend. At 1.1B its dose curve is steep -- $\Delta$ppl $6.41/17.71/21.98/27.64$ at $8/12/16/20\%$ dose -- against the surrogate's $2.08$ at $10.0\%$ and $8.01$ at $16.0\%$. Per dose point the \ac{BI} curve rises about $1.8$ $\Delta$ppl where the surrogate's rises about $1.0$; our dose curve is not flat, but it is roughly half as steep.
+
+However, this matched-dose comparison is established only at 1.1B. At 3B and 7B the available \ac{BI} points sit at lower doses than our operating points ($17.5\%$ and $12.2\%$) and look competitive there, particularly on the zero-shot mean ($-11.1\%$ and $-6.9\%$). Given the 1.1B slope we expect matched-dose \ac{BI} to lose at the larger scales, but we report the points as measured and leave the matched-dose runs at 3B and 7B as the open experiment.
+
+The structural distinction explains the gap at 1.1B: \ac{BI} is a selection metric, and its operator still throws the span's computation away. A better picker cannot recover what the operator discards. That is, the operator triangle of Section~\ref{sec:51_operator} is not a selection effect. The one place the \ac{BI} arm leads is \ac{MMLU} retention (Section~\ref{sec:53_instruments}), an open question we return to in Section~\ref{sec:conclusion}.
+
+\subsection{Comparison with Related Work}
+\label{subsec:55_related}
+
+Direct numerical comparison with prior work is complicated by differences in training protocols, base architectures, and evaluation harnesses. We review a set of selected works with comparable model pairings.
+
+\textbf{Depth reduction via layer removal.}
+Men et al.~\cite{men2024shortgpt} removed the lowest-\ac{BI} layers across many model families, reducing depth with near-lossless quality after recovery. Our method achieves a $10.00\%$ parameter reduction at $\Delta$ppl $2.08 \pm 0.04$ on the same 1.1B architecture where their rule reaches $17.71$ at $12.0\%$ under our recovery recipe. Ma et al.~\cite{ma2023llmpruner} achieved structural group pruning with gradient information on LLaMA-family models, but their approach requires second-order statistics and distillation to recover. Our identification requires calibration forward passes only.
+
+\textbf{Depth reduction via layer merging.}
+Merging preserves one layer per span and is the strongest simple weight-space operator; on our benchmarks it costs 3 to 4.5$\times$ the perplexity of the fitted surrogate at the 1.1B operating point, and it is the only unstable operator across seeds (\Figref{fig:seed_stability}). Structural distinction: merging averages parameters, while our surrogate is fitted to the span's map, so the collapsed layer reproduces the span's function rather than its weights.
+
+\textbf{Recovery via distillation.}
+Muralidharan et al.~\cite{muralidharan2024minitron} compressed the Nemotron family by a factor of 2 to 4$\times$ with pruning and knowledge distillation, achieving strong recovery with a fraction of the original training data. Our method achieves a $16.30\%$ parameter reduction at $\Delta$ppl $2.39 \pm 0.03$ on the 7B model with 800 training steps, an accuracy change of $-11.2 \pm 0.3\%$ on the zero-shot mean. Their method targets width and depth jointly; ours identifies contiguous layer sequences via the composed map, and every arm shares one recovery budget.
+
+This distinction drives the recovery dynamics: our method requires a per-span fitting phase, but achieves function-preserving installation before recovery begins.

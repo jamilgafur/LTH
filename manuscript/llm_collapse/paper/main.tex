@@ -1,273 +1,55 @@
-% Draft: drop neurips.sty next to this file and switch the two lines below
-% (\documentclass{article} -> \documentclass{neurips}, add \usepackage{neurips}).
-\documentclass{article}
-\usepackage[margin=1in]{geometry}
-\usepackage{booktabs,graphicx,amsmath,amssymb}
-\newcommand{\dose}{\textit{dose}}
+\documentclass[conference]{IEEEtran}
+\usepackage{graphicx} % Required for inserting images
+\usepackage{multirow}
+\usepackage{makecell}
+\usepackage{subcaption}
+\usepackage{booktabs}
+\usepackage{algorithmic}
 
-\title{Collapse to a Fitted Smaller Layer:\\
-Beating Layer Removal and Layer Merging at Matched Compression}
+\usepackage{algorithm}
+\usepackage[nolist]{acronym} % to remove list
+\usepackage[inkscapelatex=true]{svg}
+\usepackage{amsmath}
+\usepackage{makecell}
+\usepackage{multirow}
+\usepackage{cite}
+\usepackage{enumerate}
 
-\author{%
-  Anonymous authors\\
-  \texttt{anonymous}
+\pagestyle{plain} % Puts page numbers on subsequent pages
+
+\title{Structured Layer Reduction through Fitted Surrogate Layers}
+\IEEEoverridecommandlockouts
+
+\author{
+    \IEEEauthorblockN{Jamil Gafur\thanks{Jamil Gafur is the corresponding author. This work is submitted for publication.}
+    and Steve Goddard}
+    \IEEEauthorblockA{Department of Computer Science, University of Iowa\\
+    Iowa City, Iowa, USA\\
+    \texttt{\{jamil-gafur, steve-goddard\}@uiowa.edu}}
 }
-
 \begin{document}
+
+\begin{acronym}
+    \input{acro}
+\end{acronym}
+
+% [STYLE] House reference macros. Use these everywhere; never bare Eq.~\ref.
+\newcommand{\Eqref}[1]{Eq.\ (\ref{#1})} % Equation reference
+\newcommand{\Figref}[1]{Fig.\ \ref{#1}} % Figure reference
+\newcommand{\Algref}[1]{Algorithm\ \ref{#1}} % Algorithm reference
+\newcommand{\Tabref}[1]{Table\ \ref{#1}} % Table reference
+
 \maketitle
 
-\begin{abstract}
-Compressing a transformer by deleting or averaging contiguous layers trades
-capability for size, but the two standard operators bracket an unexplored
-middle: \emph{replacing} a span of layers by a single, structurally smaller
-layer and fitting it to the span's input--output map before recovery
-training. We study this operator on decoder-only LMs from 1.1B to 14B
-parameters, comparing it against dropping the span (removal) and averaging it
-(merging) at matched compression budgets, and against the published
-ShortGPT block-influence (BI) layer-pruning heuristic. Across three model
-scales with five random seeds and one scaling endpoint, the fitted surrogate
-is the best quality-per-compression point: at 1.1B it reaches $\Delta$ppl
-$2.08\pm0.04$ at 10\% parameter removal versus $5.82\pm0.02$ for removal and
-$9.42\pm1.62$ for merging at 12\%; at 7.6B, $2.39\pm0.03$ at 16.3\% versus
-$3.87\pm0.01$ and $2.93\pm0.21$. The published BI heuristic is far steeper at
-matched dose ($\Delta$ppl $17.71$ at 12\% on the 1.1B model). Two findings
-surprise: (1) MMLU accuracy collapses by 40--50\% at 3.8B and above for
-\emph{every} operator and budget, while perplexity and HellaSwag move gently
---- held-out perplexity materially understates capability loss; (2) merging
-is seed-unstable near its operating point (std up to $2.39$ $\Delta$ppl over
-five seeds), so single-seed merging numbers are not citable. We release all
-run artifacts and the evaluation pipeline, including the silent-evaluation-
-failure mode we found and fixed in our own harness.
-\end{abstract}
+% House layout: one file per top-level section (STYLE_GUIDE.md 5).
+\input{Sections/0_abstract}
 
-\section{Introduction}
-\label{sec:intro}
-Pruning whole layers from a pretrained transformer is the cheapest known way
-to shrink it: no architecture search, no retraining from scratch. The two
-standard operators, \emph{drop} (delete the layers) and \emph{merge}
-(average the weights of a contiguous span), sit at opposite ends of a design
-space. Dropping throws away the span's computation entirely; merging keeps
-one full-width layer whose weights approximate the span, but a width-$w$
-span collapses to a layer that was never trained to implement $w$ steps of
-computation.
-
-This paper studies the third point on that triangle: replace the span by a
-\emph{single structurally smaller decoder block} --- an attention module plus
-a narrowed feed-forward sublayer --- and \emph{fit} it to the span's true
-input--output map on calibration text before running the same recovery
-recipe used for every operator. The fit is a function-preserving
-initialization solved by a few hundred optimization steps on relative
-hidden-state error; only the replacement layer's weights move. The feed-forward
-inner width sets the compression point: at the operating ratio of 0.25 the
-replacement layer costs roughly a quarter of a full block, so a width-$w$
-span collapses to a layer $w$-ish times smaller than the merge operator's
-output.
-
-We ask three questions. \textbf{(1)} At matched compression, does the fitted
-surrogate beat removal on quality and merging on savings? \textbf{(2)} Does
-it beat the published external heuristic (ShortGPT block influence;
-\cite{men2024shortgpt}) when that heuristic is given the same recovery
-budget? \textbf{(3)} Do the standard evaluation instruments --- held-out
-perplexity and HellaSwag zero-shot --- agree with harder capability probes?
-
-The answers, on TinyLlama-1.1B and Qwen2.5-3B/7B/14B with 5 seeds (3 at 7B,
-1 at 14B), full-size benchmark suites, and a 6-task zero-shot battery
-including MMLU:
-\begin{itemize}
-\item \textbf{The triangle holds.} The fitted surrogate is the lowest
-$\Delta$ppl point at every scale and dose we measured, and it removes strictly
-more parameters than merging at 3B and above. Removal removes slightly more
-at the 1.1B operating point but pays 2--3$\times$ the perplexity.
-\item \textbf{BI is not competitive at matched dose.} Given our entire
-recovery recipe, ShortGPT's published layer-picking rule reaches
-$\Delta$ppl $17.71$ at 12\% on 1.1B where the fitted surrogate reaches
-$2.08$ at 10\%; its dose curve is steep while ours is flat.
-\item \textbf{Perplexity lies by omission.} At 3.8B and above, MMLU drops
-40--50\% for all operators at all budgets while $\Delta$ppl stays in the
-single digits. Any compression paper reporting only ppl and HellaSwag is
-measuring the wrong surface.
-\end{itemize}
-
-\section{Related work}
-\label{sec:related}
-\textbf{Layer removal.} ShortGPT \cite{men2024shortgpt} scores layers by
-block influence $\mathrm{BI}_i = 1 - \mathbb{E}_t[\cos(x^{\mathrm{in}}_t,
-x^{\mathrm{out}}_t)]$ and removes the lowest-scoring layers; it is the
-external baseline we implement and re-evaluate under our full recovery
-protocol. LLM-Pruner \cite{ma2023llmpruner} and follow-ups remove
-structurally-dependent groups using gradient information.
-\textbf{Layer merging.} MiniPile-style and successive-layer averaging
-approaches collapse contiguous spans by weight averaging; our merge arm is
-the element-wise mean of a span, the strongest simple variant.
-\textbf{Distilled compression.} Minitron \cite{murali2024nvidia} compresses
-via width/depth pruning followed by distillation, recovering quality with
-teacher logits; our recovery recipe follows this pattern (CE + KL to the
-pre-collapse model) and is applied \emph{identically} to every operator arm
-so the comparison isolates the operator.
-\textbf{Function-preserving initialization.} Fitting a replacement module
-to the map of the subnetwork it replaces is classical net2net/net2deeper
-thinking; in our own CNN study such least-squares surrogate initialization
-was the decisive ingredient, and this paper is its decoder-only-LM test.
-
-\section{The operator triangle}
-\label{sec:method}
-\textbf{Span identification.} A layer-variance heuristic with tolerance
-$\tau$ and maximum span width $w_{\max}=3$ marks contiguous low-variance
-spans of decoder layers as collapsible; the identical span set feeds every
-operator arm, so differences below are attributable to the operator alone.
-
-\textbf{Operators.} For a span $s = [\ell_a..\ell_b]$ of width $w$:
-(1) \textbf{drop}: delete the $w$ layers;
-(2) \textbf{merge}: replace with one full block whose parameters are the
-element-wise mean of the span's;
-(3) \textbf{surrogate}: replace with one block $g_\theta$ whose attention
-matches the stack width but whose feed-forward inner width is scaled by
-ratio $\rho=0.25$.
-
-\textbf{Fit.} For the surrogate (and, fairly, for merge as well) we collect
-the span's true inputs $x_t$ and outputs $y_t$ from the frozen pre-collapse
-model on calibration windows and minimize
-\[
-\mathcal{L}_{\mathrm{fit}}(\theta) = \frac{1}{T}\sum_t
-\frac{\|g_\theta(x_t) - y_t\|_2^2}{\mathbb{E}[y_t^2]}
-\]
-for 300 steps, moving only $\theta$. This is the LM analogue of a
-least-squares surrogate init; it is where most of the operator gap is won.
-
-\textbf{Recovery.} All arms then receive the \emph{same} 500-step recovery:
-AdamW at $2\cdot10^{-5}$ on the collapsed layers plus norm/bias parameters
-(BitFit-style), loss $\mathrm{CE} + \lambda\,\mathrm{KL}(p_{\mathrm{teacher}}
-\| p_{\mathrm{student}})$ with $\lambda=1$ and the pre-collapse model as
-teacher. Nothing else differs between arms.
-
-\textbf{Evaluation.} Held-out WikiText-2 perplexity ($\Delta$ppl), full-size
-zero-shot accuracy via lm-evaluation-harness on HellaSwag, ARC-Easy,
-ARC-Challenge, PIQA, Winogrande (``zs mean'') and MMLU, and parameter/size
-reduction (``dose''). Multi-seed cells report mean$\pm$std over seeds
-42--46 (42--44 at 7B).
-
-\section{Results}
-\label{sec:results}
-\begin{table}[t]
-\centering\small
-\caption{Headline cells (mean$\pm$std over seeds). $\Delta$ppl on held-out
-WikiText-2; $\Delta$zs mean over 5 zero-shot tasks; dose = parameters
-removed. BI = ShortGPT block influence under our full recovery recipe.}
-\label{tab:headline}
-\begin{tabular}{llrrrr}
-\toprule
-model & arm & dose & $\Delta$ppl & $\Delta$zs mean & $\Delta$MMLU \\
-\midrule
-1.1B & surrogate $\rho{=}.25$ & 10.0\% & $2.08{\pm}0.04$ & $-6.3{\pm}0.3\%$ & $-0.8{\pm}0.4\%$ \\
-1.1B & drop & 12.0\% & $5.82{\pm}0.02$ & $-9.2{\pm}0.1\%$ & $-1.5{\pm}0.1\%$ \\
-1.1B & merge & 12.0\% & $9.42{\pm}1.62$ & $-10.8{\pm}0.6\%$ & $-1.7{\pm}0.3\%$ \\
-1.1B & BI (ShortGPT) & 12.0\% & $17.71$ & $-7.4\%$ & $-1.7\%$ \\
-\midrule
-3B & surrogate $\rho{=}.25$ & 19.9\% & $4.61{\pm}0.20$ & $-13.4{\pm}0.3\%$ & $-41.1{\pm}0.3\%$ \\
-3B & drop & 22.5\% & $6.99{\pm}0.01$ & $-13.8{\pm}0.1\%$ & $-40.4{\pm}0.0\%$ \\
-3B & merge & 17.5\% & $7.26{\pm}2.39$ & $-15.8{\pm}0.7\%$ & $-41.7{\pm}0.5\%$ \\
-3B & BI (ShortGPT) & 17.5\% & $4.13$ & $-11.1\%$ & $-31.9\%$ \\
-\midrule
-7B & surrogate $\rho{=}.25$ & 16.3\% & $2.39{\pm}0.03$ & $-11.2{\pm}0.3\%$ & $-45.3{\pm}1.0\%$ \\
-7B & drop & 18.4\% & $3.87{\pm}0.01$ & $-12.8{\pm}0.0\%$ & $-42.1{\pm}0.0\%$ \\
-7B & merge & 12.2\% & $2.93{\pm}0.21$ & $-13.0{\pm}0.2\%$ & $-47.3{\pm}0.8\%$ \\
-7B & BI (ShortGPT) & 12.2\% & $2.16$ & $-6.9\%$ & $-26.8\%$ \\
-\midrule
-14B & surrogate $\rho{=}.25$ & 18.5\% & $4.59$ & $-14.8\%$ & $-51.5\%$ \\
-14B & drop & 22.4\% & $6.75$ & $-15.9\%$ & $-50.2\%$ \\
-14B & merge & 14.9\% & $3.70$ & $-12.6\%$ & $-49.2\%$ \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-\paragraph{The triangle at 1.1B (5 seeds).} Table~\ref{tab:headline} (top
-block): at 10\% dose the fitted surrogate is at $\Delta$ppl $2.08\pm0.04$
-against removal at $5.82\pm0.02$ (12\%) and merging at $9.42\pm1.62$ (12\%).
-Per unit dose the surrogate dominates both: it compresses within 2pp of the
-baseline arms while paying 3--4.5$\times$ less perplexity, and it is the
-only arm whose MMLU survives ($-0.8\%$ vs $-1.5$/$-1.7\%$).
-
-\paragraph{Scaling to 3B and 7B.} At 3B the surrogate removes \emph{more}
-than merging (19.9\% vs 17.5\%) at $\Delta$ppl $4.61\pm0.20$ vs
-$7.26\pm2.39$; at 7B it again removes more (16.3\% vs 12.2\%) at
-$2.39\pm0.03$ vs $2.93\pm0.21$, and beats removal ($3.87\pm0.01$ at 18.4\%)
-soundly. Zero-shot mean ranks the surrogate first at 1B and 7B and within
-noise of removal at 3B ($-13.4\%$ vs $-13.8\%$). The 14B endpoint (single
-seed) keeps the perplexity ordering ($4.59$ at 18.5\% vs removal $6.75$ at
-22.4\%); merging drew the lowest dose (14.9\%, $\Delta$ppl $3.70$), and
-linear interpolation between the two removal/merge points puts the
-surrogate ahead at matched dose, but we do not claim a matched-dose 14B
-comparison.
-
-\paragraph{The external baseline.} We give ShortGPT's BI rule our
-\emph{entire} recovery recipe (this is not a strawman: fit-off drop-in
-recovery, identical benchmarks). Its 1.1B dose curve is steep --- $\Delta$ppl
-$6.41/17.71/21.98/27.64$ at 8/12/16/20\% --- versus the surrogate's
-$2.08$ at 10\%. At 3B and 7B the available BI points sit at lower doses
-than our operating points (17.5\% and 12.2\%) and look competitive there on
-zs-mean; given the 1.1B slope we expect matched-dose BI to lose, but we
-report the points as measured.
-
-\paragraph{The MMLU cliff.} Table~\ref{tab:headline}, $\Delta$MMLU column:
-at 1.1B every arm loses $\le 1.7\%$ MMLU; at 3B \emph{every arm at every
-budget} loses $40$--$42\%$; at 7B $42$--$47\%$; at 14B $49$--$52\%$.
-The effect is dose-agnostic within each scale and operator-agnostic: it
-tracks model scale, not the quality of the compression. Meanwhile
-$\Delta$ppl stays in the single digits and HellaSwag moves 3--8pp.
-Compression studies that report only perplexity and HellaSwag will
-understate capability loss by an order of magnitude at 3B+.
-
-\paragraph{Merge instability.} The 3B merge cell wanders
-($7.26\pm2.39$ over five seeds; identical reruns of the same seed moved it
-from 5.72 to 6.36 near the collapse cliff), while surrogate and removal
-cells are tight ($\pm0.20$, $\pm0.01$). Single-seed merge numbers ---
-including most published ones --- should not be compared against
-multi-seed results.
-
-\paragraph{Reproducibility artifacts.} We document three failure modes we
-hit and fixed in our own pipeline: (1) concurrent benchmark downloads
-racing on a shared cache silently recorded ``skipped'' evaluations into
-otherwise-complete reports (fixed by a completeness check on eval blocks);
-(2) a memory-doubling default deep copy in the collapse library and an
-on-device checkpoint restore each OOM'd the 14B runs despite ample nominal
-capacity; (3) throughput measurements vary up to $2\times$ across cluster
-nodes of the same nominal hardware, so we report forward-time savings only
-as within-run ratios with this caveat.
-
-\section{Limitations}
-\label{sec:limits}
-The 14B endpoint is single-seed and dose-unmatched across arms. Merging and
-the surrogate do not share an identical dose at every scale (budgets were
-chosen per scale to keep arms comparable); matched-dose pairs are
-interpolated where noted. Recovery uses a fixed recipe; per-arm tuning could
-narrow the gaps. The MMLU cliff is unexplained mechanistically --- we
-establish its existence and scaling, not its cause. Timing numbers are
-noisy across nodes and are not headline claims.
-
-\section{Conclusion}
-Replacing a span of layers by one fitted, structurally smaller layer is a
-better quality-per-compression point than either deleting the span or
-averaging it, at 1B through 14B, under one identical recovery recipe, and
-the published BI heuristic does not match it at matched dose. And the
-instrument matters: at 3B+, MMLU collapses by half for every operator while
-perplexity shrugs.
-
-\bibliographystyle{plain}
-\begin{thebibliography}{9}
-\bibitem{men2024shortgpt}
-M.~Men \emph{et al.}
-\newblock ShortGPT: Layers in large language models are more redundant than
-you expect.
-\newblock \emph{arXiv:2403.03853}, 2024.
-\bibitem{ma2023llmpruner}
-X.~Ma \emph{et al.}
-\newblock LLM-Pruner: On the structural pruning of large language models.
-\newblock \emph{NeurIPS}, 2023.
-\bibitem{murali2024nvidia}
-V.~Murali \emph{et al.}
-\newblock Compact language models via pruning and knowledge distillation
-(Minitron).
-\newblock \emph{arXiv:2407.14679}, 2024.
-\end{thebibliography}
-
+\input{Sections/1_Introduction}
+\input{Sections/2_Related_Work}
+\input{Sections/3_Method}
+\input{Sections/4_Experimental_Setup}
+\input{Sections/5_Results}
+\input{Sections/6_Conclusion}
+\bibliographystyle{IEEEtran}
+\bibliography{references}
 \end{document}
