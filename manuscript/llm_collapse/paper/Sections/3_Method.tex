@@ -108,13 +108,13 @@ Only the collapsed layers and the norm and bias parameters are trained~\cite{ben
 \REQUIRE Trained stack $L = \{l_1, \dots, l_N\}$, calibration corpus $\mathcal{D}$, tolerance $\tau$, span cap $w_{\max}$, gates $(\kappa_{\max}, C_{\min})$, dose budget fraction $\beta$, surrogate ratio $\rho$, fit steps $T_f$, recovery steps $T_r$
 \ENSURE Compressed stack $L'$ in which every span of $R_{\text{final}}$ is replaced by a surrogate layer of parameter cost $(4 + 8\rho)D^2$, recovered for $T_r$ steps
 \STATE \textit{// Score: profile the stack and identify candidate spans}
-\STATE $\sigma^2_i \leftarrow$ layer activation variances over $\mathcal{D}$ \Comment{\Eqref{eq:var}}
-\STATE $R_{\text{candidates}} \leftarrow$ sliding-window runs, chunked to width $w_{\max}$ \Comment{\Eqref{eq:margin}}
-\STATE score each $s \in R_{\text{candidates}}$ with $rv_s$, $r_s$, $k_s$, $C_s$ \Comment{\Eqref{eq:score}}
+\STATE $\sigma^2_i \leftarrow$ layer activation variances over $\mathcal{D}$ \COMMENT{\Eqref{eq:var}}
+\STATE $R_{\text{candidates}} \leftarrow$ sliding-window runs, chunked to width $w_{\max}$ \COMMENT{\Eqref{eq:margin}}
+\STATE score each $s \in R_{\text{candidates}}$ with $rv_s$, $r_s$, $k_s$, $C_s$ \COMMENT{\Eqref{eq:score}}
 \STATE \textit{// Gate: accept only safe spans, within the dose budget}
 \STATE $R_{\text{final}} \leftarrow$ greedy depth-gated selection s.t.\ $|s| \le w_{\max}$, $k_s \le \kappa_{\max}$, $C_s \ge C_{\min}$, $\sum |s| \le B$
 \STATE \textit{// Replace: install a surrogate per span and fit it to the span map}
-\STATE $g_\theta \leftarrow$ shrunk-\ac{FFN} copy of $l_1$; fit $\theta$ on span input--output pairs for $T_f$ steps \Comment{\Eqref{eq:fit}}
+\STATE $g_\theta \leftarrow$ shrunk-\ac{FFN} copy of $l_1$; fit $\theta$ on span input--output pairs for $T_f$ steps \COMMENT{\Eqref{eq:fit}}
 \STATE \textit{// Retrain: identical post-replacement training for every arm}
 \STATE minimize \Eqref{eq:recovery} over the collapsed layers and norm/bias for $T_r$ steps
 \RETURN $L'$
