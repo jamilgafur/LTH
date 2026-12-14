@@ -13,6 +13,7 @@
 # lm-eval-harness was available.
 import argparse
 import json
+import re
 import statistics
 from pathlib import Path
 from typing import Optional
@@ -103,6 +104,9 @@ def _paper_row(path: Path, d: dict) -> Optional[str]:
     cfg = d["config"]
     if cfg["model"].startswith("toy") or path.parent.name.startswith(("smoke", "demo")):
         return "toy/smoke scaffolding"
+    if re.search(r"_np\d+_gen\d+", path.parent.name):
+        # a generation-audit re-run: its metrics duplicate the base run's
+        return "generation-audit re-run (long samples only)"
     stored = path.parent / "config.json"
     if stored.exists() and json.loads(stored.read_text()) != d.get("config"):
         # a zombie: the report of an older run left next to a rewritten

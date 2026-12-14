@@ -130,6 +130,10 @@ class RunConfig:
             name += f"_s{self.seed}"
         if self.finetune_trainable:  # BitFit runs must not overwrite full-ft runs
             name += "_" + self.finetune_trainable.replace(",", "-")
+        if (self.sample_prompts, self.max_new_tokens) != (2, 32):
+            # generation-audit runs re-execute a cell for long multi-prompt
+            # samples; they must never share a folder with the base run
+            name += f"_np{self.sample_prompts}_gen{self.max_new_tokens}"
         # shortgpt's dose knob is already self-named by bi{budget} above; the
         # gate knobs (kl/score/w) do not apply to it
         if self.span_policy != "shortgpt" and \

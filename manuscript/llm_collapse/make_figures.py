@@ -58,6 +58,8 @@ def _acc(side: dict, task: str):
 def collapse_records(runs: Path):
     recs = []
     for report in sorted(runs.glob("*/report.json")):
+        if re.search(r"_np\d+_gen\d+", report.parent.name):
+            continue  # generation-audit re-run: metrics duplicate the base run
         d = _load(report)
         if d is None:
             continue
