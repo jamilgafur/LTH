@@ -146,6 +146,8 @@ def parse_args() -> RunConfig:
                    default=defaults.bench_limit,
                    help="cap items per zero-shot task (smoke tests)")
     p.add_argument("--max-new-tokens", type=int, default=defaults.max_new_tokens)
+    p.add_argument("--sample-prompts", type=int, default=defaults.sample_prompts,
+                   help="number of qualitative generation prompts (audit: 8)")
     p.add_argument("--seed", type=int, default=defaults.seed)
     p.add_argument("--stack", default=defaults.stack,
                    help="decoder stack path for encoder-decoder/multi-tower models")
@@ -209,7 +211,7 @@ def run(cfg: RunConfig) -> dict:
               f"({eval_meta.get('source')}) -- perplexity will measure "
               "memorization; paper tables exclude this run (use "
               "--eval-source wikitext2 for citable numbers)")
-    prompts = [t[:40] for t in texts[:2]]
+    prompts = [t[:40] for t in texts[:cfg.sample_prompts]]
     metrics = {"config": cfg.to_dict(), "load": load_report,
                "eval_source": eval_meta}
 

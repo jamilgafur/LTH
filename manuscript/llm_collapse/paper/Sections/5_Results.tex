@@ -10,12 +10,12 @@ In this section, we present the results of applying our algorithm across four de
 
 \input{Tables/table_headline}
 
-The recovery pass itself is comparable across arms: \Figref{fig:recovery} plots the training loss of every operator over the shared recovery steps, and every curve falls steadily without divergence. That is, the quality gaps below are attributable to the operator, not to the recovery pass.
+The recovery pass itself is comparable across arms: \Figref{fig:recovery} plots the training loss of every operator over the shared recovery steps, and every curve declines overall without divergence. That is, the quality gaps below are attributable to the operator, not to the recovery pass.
 
 \begin{figure*}[htbp]
     \centering
     \includegraphics[width=0.95\textwidth]{Figures/fig4_recovery.pdf}
-    \caption{Recovery training under the shared recipe, one panel per model scale. Each curve is the mean training loss (cross-entropy plus teacher \ac{KL}) of one operator over the 500 recovery steps, smoothed with a 50-step rolling median because the raw loss is heavy-tailed. Every arm's loss falls steadily and no arm diverges, so the quality gaps between arms are attributable to the operator rather than the recovery pass.}
+    \caption{Recovery training under the shared recipe, one panel per model scale. Each curve is the mean training loss (cross-entropy plus teacher \ac{KL}) of one operator over the 500 recovery steps, smoothed with a 50-step rolling median because the raw loss is heavy-tailed. Every arm's loss declines overall and none diverges, so the quality gaps between arms are attributable to the operator rather than the recovery pass.}
     \label{fig:recovery}
 \end{figure*}
 
@@ -36,13 +36,13 @@ At 3B the surrogate removes \emph{more} than merging ($19.9\%$ vs $17.5\%$) at $
 
 \paragraph{The 14B endpoint}
 \label{par:14b}
-The 14B endpoint (single seed) keeps the perplexity ordering ($4.59$ at $18.5\%$ vs removal $6.75$ at $22.4\%$). Merging drew the lowest dose ($14.9\%$, $\Delta$ppl $3.70$), and linear interpolation between the two removal/merge points puts the surrogate ahead at matched dose, but we do not claim a matched-dose 14B comparison. The 14B cells are dose-unmatched by construction, and one seed cannot separate operator effects from seed effects; \Figref{fig:seed_stability} shows why that caution is cheap insurance.
+The 14B endpoint (single seed) keeps the surrogate's advantage over removal ($4.59$ at $18.5\%$ vs $6.75$ at $22.4\%$) but not over merging: merging drew the lowest dose ($14.9\%$) and the lowest $\Delta$ppl ($3.70$ vs the surrogate's $4.59$ at $18.5\%$). Single points do not define a dose curve, so we cannot interpolate a matched-dose comparison, and one seed cannot separate operator effects from seed effects; \Figref{fig:seed_stability} shows why that caution is cheap insurance. The surrogate's advantage over merging is therefore established at 1.1B to 7B and open at 14B.
 
 \input{Tables/table_outputs}
 
 \paragraph{What the outputs look like}
 \label{par:outputs}
-\Tabref{tab:outputs} complements the metrics with verbatim continuations of one prompt from each control model and each compressed arm. The compressed models stay fluent at every scale; the degradation appears as mild topic drift and repetition in the content, not as broken text. Interestingly, we saw the same repetition in some control completions (the 3B control repeats its title line), so the samples alone cannot rank the arms. These results confirm that the quality cost of compression is a content effect, and that the metrics of \Tabref{tab:headline} carry the claim.
+\Tabref{tab:outputs} complements the metrics with verbatim greedy continuations of one title prompt from each control model and each compressed arm, scored with rep3, the fraction of repeated 3-grams in the continuation. The samples expose a failure mode the metrics do not capture: degenerate repetition. The effect has two parts. The prompt itself elicits some echoing (the 1.1B control reaches rep3 $0.26$), but compression amplifies it in a seed-dependent way: removal loops on every 7B seed (rep3 $0.83$), merging loops on 3 of 5 seeds at 1.1B and 2 of 5 at 3B (up to $0.82$), and the fitted surrogate is clean at 3B on all five seeds ($0.00$--$0.04$) and on two of three 7B seeds but loops at the single-seed 14B endpoint ($0.83$). Interestingly, we saw the \ac{BI} arm stay clean on this prompt at every scale ($\le 0.14$). These results confirm that 32-token samples cannot rank the arms -- the metrics of \Tabref{tab:headline} carry the quality claim -- and that repetition after compression is real, seed-dependent, and worst at the largest scales; the long-form generation audit is part of the follow-up experiments of Section~\ref{sec:conclusion}.
 
 \subsection{Inference-Time and Resource Savings}
 \label{sec:52_cost}
@@ -97,7 +97,7 @@ Interestingly, we saw perplexity rank two cells almost equally that \ac{MMLU} se
 
 We give \textit{ShortGPT}'s \ac{BI} rule our \emph{entire} recovery recipe: identical fit-off installation, identical post-replacement training, identical benchmarks. This is not a strawman; the arm is measured as its authors intend. At 1.1B its dose curve is steep -- $\Delta$ppl $6.41/17.71/21.98/27.64$ at $8/12/16/20\%$ dose -- against the surrogate's $2.08$ at $10.0\%$ and $8.01$ at $16.0\%$. Per dose point the \ac{BI} curve rises about $1.8$ $\Delta$ppl where the surrogate's rises about $1.0$; our dose curve is not flat, but it is roughly half as steep.
 
-However, this matched-dose comparison is established only at 1.1B. At 3B and 7B the available \ac{BI} points sit at lower doses than our operating points ($17.5\%$ and $12.2\%$) and look competitive there, particularly on the zero-shot mean ($-11.1\%$ and $-6.9\%$). Given the 1.1B slope we expect matched-dose \ac{BI} to lose at the larger scales, but we report the points as measured and leave the matched-dose runs at 3B and 7B as the open experiment.
+However, this matched-dose comparison is established only at 1.1B. At 3B and 7B the available \ac{BI} points sit at lower doses than our operating points ($17.5\%$ and $12.2\%$), and as measured they are ahead of the surrogate on every reported metric there: $\Delta$ppl $4.13$ vs $4.61$ and zero-shot mean $-11.1\%$ vs $-13.4\%$ at 3B; $\Delta$ppl $2.16$ vs $2.39$ and $-6.9\%$ vs $-11.2\%$ at 7B, with better \ac{MMLU} retention at both scales (Section~\ref{sec:53_instruments}). That is, at the tested doses the published baseline is ahead at 3B and 7B. The 1.1B dose slope suggests the surrogate's curve is shallower, but single points cannot settle it; the matched-dose runs at 3B, 7B, and 14B are the open experiments of Section~\ref{sec:conclusion}.
 
 The structural distinction explains the gap at 1.1B: \ac{BI} is a selection metric, and its operator still throws the span's computation away. A better picker cannot recover what the operator discards. That is, the operator triangle of Section~\ref{sec:51_operator} is not a selection effect. The one place the \ac{BI} arm leads is \ac{MMLU} retention (Section~\ref{sec:53_instruments}), an open question we return to in Section~\ref{sec:conclusion}.
 

@@ -92,6 +92,7 @@ class RunConfig:
     bench_tasks: str = "hellaswag,arc_easy,arc_challenge,piqa,winogrande"  # '' = skip
     bench_limit: Optional[int] = None  # cap items per zero-shot task
     max_new_tokens: int = 32          # tokens generated for qualitative samples
+    sample_prompts: int = 2           # qualitative sample count (generation audit)
     seed: int = 42
     stack: Optional[str] = None         # decoder stack path (e.g. 'decoder.block')
     device: str = "auto"                # auto | cpu | cuda
