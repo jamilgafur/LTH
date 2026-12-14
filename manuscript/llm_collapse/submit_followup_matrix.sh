@@ -23,8 +23,16 @@ set -euo pipefail
 cd "$(dirname "$0")"
 mkdir -p logs
 
-submit() {  # submit <job-name> <export-env>
-  OUT=$(sbatch --time=3:00:00 --job-name="$1" --export="ALL,$2" sweep.sbatch)
+# GPU placement matters: recovery trains in fp32 with an fp16 distillation
+# teacher, so 14B needs ~83 GiB resident (only H200 has it) and 3B/7B need
+# >= 32 GiB (a 20 GiB MIG slice OOMs at the fp32 upcast).  The gpupreempt
+# pool mixes all three classes; unconstrained jobs draw them at random.
+H200="--constraint=h200"
+BIG="--constraint=a100-80gb|h100|h200"
+
+submit() {  # submit <job-name> <export-env> [extra sbatch flags]
+  EXTRA="${3:-}"
+  OUT=$(sbatch --time=3:00:00 $EXTRA --job-name="$1" --export="ALL,$2" sweep.sbatch)
   echo "$OUT"
   JIDS+=("${OUT##* }")
 }
@@ -42,26 +50,26 @@ P3B="SWEEP_MODEL=qwen2.5-3b,$RECIPE,$BENCH"
 #        b0.30 merging ~ the surrogate's 18.5%) ---
 for SEED in 42 43; do
   submit "q14b_surr_b0.2_s${SEED}" \
-    "$P14,SWEEP_SURROGATE_RATIO=0.25,SWEEP_BUDGET_FRAC=0.2,SWEEP_SEED=$SEED"
+    "$P14,SWEEP_SURROGATE_RATIO=0.25,SWEEP_BUDGET_FRAC=0.2,SWEEP_SEED=$SEED" "$H200"
   submit "q14b_merge_b0.3_s${SEED}" \
-    "$P14,SWEEP_BUDGET_FRAC=0.3,SWEEP_SEED=$SEED"
+    "$P14,SWEEP_BUDGET_FRAC=0.3,SWEEP_SEED=$SEED" "$H200"
 done
 
 # --- 2. ShortGPT BI at our operating doses ---
 for SEED in 42 43 44; do
   submit "q3b_bi0.23_s${SEED}" \
-    "SWEEP_MODEL=qwen2.5-3b,$SHORT,SWEEP_BUDGET_FRAC=0.23,SWEEP_SEED=$SEED,$BENCH"
+    "SWEEP_MODEL=qwen2.5-3b,$SHORT,SWEEP_BUDGET_FRAC=0.23,SWEEP_SEED=$SEED,$BENCH" "$BIG"
   submit "q7b_bi0.2_s${SEED}" \
-    "SWEEP_MODEL=qwen2.5-7b,$SHORT,SWEEP_BUDGET_FRAC=0.2,SWEEP_EVAL_WINDOWS=128,SWEEP_SEED=$SEED,$BENCH"
+    "SWEEP_MODEL=qwen2.5-7b,$SHORT,SWEEP_BUDGET_FRAC=0.2,SWEEP_EVAL_WINDOWS=128,SWEEP_SEED=$SEED,$BENCH" "$BIG"
 done
 
 # --- 3. generation audit: the headline cells Table IV displays ---
-submit "q14b_surr_audit" "$P14,SWEEP_SURROGATE_RATIO=0.25,$AUDIT"
-submit "q14b_merge_audit" "$P14,$AUDIT"
-submit "q14b_drop_audit" "$P14,SWEEP_COLLAPSE_MODE=drop,$AUDIT"
-submit "q7b_drop_audit" "$P7B,SWEEP_COLLAPSE_MODE=drop,$AUDIT"
-submit "q3b_surr_audit" "$P3B,SWEEP_SURROGATE_RATIO=0.25,$AUDIT"
-submit "q3b_merge_audit" "$P3B,SWEEP_VARIANCE_TOL=0.4,SWEEP_BUDGET_FRAC=0.35,$AUDIT"
+submit "q14b_surr_audit" "$P14,SWEEP_SURROGATE_RATIO=0.25,$AUDIT" "$H200"
+submit "q14b_merge_audit" "$P14,$AUDIT" "$H200"
+submit "q14b_drop_audit" "$P14,SWEEP_COLLAPSE_MODE=drop,$AUDIT" "$H200"
+submit "q7b_drop_audit" "$P7B,SWEEP_COLLAPSE_MODE=drop,$AUDIT" "$BIG"
+submit "q3b_surr_audit" "$P3B,SWEEP_SURROGATE_RATIO=0.25,$AUDIT" "$BIG"
+submit "q3b_merge_audit" "$P3B,SWEEP_VARIANCE_TOL=0.4,SWEEP_BUDGET_FRAC=0.35,$AUDIT" "$BIG"
 submit "tl_merge_audit" "SWEEP_MODEL=tinyllama-1.1b,$RECIPE,$BENCH,$AUDIT"
 
 DEP="--dependency=afterany:$(IFS=:; echo "${JIDS[*]}")"
