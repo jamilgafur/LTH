@@ -230,7 +230,7 @@ def fig1_quality_compression(recs, out_dir):
     if not rows:
         print("[make_figures] fig1_quality_compression: no data")
         return
-    fig, axes = plt.subplots(2, 2, figsize=(8.6, 6.6), sharex=True)
+    fig, axes = plt.subplots(2, 2, figsize=(7.2, 5.7), sharex=True)
     for ax, (model, label) in zip(axes.flat, PAPER_MODELS):
         sel = [r for r in rows if r["model"] == model]
         if not sel:
@@ -284,7 +284,7 @@ def fig2_capability_cliff(recs, out_dir):
     if not heads:
         print("[make_figures] fig2_capability_cliff: no data")
         return
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(9.2, 4.0))
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(7.1, 3.1))
     for ax, key, title in ((ax1, "mmlu", "MMLU"), (ax2, "hs", "HellaSwag")):
         for i, (model, label) in enumerate(PAPER_MODELS):
             g = [r for cell in heads for r in cell if r["model"] == model]
@@ -306,7 +306,8 @@ def fig2_capability_cliff(recs, out_dir):
         ax.axhline(CHANCE, color="crimson", ls="--", lw=1,
                    label="chance (0.25)" if ax is ax1 else None)
         ax.set_xticks(range(len(PAPER_MODELS)))
-        ax.set_xticklabels([lbl for _, lbl in PAPER_MODELS], fontsize=9)
+        ax.set_xticklabels([lbl.rsplit("-", 1)[-1] for _, lbl in PAPER_MODELS],
+                           fontsize=9)
         ax.set_title(title, fontsize=11)
         ax.set_ylabel("zero-shot accuracy", fontsize=10)
         ax.grid(alpha=0.25, axis="y")
@@ -328,7 +329,7 @@ def fig3_seed_stability(recs, out_dir):
         return
     models = [(m, lbl) for m, lbl in PAPER_MODELS
               if any(r["model"] == m for g in heads for r in g)]
-    fig, axes = plt.subplots(1, len(models), figsize=(3.1 * len(models), 3.2),
+    fig, axes = plt.subplots(1, len(models), figsize=(2.35 * len(models), 3.1),
                              sharey=True, squeeze=False)
     axes = axes[0]
     xmax = 0.0
@@ -342,18 +343,18 @@ def fig3_seed_stability(recs, out_dir):
             dose, _ = mean_std([r["params_saved"] for r in cell])
             ax.errorbar([m], [y], xerr=[s], fmt=marker, color=color, ms=9,
                         capsize=4, elinewidth=2.5)
-            ax.annotate(f"{100 * dose:.0f}% dose, $\\pm${s:.2f}, n={len(cell)}",
-                        (m + s, y), xytext=(7, -3), textcoords="offset points",
-                        fontsize=8.5, color="0.3", va="center")
+            ax.annotate(f"$\\pm${s:.2f}\n@{100 * dose:.0f}% dose, n={len(cell)}",
+                        (m + s, y), xytext=(6, 0), textcoords="offset points",
+                        fontsize=7.5, color="0.3", va="center")
             xmax = max(xmax, m + s)
         ax.set_yticks(range(len(fams)))
-        ax.set_yticklabels([FAMILY_STYLE[f][2] for f in fams], fontsize=9)
-        ax.set_title(label, fontsize=11)
+        ax.set_yticklabels([FAMILY_STYLE[f][2] for f in fams], fontsize=8.5)
+        ax.set_title(label, fontsize=10)
         ax.grid(alpha=0.25, axis="x")
-        ax.set_xlabel("$\\Delta$ perplexity", fontsize=9.5)
+        ax.set_xlabel("$\\Delta$ perplexity", fontsize=9)
     for ax in axes:
-        ax.set_xlim(-0.5, xmax * 1.38)
-    fig.supylabel("mean $\\pm$ std over seeds", fontsize=9.5)
+        ax.set_xlim(-0.5, xmax * 1.75)
+    fig.supylabel("mean $\\pm$ std over seeds", fontsize=9)
     fig.tight_layout(rect=(0, 0, 1, 0.92))
     save(fig, "fig3_seed_stability", out_dir)
 
@@ -372,7 +373,7 @@ def fig4_recovery(recs, out_dir):
         return [statistics.median(vals[max(0, i - w // 2): i + w // 2 + 1])
                 for i in range(len(vals))]
 
-    fig, axes = plt.subplots(2, 2, figsize=(8.6, 5.4), sharex=True, sharey=True)
+    fig, axes = plt.subplots(2, 2, figsize=(7.1, 4.4), sharex=True, sharey=True)
     for ax, (model, label) in zip(axes.flat, PAPER_MODELS):
         for fam, (color, marker, name) in FAMILY_STYLE.items():
             curves = [r["losses"] for cell in heads for r in cell
@@ -394,6 +395,75 @@ def fig4_recovery(recs, out_dir):
                frameon=False, bbox_to_anchor=(0.5, 1.02))
     fig.tight_layout(rect=(0, 0, 1, 0.93))
     save(fig, "fig4_recovery", out_dir)
+
+
+def fig5_efficiency(recs, out_dir):
+    """One thing: removed layers convert parameter savings into resource
+    savings. One panel per requested quantity: forward-pass latency
+    (measured), FLOPs per token (estimated from parameter counts), and energy
+    per token (estimated from decode time at constant power)."""
+    rows = [r for r in _paper_rows(recs)
+            if r["family"] in ("surrogate", "drop", "merge")]
+    heads = _headline_cells(rows)
+    data = {}
+    for cell in heads:
+        for r in cell:
+            b, c = r["bench_before"], r["bench_after"]
+            if not (b.get("forward_ms") and c.get("forward_ms")):
+                continue
+            d = data.setdefault((r["model"], r["family"]),
+                                {"lat": [], "flops": [], "energy": []})
+            d["lat"].append(100 * r["fwd_ms_saved"])
+            d["flops"].append(100 * r["params_saved"])  # whole layers: FLOPs ~ params
+            if b.get("decode_toks_per_s") and c.get("decode_toks_per_s"):
+                # energy/token at constant power is proportional to decode time/token
+                d["energy"].append(100 * (1 - b["decode_toks_per_s"]
+                                          / c["decode_toks_per_s"]))
+    if not data:
+        print("[make_figures] fig5_efficiency: no data")
+        return
+    arms = [f for f in ("surrogate", "drop", "merge") if f in FAMILY_STYLE]
+    specs = [("lat", "(a) Forward latency, measured", (-40, 55)),
+             ("flops", "(b) FLOPs per token, estimated", (-2, 30)),
+             ("energy", "(c) Energy per token, estimated", (-55, 95))]
+    fig, axes = plt.subplots(1, 3, figsize=(7.1, 3.0))
+    for ax, (key, title, (lo, hi)) in zip(axes, specs):
+        ax.set_ylim(lo, hi)
+        ax.axhline(0, color="0.5", lw=0.7, zorder=1)
+        for i, (model, _) in enumerate(PAPER_MODELS):
+            for j, fam in enumerate(arms):
+                vals = data.get((model, fam), {}).get(key)
+                if not vals:
+                    continue
+                m, s = mean_std(vals)
+                color, marker, name = FAMILY_STYLE[fam]
+                x = i - 0.25 + 0.25 * j
+                off = m < lo or m > hi
+                y = min(max(m, lo), hi)
+                ax.bar([x], [y], width=0.22, color=color, alpha=0.85,
+                       edgecolor="white", linewidth=0.5, zorder=2)
+                if off:  # house style: cap the axis, annotate the true value
+                    ax.annotate(f"{m:+.0f}", xy=(x, y),
+                                xytext=(x - 0.14, lo + 4), textcoords="data",
+                                ha="right", va="bottom", fontsize=7.5,
+                                arrowprops=dict(arrowstyle="-|>", color="0.35",
+                                                lw=0.8))
+                elif s:
+                    ax.errorbar([x], [m], yerr=[s], fmt="none", ecolor="0.25",
+                                capsize=2.5, lw=1.0, zorder=3)
+        ax.set_xticks(range(len(PAPER_MODELS)))
+        ax.set_xticklabels([lbl.rsplit("-", 1)[-1] for _, lbl in PAPER_MODELS],
+                           fontsize=8.5)
+        ax.set_title(title, fontsize=9)
+        ax.tick_params(axis="y", labelsize=8)
+        ax.grid(alpha=0.2, axis="y", zorder=0)
+    axes[0].set_ylabel("reduction vs. control (%)", fontsize=8.5)
+    handles = [plt.Rectangle((0, 0), 1, 1, color=FAMILY_STYLE[f][0])
+               for f in arms]
+    fig.legend(handles, [FAMILY_STYLE[f][2] for f in arms], loc="upper center",
+               ncol=3, fontsize=8.5, frameon=False, bbox_to_anchor=(0.5, 1.04))
+    fig.tight_layout(rect=(0, 0, 1, 0.93))
+    save(fig, "fig5_efficiency", out_dir)
 
 
 # ------------------------------------------------------------------- tables
@@ -479,6 +549,7 @@ def main():
         ("fig2_capability_cliff", lambda: fig2_capability_cliff(recs, figs_dir)),
         ("fig3_seed_stability", lambda: fig3_seed_stability(recs, figs_dir)),
         ("fig4_recovery", lambda: fig4_recovery(recs, figs_dir)),
+        ("fig5_efficiency", lambda: fig5_efficiency(recs, figs_dir)),
         ("table1_main", lambda: table1_main(recs, tabs_dir)),
     ]
     for name, fn in steps:

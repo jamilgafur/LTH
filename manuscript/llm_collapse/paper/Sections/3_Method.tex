@@ -91,7 +91,7 @@ Only the \ac{FFN} sandwich is narrowed; the attention projections stay at full w
 The fit runs for 300 steps of AdamW at a learning rate of $10^{-3}$, moving only $\theta$. (This is an arbitrary number of fit steps, but based on trial and error is an effective choice.) The normalization by $\mathbb{E}[y_t^2]$ keeps the loss scale-free across layers. This fitting is the optimization analogue of least-squares surrogate initialization~\cite{gafur2026submitted}; it is where most of the operator gap is won.
 
 \subsection{Post-replacement training}
-\label{subsec:recovery}
+\label{subsec:post_training}
 
 Every arm then receives one identical post-replacement training pass on the calibration corpus. The goal of this pass is to recover the control model's next-token distribution while the newly installed layers settle, as captured in \Eqref{eq:recovery}, where $y$ is the reference next-token, $p$ the compressed model's distribution, $\tilde{p}$ the teacher's (the frozen pre-collapse control model), and $\lambda$ the distillation weight.
 \begin{equation}

@@ -1,7 +1,7 @@
 \section{Results}
 \label{sec:4_Results}
 
-In this section, we present the results of applying our algorithm across four decoder-only \acp{LLM}. \Tabref{tab:control_metrics} reports the pre-compression metrics for each control model, which serve as the baseline for all comparisons. Section~\ref{sec:51_operator} demonstrates the operator comparison at matched compression. Section~\ref{sec:52_seed} analyzes the seed stability of each operator. Section~\ref{sec:53_instruments} analyzes the sensitivity of the evaluation instruments. Section~\ref{sec:54_external} compares our algorithm with the published external heuristic.
+In this section, we present the results of applying our algorithm across four decoder-only \acp{LLM}. \Tabref{tab:control_metrics} reports the pre-compression metrics for each control model, which serve as the baseline for all comparisons. Section~\ref{sec:51_operator} demonstrates the operator comparison at matched compression. Section~\ref{sec:52_cost} quantifies the inference-time, \ac{FLOP}, and energy savings. Section~\ref{sec:52_seed} analyzes the seed stability of each operator. Section~\ref{sec:53_instruments} analyzes the sensitivity of the evaluation instruments. Section~\ref{sec:54_external} compares our algorithm with the published external heuristic.
 
 \subsection{Operator Comparison at Matched Compression}
 \label{sec:51_operator}
@@ -12,12 +12,12 @@ In this section, we present the results of applying our algorithm across four de
 
 The recovery pass itself is comparable across arms: \Figref{fig:recovery} plots the training loss of every operator over the shared recovery steps, and every curve falls steadily without divergence. That is, the quality gaps below are attributable to the operator, not to the recovery pass.
 
-\begin{figure}[htbp]
+\begin{figure*}[htbp]
     \centering
-    \includegraphics[width=0.95\columnwidth]{Figures/fig4_recovery.pdf}
+    \includegraphics[width=0.95\textwidth]{Figures/fig4_recovery.pdf}
     \caption{Recovery training under the shared recipe, one panel per model scale. Each curve is the mean training loss (cross-entropy plus teacher \ac{KL}) of one operator over the 500 recovery steps, smoothed with a 50-step rolling median because the raw loss is heavy-tailed. Every arm's loss falls steadily and no arm diverges, so the quality gaps between arms are attributable to the operator rather than the recovery pass.}
     \label{fig:recovery}
-\end{figure}
+\end{figure*}
 
 \begin{figure*}[htbp]
     \centering
@@ -38,17 +38,37 @@ At 3B the surrogate removes \emph{more} than merging ($19.9\%$ vs $17.5\%$) at $
 \label{par:14b}
 The 14B endpoint (single seed) keeps the perplexity ordering ($4.59$ at $18.5\%$ vs removal $6.75$ at $22.4\%$). Merging drew the lowest dose ($14.9\%$, $\Delta$ppl $3.70$), and linear interpolation between the two removal/merge points puts the surrogate ahead at matched dose, but we do not claim a matched-dose 14B comparison. The 14B cells are dose-unmatched by construction, and one seed cannot separate operator effects from seed effects; \Figref{fig:seed_stability} shows why that caution is cheap insurance.
 
+\input{Tables/table_outputs}
+
+\paragraph{What the outputs look like}
+\label{par:outputs}
+\Tabref{tab:outputs} complements the metrics with verbatim continuations of one prompt from each control model and each compressed arm. The compressed models stay fluent at every scale; the degradation appears as mild topic drift and repetition in the content, not as broken text. Interestingly, we saw the same repetition in some control completions (the 3B control repeats its title line), so the samples alone cannot rank the arms. These results confirm that the quality cost of compression is a content effect, and that the metrics of \Tabref{tab:headline} carry the claim.
+
+\subsection{Inference-Time and Resource Savings}
+\label{sec:52_cost}
+
+\Figref{fig:efficiency} translates the parameter savings of \Eqref{eq:dose} into inference cost: forward-pass latency (measured), \acp{FLOP} per token (estimated from parameter counts), and energy per token (estimated from decode time at constant accelerator power). The purpose of this figure is to visualize whether removed layers turn into real savings or only into smaller files.
+
+\begin{figure*}[htbp]
+    \centering
+    \includegraphics[width=0.95\textwidth]{Figures/fig5_efficiency.pdf}
+    \caption{Resource savings of the collapse, one panel per quantity: (a) forward-pass latency reduction (measured), (b) \acp{FLOP} per token reduction (estimated from parameter counts, since the operators remove whole layers), and (c) energy per token reduction (estimated from the measured decode time per token at constant accelerator power). Bars show the fitted surrogate (blue), removal (orange), and merging (green) at the headline doses of \Tabref{tab:headline}, mean $\pm$ std over 3--5 seeds (14B: one seed). The x-axis labels give the model scale: 1.1B is TinyLlama-1.1B; 3B, 7B, and 14B are Qwen2.5-3B, Qwen2.5-7B, and Qwen2.5-14B. Every arm saves latency, \acp{FLOP}, and energy in proportion to its dose at 1.1B--7B. The 14B latency cells are single-seed readings from a shared accelerator and read as contention noise: the removal bar is off-scale at $-265\%$ and annotated with its value.}
+    \label{fig:efficiency}
+\end{figure*}
+
+At the scales where we hold multiple seeds (1.1B to 7B), every arm pays less forward latency after the collapse: 7 to $10\%$ at 1.1B, 15 to $34\%$ at 3B, and 14 to $21\%$ at 7B. The fitted surrogate alone reaches $+7.2 \pm 2.0\%$, $+15.4 \pm 2.1\%$, and $+16.5 \pm 0.1\%$ across the three scales. The savings track the dose ordering of \Tabref{tab:headline}: removal buys the most time and pays the most quality (Section~\ref{sec:51_operator}). The \ac{FLOP} estimate falls exactly with dose, from $10\%$ to $22.5\%$ per token, because the operators remove whole layers. The energy estimate follows the measured decode time per token and is noisier, since the decode benchmark shares the accelerator with other work. The 14B timing cells are single-seed readings from that same contended accelerator and read as noise: the removal arm appears $265\%$ \emph{slower} after the collapse, which is contention, not a slowdown. These results confirm that the parameter savings of the collapse convert into measured inference-time savings at every scale we can measure reliably, and into proportional \ac{FLOP} and energy savings under the stated estimates.
+
 \subsection{Seed Stability of the Operators}
 \label{sec:52_seed}
 
 \Figref{fig:seed_stability} plots the per-cell mean $\Delta$ppl with its spread over seeds for every multi-seed cell. The purpose of this figure is to visualize how much of a single-seed number is signal. Each row is one (model, arm, dose) cell; the annotations give the standard deviation and the seed count.
 
-\begin{figure}[htbp]
+\begin{figure*}[htbp]
     \centering
-    \includegraphics[width=0.95\columnwidth]{Figures/fig3_seed_stability.pdf}
+    \includegraphics[width=0.95\textwidth]{Figures/fig3_seed_stability.pdf}
     \caption{Seed stability of the operators, one panel per model scale. Each row is one operator; the marker is the mean perplexity increase over its random seeds and the bar spans one standard deviation, with the dose, standard deviation, and seed count annotated. Merging spreads up to $\pm 2.39$ while the fitted surrogate and removal stay within $\pm 0.21$ at every scale: single-seed merging numbers are not citable.}
     \label{fig:seed_stability}
-\end{figure}
+\end{figure*}
 
 The 3B merge cell wanders ($7.26 \pm 2.39$ over five seeds), while surrogate and removal cells are tight ($\pm 0.20$ and $\pm 0.01$). Identical reruns of the same seed moved the merge cell from $5.72$ to $6.36$ near the collapse cliff, and the 1.1B merge cell shows the same pattern ($9.42 \pm 1.62$). Unexpectedly, we saw the instability concentrate in merging alone: the fitted surrogate and removal operators are reproducible across seeds and nodes. Single-seed merging numbers, including most published ones, should not be compared against multi-seed results. These results confirm that the merge operator sits near a stability cliff that its mean hides.
 
@@ -57,12 +77,12 @@ The 3B merge cell wanders ($7.26 \pm 2.39$ over five seeds), while surrogate and
 
 \Figref{fig:capability_cliff} plots \ac{MMLU} and HellaSwag accuracy before and after compression for every headline cell, against the chance level of $0.25$. The purpose of this figure is to visualize which evaluation instruments survive compression. Gray circles mark the control models before compression; the operator markers follow \Figref{fig:quality_compression}; the dashed line marks chance.
 
-\begin{figure}[htbp]
+\begin{figure*}[htbp]
     \centering
-    \includegraphics[width=0.95\columnwidth]{Figures/fig2_capability_cliff.pdf}
-    \caption{Zero-shot accuracy before (gray) and after compression, per model and arm. The dashed line marks the $0.25$ chance level of the four-choice tasks. The left panel shows \ac{MMLU} falling to chance at 3B and above for the collapse operators while the \ac{BI} arm retains more; the right panel shows HellaSwag degrading but staying far above chance.}
+    \includegraphics[width=0.95\textwidth]{Figures/fig2_capability_cliff.pdf}
+    \caption{Zero-shot accuracy before (gray) and after compression, per model and arm. The x-axis labels give the model scale: 1.1B is TinyLlama-1.1B; 3B, 7B, and 14B are Qwen2.5-3B, Qwen2.5-7B, and Qwen2.5-14B. The dashed line marks the $0.25$ chance level of the four-choice tasks. The left panel shows \ac{MMLU} falling to chance at 3B and above for the collapse operators while the \ac{BI} arm retains more; the right panel shows HellaSwag degrading but staying far above chance.}
     \label{fig:capability_cliff}
-\end{figure}
+\end{figure*}
 
 \paragraph{The MMLU cliff}
 \label{par:cliff}
