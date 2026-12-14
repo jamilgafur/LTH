@@ -10,6 +10,15 @@ In this section, we present the results of applying our algorithm across four de
 
 \input{Tables/table_headline}
 
+The recovery pass itself is comparable across arms: \Figref{fig:recovery} plots the training loss of every operator over the shared recovery steps, and every curve falls steadily without divergence. That is, the quality gaps below are attributable to the operator, not to the recovery pass.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.95\columnwidth]{Figures/fig4_recovery.pdf}
+    \caption{Recovery training under the shared recipe, one panel per model scale. Each curve is the mean training loss (cross-entropy plus teacher \ac{KL}) of one operator over the 500 recovery steps, smoothed with a 50-step rolling median because the raw loss is heavy-tailed. Every arm's loss falls steadily and no arm diverges, so the quality gaps between arms are attributable to the operator rather than the recovery pass.}
+    \label{fig:recovery}
+\end{figure}
+
 \begin{figure*}[htbp]
     \centering
     \includegraphics[width=0.95\textwidth]{Figures/fig1_quality_compression.pdf}
@@ -37,7 +46,7 @@ The 14B endpoint (single seed) keeps the perplexity ordering ($4.59$ at $18.5\%$
 \begin{figure}[htbp]
     \centering
     \includegraphics[width=0.95\columnwidth]{Figures/fig3_seed_stability.pdf}
-    \caption{Seed stability of each headline cell: $\Delta$ppl mean $\pm$ std over seeds, per model, arm, and dose. Markers follow \Figref{fig:quality_compression}. The merging rows carry visibly larger bars than the fitted surrogate and removal rows.}
+    \caption{Seed stability of the operators, one panel per model scale. Each row is one operator; the marker is the mean perplexity increase over its random seeds and the bar spans one standard deviation, with the dose, standard deviation, and seed count annotated. Merging spreads up to $\pm 2.39$ while the fitted surrogate and removal stay within $\pm 0.21$ at every scale: single-seed merging numbers are not citable.}
     \label{fig:seed_stability}
 \end{figure}
 

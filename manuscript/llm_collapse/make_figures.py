@@ -319,70 +319,80 @@ def fig2_capability_cliff(recs, out_dir):
 
 
 def fig3_seed_stability(recs, out_dir):
-    """Per-cell multi-seed spread of delta ppl. Merge wanders; the fitted
-    surrogate and drop are tight -- single-seed merge numbers are noise."""
+    """One thing: how much of a single-seed number is noise. Headline cells
+    only, one panel per scale, mean +- std over seeds as horizontal bars."""
     rows = [r for r in _paper_rows(recs) if r["delta_ppl"] is not None]
-    cells = grouped(rows, lambda r: (r["model"], r["family"], r["cell"]))
-    rows_out = []
-    for (model, fam, cell), g in cells.items():
-        if len(g) < 2:
-            continue  # a seed spread needs seeds
-        m, s = mean_std([r["delta_ppl"] for r in g])
-        dose, _ = mean_std([r["params_saved"] for r in g])
-        rows_out.append((dict(PAPER_MODELS).get(model, model), fam, m, s, len(g), dose))
-    if not rows_out:
+    heads = [g for g in _headline_cells(rows) if len(g) >= 2]
+    if not heads:
         print("[make_figures] fig3_seed_stability: no data")
         return
-    order = {lbl: i for i, (_, lbl) in enumerate(PAPER_MODELS)}
-    fam_order = {f: i for i, f in enumerate(FAMILY_STYLE)}
-    rows_out.sort(key=lambda r: (order.get(r[0], 9), fam_order[r[1]]))
-    fig, ax = plt.subplots(figsize=(6.6, 4.8))
-    ys = list(range(len(rows_out)))
-    for y, (model, fam, m, s, n, dose) in zip(ys, rows_out):
-        color, marker, name = FAMILY_STYLE[fam]
-        ax.errorbar([m], [y], xerr=[s], fmt=marker, color=color, ms=8,
-                    capsize=4, elinewidth=2.5)
-        ax.annotate(f"$\\pm${s:.2f}", (m + s, y), xytext=(6, -3),
-                    textcoords="offset points", fontsize=8, color="0.3")
-        ax.annotate(f"{model}  {name}  @{100 * dose:.0f}%  (n={n})",
-                    (0, y), xycoords=("axes fraction", "data"),
-                    xytext=(-2, -3), textcoords="offset points",
-                    fontsize=8, ha="right", color="0.25")
-    ax.set_yticks([])
-    ax.set_xlabel("$\\Delta$ perplexity, mean $\\pm$ std over seeds", fontsize=10)
-    ax.set_title("Seed stability of each headline cell", fontsize=11)
-    ax.grid(alpha=0.25, axis="x")
-    ax.margins(y=0.04)
-    fig.tight_layout()
+    models = [(m, lbl) for m, lbl in PAPER_MODELS
+              if any(r["model"] == m for g in heads for r in g)]
+    fig, axes = plt.subplots(1, len(models), figsize=(3.1 * len(models), 3.2),
+                             sharey=True, squeeze=False)
+    axes = axes[0]
+    xmax = 0.0
+    for ax, (model, label) in zip(axes, models):
+        g = [r for cell in heads for r in cell if r["model"] == model]
+        fams = [f for f in FAMILY_STYLE if any(r["family"] == f for r in g)]
+        for y, fam in enumerate(fams):
+            color, marker, name = FAMILY_STYLE[fam]
+            cell = [r for r in g if r["family"] == fam]
+            m, s = mean_std([r["delta_ppl"] for r in cell])
+            dose, _ = mean_std([r["params_saved"] for r in cell])
+            ax.errorbar([m], [y], xerr=[s], fmt=marker, color=color, ms=9,
+                        capsize=4, elinewidth=2.5)
+            ax.annotate(f"{100 * dose:.0f}% dose, $\\pm${s:.2f}, n={len(cell)}",
+                        (m + s, y), xytext=(7, -3), textcoords="offset points",
+                        fontsize=8.5, color="0.3", va="center")
+            xmax = max(xmax, m + s)
+        ax.set_yticks(range(len(fams)))
+        ax.set_yticklabels([FAMILY_STYLE[f][2] for f in fams], fontsize=9)
+        ax.set_title(label, fontsize=11)
+        ax.grid(alpha=0.25, axis="x")
+        ax.set_xlabel("$\\Delta$ perplexity", fontsize=9.5)
+    for ax in axes:
+        ax.set_xlim(-0.5, xmax * 1.38)
+    fig.supylabel("mean $\\pm$ std over seeds", fontsize=9.5)
+    fig.tight_layout(rect=(0, 0, 1, 0.92))
     save(fig, "fig3_seed_stability", out_dir)
 
 
 def fig4_recovery(recs, out_dir):
-    """Recovery training: finetune loss curves, mean ± std envelope per arm."""
-    sel = pick([r for r in recs if r.get("losses")])
-    if not sel:
+    """One thing: the shared recovery recipe behaves alike for every arm --
+    the loss falls steadily and no arm diverges. Per-step mean over seeds,
+    rolling-median smoothed (the raw loss is heavy-tailed)."""
+    rows = [r for r in _paper_rows(recs) if r.get("losses")]
+    heads = _headline_cells(rows)
+    if not heads:
         print("[make_figures] fig4_recovery: no data")
         return
-    fig, ax = plt.subplots(figsize=(7, 4.5))
-    for (model, arm), g in sorted(grouped(sel, lambda r: (r["model"], r["arm"])).items()):
-        n = min(len(r["losses"]) for r in g)
-        steps = range(n)
-        m, s = [], []
-        for i in range(n):
-            mi, si = mean_std([r["losses"][i] for r in g])
-            m.append(mi)
-            s.append(si)
-        ax.plot(steps, m, label=f"{model} {arm}")
-        ax.fill_between(steps, [a - b for a, b in zip(m, s)],
-                        [a + b for a, b in zip(m, s)], alpha=0.2)
-    ax.set_xlabel("finetune step")
-    ax.set_ylabel("training loss")
-    ax.set_title("Recovery training")
-    ax.legend(fontsize=7)
-    ax.grid(alpha=0.3)
-    if toy_note(sel):
-        fig.suptitle("(toy / non-paper runs)")
-    fig.tight_layout()
+
+    def smooth(vals, w=50):
+        return [statistics.median(vals[max(0, i - w // 2): i + w // 2 + 1])
+                for i in range(len(vals))]
+
+    fig, axes = plt.subplots(2, 2, figsize=(8.6, 5.4), sharex=True, sharey=True)
+    for ax, (model, label) in zip(axes.flat, PAPER_MODELS):
+        for fam, (color, marker, name) in FAMILY_STYLE.items():
+            curves = [r["losses"] for cell in heads for r in cell
+                      if r["model"] == model and r["family"] == fam]
+            if not curves:
+                continue
+            n = min(len(c) for c in curves)
+            mean = [statistics.mean(c[i] for c in curves) for i in range(n)]
+            ax.plot(range(n), smooth(mean), color=color, lw=1.8,
+                    label=name if ax is axes.flat[0] else None)
+        ax.set_title(label, fontsize=11)
+        ax.grid(alpha=0.25)
+    for ax in axes[1]:
+        ax.set_xlabel("recovery step", fontsize=9.5)
+    for ax in axes[:, 0]:
+        ax.set_ylabel("training loss (smoothed)", fontsize=9.5)
+    handles, labels_ = axes.flat[0].get_legend_handles_labels()
+    fig.legend(handles, labels_, loc="upper center", ncol=len(handles), fontsize=9.5,
+               frameon=False, bbox_to_anchor=(0.5, 1.02))
+    fig.tight_layout(rect=(0, 0, 1, 0.93))
     save(fig, "fig4_recovery", out_dir)
 
 
