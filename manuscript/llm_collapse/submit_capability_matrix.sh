@@ -20,7 +20,14 @@ set -euo pipefail
 cd "$(dirname "$0")"
 mkdir -p logs
 
+wait_slot() {
+  # cluster policy: max 45 jobs in queue at a time; stay under it so our
+  # resubmission waves can never starve other users' submissions
+  while [ "$(squeue -u "$USER" -h | wc -l)" -ge 40 ]; do sleep 60; done
+}
+
 submit() {  # submit <job-name> <export-env>
+  wait_slot
   OUT=$(sbatch --time=3:00:00 --constraint="a100-80gb|h100" --job-name="$1" --export="ALL,$2" sweep.sbatch)
   echo "$OUT"
   JIDS+=("${OUT##* }")
@@ -50,4 +57,5 @@ for SEED in 42 43; do
 done
 
 DEP="--dependency=afterany:$(IFS=:; echo "${JIDS[*]}")"
+wait_slot
 sbatch --job-name=report $DEP --export=ALL,SWEEP_JOB=report sweep.sbatch

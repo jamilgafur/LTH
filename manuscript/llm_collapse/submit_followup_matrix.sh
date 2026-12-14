@@ -30,7 +30,14 @@ mkdir -p logs
 H200="--constraint=h200"
 BIG="--constraint=a100-80gb|h100|h200"
 
+wait_slot() {
+  # cluster policy: max 45 jobs in queue at a time; stay under it so our
+  # resubmission waves can never starve other users' submissions
+  while [ "$(squeue -u "$USER" -h | wc -l)" -ge 40 ]; do sleep 60; done
+}
+
 submit() {  # submit <job-name> <export-env> [extra sbatch flags]
+  wait_slot
   EXTRA="${3:-}"
   OUT=$(sbatch --time=3:00:00 $EXTRA --job-name="$1" --export="ALL,$2" sweep.sbatch)
   echo "$OUT"
@@ -73,4 +80,5 @@ submit "q3b_merge_audit" "$P3B,SWEEP_VARIANCE_TOL=0.4,SWEEP_BUDGET_FRAC=0.35,$AU
 submit "tl_merge_audit" "SWEEP_MODEL=tinyllama-1.1b,$RECIPE,$BENCH,$AUDIT"
 
 DEP="--dependency=afterany:$(IFS=:; echo "${JIDS[*]}")"
+wait_slot
 sbatch --job-name=report $DEP --export=ALL,SWEEP_JOB=report sweep.sbatch

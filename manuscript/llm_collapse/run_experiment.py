@@ -178,8 +178,13 @@ def run(cfg: RunConfig) -> dict:
               if (run_dir / "config.json").exists() else {})
     volatile = {"skip_existing", "out_dir", "run_name", "device",
                 "wandb", "wandb_project"}
-    same = ({k: v for k, v in stored.items() if k not in volatile}
-            == {k: v for k, v in cfg.to_dict().items() if k not in volatile})
+    cfg_now = cfg.to_dict()
+    # a stored config missing a key predates that knob and behaved as its
+    # default: filling defaults keeps old runs reusable when fields are added
+    defaults = RunConfig().to_dict()
+    filled = {**{k: defaults[k] for k in cfg_now if k not in stored}, **stored}
+    same = ({k: v for k, v in filled.items() if k not in volatile}
+            == {k: v for k, v in cfg_now.items() if k not in volatile})
     if cfg.skip_existing and (run_dir / "report.json").exists():
         if same:
             print(f"[skip] {run_dir} already complete")

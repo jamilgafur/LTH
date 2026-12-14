@@ -354,3 +354,21 @@ def test_config_change_removes_stale_report(tmp_path, monkeypatch):
     with pytest.raises(RuntimeError, match="simulated kill"):
         run_experiment.run(changed)
     assert not (run_dir / "report.json").exists()  # stale report was removed
+
+
+def test_stored_config_missing_a_key_is_still_the_same_run(tmp_path):
+    # runs written before a field existed behaved as its default: adding a
+    # config field must not invalidate (and silently re-run) every old cell
+    cfg = RunConfig(model="toy-lm", span_policy="relevance", collapse_width=1,
+                    collapse_start=0, finetune_steps=0, fit_steps=2,
+                    max_length=32, eval_windows=4, max_new_tokens=2,
+                    device="cpu", out_dir=str(tmp_path), corpus=CORPUS,
+                    skip_existing=True)
+    run_experiment.run(cfg)
+    run_dir = tmp_path / cfg.name()
+    old = json.loads((run_dir / "config.json").read_text())
+    old.pop("surrogate_init")  # a config.json from before the field existed
+    (run_dir / "config.json").write_text(json.dumps(old))
+    mtime = (run_dir / "report.json").stat().st_mtime
+    run_experiment.run(cfg)  # must skip: same behavior, no re-run
+    assert (run_dir / "report.json").stat().st_mtime == mtime
