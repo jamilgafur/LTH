@@ -26,7 +26,7 @@ import torch
 from pyPrune.collapseMethods import collapse_only, find_decoder_stack, remove_layers
 
 from config import RunConfig
-from model_io import load_corpus, load_model, resolve_device
+from model_io import load_corpus, load_model, resolve_device, sample_prompt_set
 from evaluate import (benchmark, best_window, footprint, generate_samples,
                       layer_block_influence,
                       layer_relevance, perplexity)
@@ -165,6 +165,11 @@ def parse_args() -> RunConfig:
     p.add_argument("--max-new-tokens", type=int, default=defaults.max_new_tokens)
     p.add_argument("--sample-prompts", type=int, default=defaults.sample_prompts,
                    help="number of qualitative generation prompts (audit: 8)")
+    p.add_argument("--sample-prompt-mode",
+                   choices=("truncated", "sentences", "both"),
+                   default=defaults.sample_prompt_mode,
+                   help="generation prompt set: historical truncated titles, "
+                        "held-out test-split sentences, or both")
     p.add_argument("--seed", type=int, default=defaults.seed)
     p.add_argument("--stack", default=defaults.stack,
                    help="decoder stack path for encoder-decoder/multi-tower models")
@@ -237,7 +242,8 @@ def run(cfg: RunConfig) -> dict:
               f"({eval_meta.get('source')}) -- perplexity will measure "
               "memorization; paper tables exclude this run (use "
               "--eval-source wikitext2 for citable numbers)")
-    prompts = [t[:40] for t in texts[:cfg.sample_prompts]]
+    prompts = [p for p, _ in sample_prompt_set(cfg.sample_prompt_mode, texts,
+                                               cfg.sample_prompts)]
     metrics = {"config": cfg.to_dict(), "load": load_report,
                "eval_source": eval_meta}
 

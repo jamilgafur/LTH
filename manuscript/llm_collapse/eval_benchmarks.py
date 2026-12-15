@@ -20,6 +20,9 @@ from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Tuple
 
 DEFAULT_TASKS = ["hellaswag", "arc_easy", "arc_challenge", "piqa", "winogrande"]
+# scored-by-generation stems (gsm8k, MATH, asdiv, drop, ...) -- see _task_limit
+GEN_TASK_STEMS = ("gsm", "hendrycks_math", "minerva_math", "asdiv", "drop")
+GEN_LIMIT = 256
 
 
 def _chunk_text(text: str, chunk_chars: int) -> List[str]:
@@ -113,10 +116,20 @@ def _metric(metrics: dict, name: str):
     return None
 
 
+def _task_limit(task: str, limit: Optional[int]) -> Optional[int]:
+    """Generation tasks score by decoding; the full math suites would mean
+    hours of generation (MATH alone is 5k problems), so those get a doc cap."""
+    if not task.startswith(GEN_TASK_STEMS):
+        return limit
+    return min(limit, GEN_LIMIT) if limit else GEN_LIMIT
+
+
 def zero_shot(model, tokenizer, tasks: Sequence[str] = DEFAULT_TASKS,
               limit: Optional[int] = None) -> Dict:
     """Zero-shot accuracy via lm-evaluation-harness; {"skipped": reason} when
-    the package is not installed."""
+    the package is not installed. Tasks are scored one at a time so a single
+    bad task name only drops that task, and group tasks (e.g. hendrycks_math)
+    additionally store their aggregate under the group name."""
     try:
         import lm_eval
         from lm_eval.models.huggingface import HFLM
@@ -126,18 +139,26 @@ def zero_shot(model, tokenizer, tasks: Sequence[str] = DEFAULT_TASKS,
         # batch_size="auto": lm-eval scores batch 1 by default (60k forwards
         # for the 5-task suite); auto finds the largest batch that fits
         lm = HFLM(pretrained=model, tokenizer=tokenizer, batch_size="auto")
-        res = lm_eval.simple_evaluate(model=lm, tasks=list(tasks),
-                                      limit=limit, num_fewshot=0)
-        out = {}
-        for task, m in res["results"].items():
+    except Exception as exc:  # never kill a run over an eval
+        return {"skipped": f"{type(exc).__name__}: {exc}"}
+    out = {}
+    for task in tasks:
+        try:
+            res = lm_eval.simple_evaluate(model=lm, tasks=[task],
+                                          limit=_task_limit(task, limit),
+                                          num_fewshot=0)
+        except Exception as exc:  # task download failures etc.
+            out[task] = {"skipped": f"{type(exc).__name__}: {exc}"}
+            continue
+        blocks = dict(res.get("results", {}))
+        blocks.update(res.get("groups") or {})
+        for name, m in blocks.items():
             acc_norm = _metric(m, "acc_norm")
             acc = acc_norm if acc_norm is not None else _metric(m, "acc")
             err_key = "acc_norm_stderr" if acc_norm is not None else "acc_stderr"
-            out[task] = {"acc": acc, "acc_norm": acc_norm,
+            out[name] = {"acc": acc, "acc_norm": acc_norm,
                          "stderr": _metric(m, err_key)}
-        return out
-    except Exception as exc:  # task download failures etc. -- never kill a run
-        return {"skipped": f"{type(exc).__name__}: {exc}"}
+    return out
 
 
 def hellaswag_acc(zs: Optional[dict]) -> Optional[float]:

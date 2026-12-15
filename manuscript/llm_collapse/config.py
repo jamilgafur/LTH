@@ -116,6 +116,7 @@ class RunConfig:
     bench_limit: Optional[int] = None  # cap items per zero-shot task
     max_new_tokens: int = 32          # tokens generated for qualitative samples
     sample_prompts: int = 2           # qualitative sample count (generation audit)
+    sample_prompt_mode: str = "truncated"  # prompt set: truncated|sentences|both
     seed: int = 42
     stack: Optional[str] = None         # decoder stack path (e.g. 'decoder.block')
     device: str = "auto"                # auto | cpu | cuda
@@ -171,6 +172,9 @@ class RunConfig:
             # generation-audit runs re-execute a cell for long multi-prompt
             # samples; they must never share a folder with the base run
             name += f"_np{self.sample_prompts}_gen{self.max_new_tokens}"
+        if self.sample_prompt_mode != "truncated":
+            # non-historical prompt sets must never overwrite historical rows
+            name += f"_p{self.sample_prompt_mode}"
         # shortgpt's dose knob is already self-named by bi{budget} above; the
         # gate knobs (kl/score/w) do not apply to it
         if self.span_policy != "shortgpt" and \

@@ -21,6 +21,15 @@ from eval_benchmarks import _metric
 CORPUS = str(HERE.parents[1] / "data" / "corpus.txt")
 
 
+def test_bench_gen_tasks_are_doc_capped():
+    from eval_benchmarks import _task_limit
+    assert _task_limit("mmlu", None) is None
+    assert _task_limit("mmlu", 100) == 100
+    assert _task_limit("gsm8k", None) == 256
+    assert _task_limit("hendrycks_math", 1000) == 256
+    assert _task_limit("hendrycks_math_algebra", 10) == 10
+
+
 def test_run_name_seed_and_mode_suffixes():
     assert RunConfig().name() == "toy-lm_variance_tol0.25_mean_ft0_ev64_fit300_tail0.15"
     assert RunConfig(seed=43).name().endswith("_s43")

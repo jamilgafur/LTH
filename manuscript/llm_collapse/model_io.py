@@ -4,6 +4,7 @@
 #   HF:  any AutoModelForCausalLM with a homogeneous decoder-layer stack.
 # The forward contract is HF's: model(input_ids=..., labels=...) -> .loss/.logits
 # and model.generate(...); the toy model implements the same surface.
+import re
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -147,6 +148,12 @@ def load_corpus(path: str = "data/corpus.txt") -> List[str]:
         # hub ids must be namespaced: bare "wikitext" is rejected by `datasets`
         ds = load_dataset("Salesforce/wikitext", "wikitext-2-raw-v1", split="train")
         lines = [ln.strip() for ln in ds["text"] if ln.strip()]
+    elif path == "wikitext2-test":
+        # TEST split: sample prompts / reference continuations only, never
+        # recovery training text (the train split is that)
+        from datasets import load_dataset  # heavy import, keep local
+        ds = load_dataset("Salesforce/wikitext", "wikitext-2-raw-v1", split="test")
+        lines = [ln.strip() for ln in ds["text"] if ln.strip()]
     elif path == "wikitext2+qa":
         # recovery/KD mix: WikiText-2 + SQuAD extractive QA so recovery also
         # sees exam-like question/answer format. SQuAD is free-form RC, never
@@ -164,3 +171,29 @@ def load_corpus(path: str = "data/corpus.txt") -> List[str]:
     if not lines:
         raise ValueError(f"corpus {path} is empty")
     return lines
+
+
+def _sentence_pairs(paras: List[str], n: int) -> List[Tuple[str, str]]:
+    """(first full sentence, the paragraph's remaining text) pairs."""
+    out = []
+    for para in paras:
+        sents = [s.strip() for s in re.split(r"(?<=[.!?])\s+", para) if s.strip()]
+        if len(sents) < 2 or len(sents[0]) < 20:
+            continue
+        out.append((sents[0], " ".join(sents[1:])[:600]))
+        if len(out) >= n:
+            break
+    return out
+
+
+def sample_prompt_set(mode: str, texts: List[str], n: int) -> List[Tuple[str, str]]:
+    """(prompt, reference continuation) pairs for the generation audit.
+    `truncated` is the historical set (first 40 chars of corpus paragraphs) so
+    old rows stay comparable; `sentences` takes full first sentences of
+    held-out WikiText-2 TEST paragraphs paired with their real continuations
+    (never recovery text); `both` concatenates the two sets."""
+    pairs = ([(t[:40], t[40:640]) for t in texts[:n]]
+             if mode in ("truncated", "both") else [])
+    if mode in ("sentences", "both"):
+        pairs += _sentence_pairs(load_corpus("wikitext2-test"), n)
+    return pairs

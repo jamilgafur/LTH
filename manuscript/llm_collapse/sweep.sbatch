@@ -77,6 +77,7 @@ ARGS=(
   --bench-limit "${SWEEP_BENCH_LIMIT:-100}"
   --max-new-tokens "${SWEEP_MAX_NEW_TOKENS:-32}"
   --sample-prompts "${SWEEP_SAMPLE_PROMPTS:-2}"
+  --sample-prompt-mode "${SWEEP_SAMPLE_PROMPT_MODE:-truncated}"
   --seed "${SWEEP_SEED:-42}"
   --skip-existing
 )
