@@ -147,6 +147,18 @@ def load_corpus(path: str = "data/corpus.txt") -> List[str]:
         # hub ids must be namespaced: bare "wikitext" is rejected by `datasets`
         ds = load_dataset("Salesforce/wikitext", "wikitext-2-raw-v1", split="train")
         lines = [ln.strip() for ln in ds["text"] if ln.strip()]
+    elif path == "wikitext2+qa":
+        # recovery/KD mix: WikiText-2 + SQuAD extractive QA so recovery also
+        # sees exam-like question/answer format. SQuAD is free-form RC, never
+        # any multiple-choice eval set (mmlu/hellaswag/arc/piqa/winogrande):
+        # no eval contamination. QA capped at 20% of the mix to keep the
+        # language-modeling character of the corpus dominant.
+        lines = load_corpus("wikitext2")
+        from datasets import load_dataset  # heavy import, keep local
+        ds = load_dataset("rajpurkar/squad", split="train")
+        qa = [f"question: {q}\nanswer: {a['text'][0]}"
+              for q, a in zip(ds["question"], ds["answers"]) if a["text"]]
+        lines += qa[: len(lines) // 4]
     else:
         lines = [ln.strip() for ln in Path(path).read_text().splitlines() if ln.strip()]
     if not lines:

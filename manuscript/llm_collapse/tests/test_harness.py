@@ -66,6 +66,17 @@ def test_run_name_marks_surrogate_init():
     assert "_si" not in RunConfig(surrogate_ratio=0.25).name()
 
 
+def test_run_name_marks_span_loss_and_corpus():
+    # the chan fit loss and the QA-mix corpus are different recipes: they
+    # must never share a runs/<name>/ folder with the historical cells
+    n = RunConfig(span_loss="chan").name()
+    assert "_slchan" in n and "_sl" not in RunConfig().name()
+    c = RunConfig(corpus="wikitext2+qa").name()
+    assert "_corpus-wikitext2+qa" in c
+    assert RunConfig(corpus="wikitext2").name() == RunConfig().name()
+    assert c != RunConfig().name()
+
+
 def test_hellaswag_acc_is_task_exact():
     assert hellaswag_acc({"hellaswag": {"acc": 0.3, "acc_norm": 0.35}}) == 0.35
     assert hellaswag_acc({"hellaswag": {"acc": 0.3, "acc_norm": None}}) == 0.3

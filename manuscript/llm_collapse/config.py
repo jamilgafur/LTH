@@ -77,6 +77,9 @@ class RunConfig:
                                       # function-preserving surrogate init);
                                       # 0 = blind weight merge (historical arm)
     fit_lr: float = 1e-3              # AdamW lr of that per-layer fit
+    span_loss: str = "rel"            # fit loss: "rel" (historical) | "chan"
+                                      # ("chan": per-channel relative MSE, the
+                                      # anti-smoothing fit)
     surrogate_ratio: float = 0.0      # replace each collapsed span with one
                                       # shrunken decoder layer (FFN width ratio,
                                       # e.g. 0.25); 0 = off (merge/drop arms)
@@ -139,6 +142,12 @@ class RunConfig:
         # algorithm can never share a folder with a historical blind-merge run
         if self.fit_steps:
             name += f"_fit{self.fit_steps}"
+        if self.span_loss != "rel":  # the chan fit must never overwrite rel cells
+            name += f"_sl{self.span_loss}"
+        if self.corpus not in ("wikitext2", "data/corpus.txt"):
+            # recovery corpus is data: a QA-mix cell must never share a folder
+            # with the wikitext2 recipe (historical corpora keep their names)
+            name += "_corpus-" + self.corpus.replace("/", "-")
         if self.tail_frac:
             name += f"_tail{self.tail_frac}"
         if self.surrogate_ratio:

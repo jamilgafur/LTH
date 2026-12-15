@@ -194,7 +194,8 @@ def _hidden(out):
 def fit_collapsed(model, teacher, tokenizer, texts: List[str], spans,
                   steps: int = 300,
                   lr: float = 1e-3, max_length: int = 128, seed: int = 42,
-                  log_fn=None, stack_name=None) -> Dict[str, float]:
+                  log_fn=None, stack_name=None,
+                  loss_mode: str = "rel") -> Dict[str, float]:
     """Fit every collapsed layer to the contiguous span it replaces.
 
     The LLM analogue of the CNN study's function-preserving surrogate init
@@ -254,7 +255,16 @@ def fit_collapsed(model, teacher, tokenizer, texts: List[str], spans,
         for i, t in enumerate(targets):
             args, kwargs, y = cached[i]
             h = _hidden(t["mod"](*args, **kwargs))
-            loss = loss + F.mse_loss(h, y) / y.pow(2).mean().clamp_min(1e-8)
+            if loss_mode == "chan":
+                # per-channel relative MSE: rare low-energy directions count
+                # as much as dominant ones, so the fit cannot smooth away
+                # features that corpus-average MSE ignores (the ppl-vs-MMLU
+                # split signature)
+                dims = tuple(range(y.dim() - 1))
+                w = y.pow(2).mean(dim=dims, keepdim=True).clamp_min(1e-8)
+                loss = loss + ((h - y).pow(2) / w).mean()
+            else:  # "rel": historical per-tensor relative MSE
+                loss = loss + F.mse_loss(h, y) / y.pow(2).mean().clamp_min(1e-8)
         return loss
 
     def window(text):

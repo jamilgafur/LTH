@@ -357,6 +357,24 @@ def test_fit_collapsed_trains_the_merged_layer():
     assert rep["final_loss"] < rep["initial_loss"]
 
 
+def test_fit_collapsed_chan_loss_trains():
+    # the per-channel (anti-smoothing) fit loss must optimize like rel does
+    import copy
+
+    from finetune import fit_collapsed
+
+    model, tok = tiny_model()
+    texts = load_corpus(CORPUS)[:4]
+    teacher = copy.deepcopy(model)
+    spans = [(1, 2)]
+    collapsed = run_experiment.collapse_only(model=model, compression_set=spans,
+                                             merge="mean")
+    rep = fit_collapsed(collapsed, teacher, tok, texts, spans,
+                        steps=25, lr=1e-2, max_length=32, loss_mode="chan")
+    assert rep["trained_params"] > 0
+    assert rep["final_loss"] < rep["initial_loss"]
+
+
 def test_config_change_removes_stale_report(tmp_path, monkeypatch):
     # a re-run killed after rewriting config.json must not leave the old
     # report.json behind: --skip-existing would later call the zombie "done"

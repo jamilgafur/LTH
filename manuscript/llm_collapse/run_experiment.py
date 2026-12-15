@@ -109,6 +109,9 @@ def parse_args() -> RunConfig:
                         "recovery (0 = blind weight merge, historical arm)")
     p.add_argument("--fit-lr", type=float, default=defaults.fit_lr,
                    help="AdamW lr of the per-layer fit")
+    p.add_argument("--span-loss", choices=["rel", "chan"], default=defaults.span_loss,
+                   help="surrogate fit loss: rel = historical relative MSE, "
+                        "chan = per-channel relative MSE (anti-smoothing)")
     p.add_argument("--surrogate-ratio", type=float, default=defaults.surrogate_ratio,
                    help="replace each span with one shrunken decoder layer "
                         "(FFN width ratio, e.g. 0.25); 0 = off")
@@ -433,7 +436,8 @@ def run(cfg: RunConfig) -> dict:
                                        cfg.fit_steps, cfg.fit_lr, cfg.max_length,
                                        cfg.seed,
                                        log_fn=wandb_utils.step_logger(wb, "fit/loss"),
-                                       stack_name=cfg.stack)
+                                       stack_name=cfg.stack,
+                                       loss_mode=cfg.span_loss)
         print(f"[fit] initial={metrics['fit']['initial_loss']:.4f} "
               f"final={metrics['fit']['final_loss']:.4f} "
               f"trained={metrics['fit']['trained_params']:,}")
