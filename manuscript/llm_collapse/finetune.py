@@ -39,7 +39,8 @@ def finetune(model, tokenizer, texts: List[str], steps: int = 50,
              teacher: Optional[torch.nn.Module] = None,
              distill_lambda: float = 0.0,
              kd_on_policy: float = 0.0,
-             on_policy_len: int = 256) -> Dict[str, float]:
+             on_policy_len: int = 256,
+             on_policy_kl: str = "sum") -> Dict[str, float]:
     """Take `steps` AdamW steps on random corpus windows; returns a small report.
     `log_fn(step, loss)`, if given, receives each training step's loss.
     `trainable`, if given, restricts training to params whose name contains one
@@ -123,6 +124,12 @@ def finetune(model, tokenizer, texts: List[str], steps: int = 50,
                 t_logits = teacher(input_ids=inp).logits
             kl = F.kl_div(F.log_softmax(out.logits.float(), -1),
                           F.softmax(t_logits.float(), -1), reduction="batchmean")
+            if on_policy_kl == "mean":
+                # per-token scale: batchmean SUMS over positions, so a 256-token
+                # window's KL dwarfs the CE mean and the corrective gradient
+                # explodes (kdo0.5 sum-KL made the loops worse); mean keeps it
+                # at the teacher-forced KL's per-token scale
+                kl = kl / inp.shape[1]
             loss = distill_lambda * kl
             kls_op.append(kl.item())
         else:
@@ -169,6 +176,7 @@ def finetune(model, tokenizer, texts: List[str], steps: int = 50,
                                   if kls_op else None),
             "kd_on_policy": kd_on_policy if distilling else 0.0,
             "on_policy_len": on_policy_len,
+            "on_policy_kl": on_policy_kl,
             "distill_lambda": distill_lambda if distilling else 0.0,
             "losses": losses,
             "trained_params": sum(p.numel() for _, p in named)}

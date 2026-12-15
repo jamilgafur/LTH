@@ -102,6 +102,9 @@ class RunConfig:
                                       # the repetition attractor untrained); 0 = old
     on_policy_len: int = 256          # tokens per on-policy window (prefix+generated),
                                       # 256 = the length the generation audit loops at
+    on_policy_kl: str = "sum"         # on-policy KL scale: "sum" (historical,
+                                      # batchmean over positions) | "mean" (per-token,
+                                      # keeps the corrective gradient at CE scale)
     finetune_trainable: Optional[str] = None  # comma list of name substrings to
                                        # train (e.g. 'norm,bias'); None = all
     corpus: str = "data/corpus.txt"   # calibration / recovery text (NOT eval)
@@ -162,6 +165,8 @@ class RunConfig:
             name += f"_kdo{self.kd_on_policy:g}"
             if self.on_policy_len != 256:
                 name += f"_opl{self.on_policy_len}"
+            if self.on_policy_kl != "sum":  # mean-KL cells must not clobber sum-KL ones
+                name += f"_okl{self.on_policy_kl}"
         if (self.sample_prompts, self.max_new_tokens) != (2, 32):
             # generation-audit runs re-execute a cell for long multi-prompt
             # samples; they must never share a folder with the base run

@@ -77,6 +77,14 @@ def test_run_name_marks_span_loss_and_corpus():
     assert c != RunConfig().name()
 
 
+def test_run_name_marks_on_policy_recipe():
+    # mean-KL on-policy cells must not clobber the historical sum-KL ones
+    n = RunConfig(kd_on_policy=0.5, on_policy_kl="mean").name()
+    assert "_kdo0.5" in n and "_oklmean" in n
+    assert n != RunConfig(kd_on_policy=0.5).name()
+    assert "_okl" not in RunConfig(kd_on_policy=0.5).name()
+
+
 def test_hellaswag_acc_is_task_exact():
     assert hellaswag_acc({"hellaswag": {"acc": 0.3, "acc_norm": 0.35}}) == 0.35
     assert hellaswag_acc({"hellaswag": {"acc": 0.3, "acc_norm": None}}) == 0.3

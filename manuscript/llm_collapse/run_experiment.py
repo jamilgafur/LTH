@@ -141,6 +141,10 @@ def parse_args() -> RunConfig:
                         "0 = teacher-forced corpus windows only")
     p.add_argument("--on-policy-len", type=int, default=defaults.on_policy_len,
                    help="tokens per on-policy window (prefix + generated)")
+    p.add_argument("--on-policy-kl", choices=["sum", "mean"],
+                   default=defaults.on_policy_kl,
+                   help="on-policy KL scale: sum (historical batchmean) or "
+                        "mean (per-token, CE-scale corrective gradient)")
     p.add_argument("--finetune-trainable", default=defaults.finetune_trainable,
                    help="comma list of param-name substrings to train during "
                         "recovery (e.g. 'norm,bias'); default: everything")
@@ -474,7 +478,8 @@ def run(cfg: RunConfig) -> dict:
                                            teacher=teacher,
                                            distill_lambda=cfg.distill_lambda,
                                            kd_on_policy=cfg.kd_on_policy,
-                                           on_policy_len=cfg.on_policy_len)
+                                           on_policy_len=cfg.on_policy_len,
+                                           on_policy_kl=cfg.on_policy_kl)
             print(f"[finetune] {metrics['finetune']}")
             checkpoint()
 

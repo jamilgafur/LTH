@@ -336,6 +336,12 @@ def test_on_policy_kd_runs_and_reports():
                        distill_lambda=5.0, kd_on_policy=0.0)
     assert rep_off["kd_on_policy"] == 0.0
     assert rep_off["mean_kl_on_policy"] is None
+    # per-token (mean) KL scale runs and reports itself
+    rep_m = finetune(copy.deepcopy(model), tok, texts, steps=3, lr=1e-2,
+                     max_length=32, seed=0, teacher=teacher,
+                     distill_lambda=5.0, kd_on_policy=1.0, on_policy_len=16,
+                     on_policy_kl="mean")
+    assert rep_m["on_policy_kl"] == "mean" and rep_m["mean_kl_on_policy"] > 0
 
 
 def test_fit_collapsed_trains_the_merged_layer():
