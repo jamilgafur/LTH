@@ -83,12 +83,23 @@ class TinyLM(nn.Module):
         return SimpleNamespace(loss=loss, logits=logits)
 
     @torch.no_grad()
-    def generate(self, input_ids, max_new_tokens=32, do_sample=False):
+    def generate(self, input_ids, max_new_tokens=32, do_sample=False,
+                 temperature: float = 1.0, top_p: float = 1.0):
         out = input_ids
         for _ in range(max_new_tokens):
             logits = self(out).logits[:, -1]
-            nxt = logits.argmax(-1, keepdim=True) if not do_sample \
-                else torch.multinomial(logits.softmax(-1), 1)
+            if not do_sample:
+                nxt = logits.argmax(-1, keepdim=True)
+            else:
+                logits = logits / max(temperature, 1e-5)
+                probs = logits.softmax(-1)
+                if top_p < 1.0:  # nucleus: smallest set with mass >= top_p
+                    sp, idx = probs.sort(-1, descending=True)
+                    keep = (sp.cumsum(-1) - sp) < top_p
+                    mask = torch.zeros_like(probs, dtype=torch.bool).scatter_(-1, idx, keep)
+                    probs = probs.masked_fill(~mask, 0.0)
+                    probs = probs / probs.sum(-1, keepdim=True)
+                nxt = torch.multinomial(probs, 1)
             out = torch.cat([out, nxt], dim=1)
         return out
 

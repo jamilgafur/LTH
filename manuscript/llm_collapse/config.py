@@ -93,6 +93,12 @@ class RunConfig:
                                       # in 500 steps (control arm: 8x held-out ppl)
     distill_lambda: float = 1.0       # CE + lambda*KL(pre-collapse model || student);
                                       # 0 disables (and skips the teacher copy)
+    kd_on_policy: float = 0.0         # fraction of recovery steps that distill on the
+                                      # student's OWN generated continuations
+                                      # (LLM-QAT: teacher-forced-only recovery leaves
+                                      # the repetition attractor untrained); 0 = old
+    on_policy_len: int = 256          # tokens per on-policy window (prefix+generated),
+                                      # 256 = the length the generation audit loops at
     finetune_trainable: Optional[str] = None  # comma list of name substrings to
                                        # train (e.g. 'norm,bias'); None = all
     corpus: str = "data/corpus.txt"   # calibration / recovery text (NOT eval)
@@ -143,6 +149,10 @@ class RunConfig:
             name += f"_s{self.seed}"
         if self.finetune_trainable:  # BitFit runs must not overwrite full-ft runs
             name += "_" + self.finetune_trainable.replace(",", "-")
+        if self.kd_on_policy:  # on-policy recovery must never overwrite CE-only cells
+            name += f"_kdo{self.kd_on_policy:g}"
+            if self.on_policy_len != 256:
+                name += f"_opl{self.on_policy_len}"
         if (self.sample_prompts, self.max_new_tokens) != (2, 32):
             # generation-audit runs re-execute a cell for long multi-prompt
             # samples; they must never share a folder with the base run

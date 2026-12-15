@@ -309,6 +309,35 @@ def test_distillation_keeps_recovery_near_the_base():
     assert rep_plain["mean_kl"] is None
 
 
+def test_on_policy_kd_runs_and_reports():
+    # LLM-QAT recipe: a fraction of recovery steps distill on the student's own
+    # generated continuations (the free-running states where models loop).
+    # Must run on the toy stack and report the on-policy KL separately.
+    import copy
+
+    model, tok = tiny_model()
+    texts = load_corpus(CORPUS)
+    teacher = copy.deepcopy(model)
+
+    rep = finetune(model, tok, texts, steps=6, lr=1e-2, max_length=32, seed=0,
+                   teacher=teacher, distill_lambda=5.0,
+                   kd_on_policy=1.0, on_policy_len=16)
+
+    assert rep["kd_on_policy"] == 1.0 and rep["on_policy_len"] == 16
+    assert rep["mean_kl_on_policy"] is not None and rep["mean_kl_on_policy"] > 0
+    assert rep["steps"] == 6
+    # sampled decode path (the audit's usable-sentences mode) works on the toy
+    from evaluate import generate_samples
+    s = generate_samples(model, tok, ["hi"], max_new_tokens=3, do_sample=True)
+    assert len(s) == 1 and len(s[0]["completion"]) > 0
+    # kd_on_policy=0 keeps the historical report shape
+    rep_off = finetune(copy.deepcopy(model), tok, texts, steps=3, lr=1e-2,
+                       max_length=32, seed=0, teacher=teacher,
+                       distill_lambda=5.0, kd_on_policy=0.0)
+    assert rep_off["kd_on_policy"] == 0.0
+    assert rep_off["mean_kl_on_policy"] is None
+
+
 def test_fit_collapsed_trains_the_merged_layer():
     # the collapsed layer must learn the span's input->output map (Transfer's
     # function-preserving surrogate init), not stay at the blind weight mean

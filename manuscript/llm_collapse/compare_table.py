@@ -59,6 +59,9 @@ def _arm(d: dict) -> str:
     if cfg.get("distill_lambda", 1.0) != 1.0:
         # 14B recovery drops KL distillation (teacher + fp32 student OOMs)
         arm += f", distill{cfg['distill_lambda']}"
+    if cfg.get("kd_on_policy"):
+        # on-policy recovery is a different recipe: never aggregate with CE-only
+        arm += f", kdo{cfg['kd_on_policy']:g}"
     return arm + ")"
 
 

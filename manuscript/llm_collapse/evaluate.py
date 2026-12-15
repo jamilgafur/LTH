@@ -152,12 +152,20 @@ def benchmark(model, tokenizer, text: str, max_length: int = 128,
 
 @torch.no_grad()
 def generate_samples(model, tokenizer, prompts: List[str],
-                     max_new_tokens: int = 32) -> List[Dict[str, str]]:
-    """Greedy completions for a few prompts (qualitative paper examples)."""
+                     max_new_tokens: int = 32, do_sample: bool = False,
+                     temperature: float = 0.8,
+                     top_p: float = 0.9) -> List[Dict[str, str]]:
+    """Completions for a few prompts (qualitative paper examples / generation
+    audit). Greedy by default; `do_sample=True` uses temperature/top-p -- the
+    decode mode real applications use, which never enters the greedy
+    repetition attractor."""
     device = next(model.parameters()).device
     samples = []
     for prompt in prompts:
         ids = torch.tensor([tokenizer.encode(prompt)], dtype=torch.long, device=device)
-        out = model.generate(ids, max_new_tokens=max_new_tokens, do_sample=False)
+        kw = {"max_new_tokens": max_new_tokens, "do_sample": do_sample}
+        if do_sample:
+            kw.update(temperature=temperature, top_p=top_p)
+        out = model.generate(ids, **kw)
         samples.append({"prompt": prompt, "completion": tokenizer.decode(out[0])})
     return samples

@@ -132,6 +132,12 @@ def parse_args() -> RunConfig:
     p.add_argument("--finetune-lr", type=float, default=defaults.finetune_lr)
     p.add_argument("--distill-lambda", type=float, default=defaults.distill_lambda,
                    help="recovery loss = CE + lambda*KL(pre-collapse model || student)")
+    p.add_argument("--kd-on-policy", type=float, default=defaults.kd_on_policy,
+                   help="fraction of recovery steps distilling on the student's own "
+                        "generated continuations (LLM-QAT anti-loop recipe); "
+                        "0 = teacher-forced corpus windows only")
+    p.add_argument("--on-policy-len", type=int, default=defaults.on_policy_len,
+                   help="tokens per on-policy window (prefix + generated)")
     p.add_argument("--finetune-trainable", default=defaults.finetune_trainable,
                    help="comma list of param-name substrings to train during "
                         "recovery (e.g. 'norm,bias'); default: everything")
@@ -273,6 +279,8 @@ def run(cfg: RunConfig) -> dict:
             "footprint": footprint(model, cfg.stack),
             "benchmark": benchmark(model, tokenizer, eval_texts[0], cfg.max_length),
             "samples": generate_samples(model, tokenizer, prompts, cfg.max_new_tokens),
+            "samples_sampled": generate_samples(model, tokenizer, prompts,
+                                                cfg.max_new_tokens, do_sample=True),
         }
         metrics["zero_shot"] = {"baseline": zero_shot(model, tokenizer, bench_tasks,
                                                       cfg.bench_limit)} if bench_tasks else {}
@@ -460,7 +468,9 @@ def run(cfg: RunConfig) -> dict:
                                            trainable=trainable,
                                            ckpt_path=finetune_ckpt,
                                            teacher=teacher,
-                                           distill_lambda=cfg.distill_lambda)
+                                           distill_lambda=cfg.distill_lambda,
+                                           kd_on_policy=cfg.kd_on_policy,
+                                           on_policy_len=cfg.on_policy_len)
             print(f"[finetune] {metrics['finetune']}")
             checkpoint()
 
@@ -471,6 +481,8 @@ def run(cfg: RunConfig) -> dict:
             "footprint": footprint(model, cfg.stack),
             "benchmark": benchmark(model, tokenizer, eval_texts[0], cfg.max_length),
             "samples": generate_samples(model, tokenizer, prompts, cfg.max_new_tokens),
+            "samples_sampled": generate_samples(model, tokenizer, prompts,
+                                                cfg.max_new_tokens, do_sample=True),
         }
         if bench_tasks:
             metrics["zero_shot"]["collapsed"] = zero_shot(model, tokenizer, bench_tasks,

@@ -68,6 +68,8 @@ ARGS=(
   --eval-source "${SWEEP_EVAL_SOURCE:-wikitext2}"
   --corpus "${SWEEP_CORPUS:-wikitext2}"
   --distill-lambda "${SWEEP_DISTILL_LAMBDA:-1.0}"
+  --kd-on-policy "${SWEEP_KD_ON_POLICY:-0}"
+  --on-policy-len "${SWEEP_ON_POLICY_LEN:-256}"
   --eval-windows "${SWEEP_EVAL_WINDOWS:-256}"
   --bench-tasks "${BENCH_TASKS// /,}"
   --bench-limit "${SWEEP_BENCH_LIMIT:-100}"

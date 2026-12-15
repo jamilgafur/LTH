@@ -19,7 +19,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from pyPrune.collapseMethods import find_decoder_stack
 
 
-def _save_ckpt(path, named, opt, rng, losses, step) -> None:
+def _save_ckpt(path, named, opt, rng, losses, step, kls=None) -> None:
     # atomic swap: a kill during the write leaves the previous checkpoint intact.
     # Only the trained params are stored: the frozen model is rebuilt by the
     # deterministic pipeline, and a full state_dict is a 13-55GB write whose
@@ -27,7 +27,8 @@ def _save_ckpt(path, named, opt, rng, losses, step) -> None:
     tmp = Path(path).with_suffix(".tmp")
     torch.save({"params": {n: p.detach() for n, p in named},
                 "opt": opt.state_dict(),
-                "rng": rng.getstate(), "losses": losses, "step": step}, tmp)
+                "rng": rng.getstate(), "losses": losses,
+                "kls": kls or [], "step": step}, tmp)
     os.replace(tmp, path)
 
 
@@ -36,16 +37,24 @@ def finetune(model, tokenizer, texts: List[str], steps: int = 50,
              log_fn=None, trainable: Optional[List[str]] = None,
              ckpt_path=None, ckpt_every: int = 250,
              teacher: Optional[torch.nn.Module] = None,
-             distill_lambda: float = 0.0) -> Dict[str, float]:
+             distill_lambda: float = 0.0,
+             kd_on_policy: float = 0.0,
+             on_policy_len: int = 256) -> Dict[str, float]:
     """Take `steps` AdamW steps on random corpus windows; returns a small report.
     `log_fn(step, loss)`, if given, receives each training step's loss.
     `trainable`, if given, restricts training to params whose name contains one
     of the substrings (e.g. ["norm", "bias"] for a BitFit-style recovery).
     `teacher`, if given, is the frozen pre-collapse model: recovery then
     minimizes CE + `distill_lambda` * KL(teacher || student) (Minitron-style
-    distillation -- it keeps the student near the base distribution instead of
+    -- it keeps the student near the base distribution instead of
     letting a short high-LR run destroy its knowledge; the nightly run's
     control arm lost 8x held-out ppl to pure recovery training).
+    `kd_on_policy` (0..1) is the fraction of steps that distill on the
+    student's OWN generated continuations instead of corpus windows
+    (LLM-QAT): teacher-forced-only recovery never visits the free-running
+    states where compressed models degenerate into repetition loops, so
+    those states get no corrective gradient. On-policy steps carry KL only --
+    CE on the student's own text would reinforce whatever it just emitted.
     `ckpt_path`, if given, is snapshotted every `ckpt_every` steps (trained
     weights, AdamW state, data order, step) so a killed job restarts
     mid-training; the caller deletes the file once the run's report.json is
@@ -79,7 +88,7 @@ def finetune(model, tokenizer, texts: List[str], steps: int = 50,
             p.requires_grad_(False)
     opt = torch.optim.AdamW((p for _, p in named), lr=lr)
     model.train()
-    losses, kls = [], []
+    losses, kls, kls_op = [], [], []
     start = 0
     if ckpt_path and Path(ckpt_path).exists():
         # map_location="cpu": restoring onto the GPU doubles peak memory (the
@@ -92,22 +101,45 @@ def finetune(model, tokenizer, texts: List[str], steps: int = 50,
         opt.load_state_dict(state["opt"])
         rng.setstate(state["rng"])
         losses = state["losses"]
+        kls = state.get("kls") or []  # pre-kls checkpoints resume with []
         start = state["step"]
         print(f"[finetune] resuming from checkpoint at step {start}/{steps}")
     for step in range(start, steps):
-        text = rng.choice(texts)
-        ids = tokenizer.encode(text)[:max_length]
-        if len(ids) < 2:
-            continue
-        inp = torch.tensor([ids], dtype=torch.long, device=device)
-        out = model(input_ids=inp, labels=inp)
-        loss = out.loss
-        if distilling:
+        if distilling and kd_on_policy > 0 and rng.random() < kd_on_policy:
+            # on-policy step: the student free-runs from a corpus prefix, the
+            # teacher scores the states the student actually visits
+            pre = tokenizer.encode(rng.choice(texts))[:max(2, on_policy_len // 4)]
+            if len(pre) < 2:
+                continue
+            inp0 = torch.tensor([pre], dtype=torch.long, device=device)
+            model.eval()  # generate dropout-free; restore train() below
+            with torch.no_grad():
+                inp = model.generate(inp0,
+                                     max_new_tokens=max(1, on_policy_len - len(pre)),
+                                     do_sample=rng.random() < 0.5)
+            model.train()
+            out = model(input_ids=inp)
             with torch.no_grad():
                 t_logits = teacher(input_ids=inp).logits
             kl = F.kl_div(F.log_softmax(out.logits.float(), -1),
                           F.softmax(t_logits.float(), -1), reduction="batchmean")
-            loss = loss + distill_lambda * kl
+            loss = distill_lambda * kl
+            kls_op.append(kl.item())
+        else:
+            text = rng.choice(texts)
+            ids = tokenizer.encode(text)[:max_length]
+            if len(ids) < 2:
+                continue
+            inp = torch.tensor([ids], dtype=torch.long, device=device)
+            out = model(input_ids=inp, labels=inp)
+            loss = out.loss
+            if distilling:
+                with torch.no_grad():
+                    t_logits = teacher(input_ids=inp).logits
+                kl = F.kl_div(F.log_softmax(out.logits.float(), -1),
+                              F.softmax(t_logits.float(), -1), reduction="batchmean")
+                loss = loss + distill_lambda * kl
+        if distilling:
             kls.append(kl.item())
         opt.zero_grad()
         loss.backward()
@@ -118,11 +150,11 @@ def finetune(model, tokenizer, texts: List[str], steps: int = 50,
         if log_fn is not None:
             log_fn(len(losses), loss.item())
         if ckpt_path and (step + 1) % ckpt_every == 0:
-            _save_ckpt(ckpt_path, named, opt, rng, losses, step + 1)
+            _save_ckpt(ckpt_path, named, opt, rng, losses, step + 1, kls)
     if ckpt_path:
         # final snapshot: a restart during the post-training evaluation skips
         # straight to step `steps` instead of retraining
-        _save_ckpt(ckpt_path, named, opt, rng, losses, steps)
+        _save_ckpt(ckpt_path, named, opt, rng, losses, steps, kls)
     model.eval()
     if src_dtype != torch.float32:
         del opt  # AdamW states can be GBs; don't hold them during the cast
@@ -133,6 +165,10 @@ def finetune(model, tokenizer, texts: List[str], steps: int = 50,
             "initial_loss": losses[0] if losses else None,
             "final_loss": losses[-1] if losses else None,
             "mean_kl": sum(kls) / len(kls) if kls else None,
+            "mean_kl_on_policy": (sum(kls_op) / len(kls_op)
+                                  if kls_op else None),
+            "kd_on_policy": kd_on_policy if distilling else 0.0,
+            "on_policy_len": on_policy_len,
             "distill_lambda": distill_lambda if distilling else 0.0,
             "losses": losses,
             "trained_params": sum(p.numel() for _, p in named)}
