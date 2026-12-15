@@ -1,0 +1,21 @@
+\begin{table}[t]
+    \centering
+    \caption{\textbf{Cross-Architecture Triangle on Two Non-Qwen 12B-Class Models.} Two seeds per cell; $\Delta$ppl on held-out WikiText-2, $\Delta$ZS mean over five common-sense tasks, $\Delta$MMLU in percentage points. Doses differ per arm at these budget points (surrogate $0.20$, removal $0.20$, merging $0.30$), so read quality per dose. Merging destabilized Mistral-Nemo-12B in both seeds ($\Delta$ppl $72.9$ and $2321$). Pythia-12B's control sits at chance on \ac{MMLU} ($0.241$) before compression, so its near-zero $\Delta$MMLU is a floor effect; Mistral-Nemo-12B's control is $0.646$. Control perplexities are $8.41$ and $12.40$.}
+    \label{tab:crossarch}
+    \footnotesize
+    \setlength{\tabcolsep}{3pt}
+    \resizebox{\columnwidth}{!}{%
+    \begin{tabular}{@{}llrrrr@{}}
+        \toprule
+        \textbf{Model} & \textbf{Arm} & \textbf{Dose} & \textbf{$\Delta$ppl} & \textbf{$\Delta$ZS mean} & \textbf{$\Delta$MMLU} \\
+        \midrule
+        Mistral-Nemo-12B & surrogate $\rho{=}.25$ & 11.2\% & $3.31{\pm}0.28$ & $-9.3{\pm}0.7\%$ & $-17.6{\pm}0.1$ \\
+         & drop & 13.4\% & $4.72{\pm}0.00$ & $-8.8{\pm}0.0\%$ & $-14.3{\pm}0.0$ \\
+         & merge & 17.8\% & $1197{\pm}1590$ & $-33.8{\pm}8.6\%$ & $-41.5{\pm}0.2$ \\
+        \midrule
+        Pythia-12B & surrogate $\rho{=}.25$ & 13.3\% & $2.99{\pm}0.05$ & $-4.9{\pm}0.2\%$ & $+1.5{\pm}0.0$ \\
+         & drop & 15.9\% & $5.81{\pm}0.05$ & $-6.7{\pm}0.1\%$ & $+1.5{\pm}0.1$ \\
+         & merge & 15.9\% & $6.92{\pm}1.07$ & $-8.4{\pm}0.1\%$ & $+0.8{\pm}0.0$ \\
+        \bottomrule
+    \end{tabular}}
+\end{table}

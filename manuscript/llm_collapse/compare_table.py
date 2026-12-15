@@ -121,10 +121,24 @@ def _paper_row(path: Path, d: dict) -> Optional[str]:
     return None
 
 
+def _has_accs(block: dict) -> bool:
+    return any(isinstance(v, dict) and "acc" in v for v in (block or {}).values())
+
+
 def collapse_rows(runs: Path):
     rows, skips = [], {}
-    for report in sorted(runs.glob("*/report.json")):
-        d = _load(report)
+    reports = [(r, _load(r)) for r in sorted(runs.glob("*/report.json"))]
+    # a run whose own baseline bench was skipped (e.g. a transient HF outage)
+    # borrows the same model's baseline: the uncompressed model's benchmarks
+    # are identical across runs.
+    shared_baselines = {}
+    for _, d in reports:
+        if d is None:
+            continue
+        block = (d.get("zero_shot") or {}).get("baseline")
+        if _has_accs(block):
+            shared_baselines.setdefault(d["config"]["model"], block)
+    for report, d in reports:
         if d is None:
             continue
         reason = _paper_row(report, d)
@@ -133,6 +147,8 @@ def collapse_rows(runs: Path):
             continue
         fp, rr = d["baseline"]["footprint"], d["resource_reduction"]
         zs = d.get("zero_shot") or {}
+        if not _has_accs(zs.get("baseline")) and _has_accs(zs.get("collapsed")):
+            zs = {**zs, "baseline": shared_baselines.get(d["config"]["model"])}
         rows.append({
             "model": d["config"]["model"],
             "arm": _arm(d),

@@ -47,3 +47,36 @@ def test_compare_table_skips_zombie_reports(tmp_path):
     assert _paper_row(tmp_path / "report.json", d) is not None
     (tmp_path / "config.json").write_text(json.dumps(d["config"]))
     assert _paper_row(tmp_path / "report.json", d) is None
+
+
+def test_compare_table_borrows_skipped_baseline(tmp_path):
+    # a run whose baseline bench was skipped borrows the same model's
+    # baseline benchmarks from a sibling run
+    from compare_table import collapse_rows
+
+    def report(baseline_block, seed):
+        return {
+            "config": {"model": "m", "span_policy": "variance", "merge": "mean",
+                       "finetune_steps": 500, "seed": seed},
+            "eval_source": {"held_out": True},
+            "collapse": {"merge": "mean", "layers_collapsed": 3},
+            "baseline": {"perplexity": {"ppl": 10.0}, "footprint": {}},
+            "collapsed": {"perplexity": {"ppl": 12.0}},
+            "delta_ppl": 2.0,
+            "resource_reduction": {"params": 0.1, "size_mb": 0.1,
+                                   "forward_ms": 0.1},
+            "zero_shot": {
+                "baseline": baseline_block,
+                "collapsed": {"mmlu": {"acc": 0.30}},
+            },
+        }
+
+    for name, block, seed in (
+            ("a", {"mmlu": {"acc": 0.50}}, 42),
+            ("b", {"skipped": "HF 429"}, 43)):
+        run = tmp_path / name
+        run.mkdir()
+        (run / "report.json").write_text(json.dumps(report(block, seed)))
+    rows, _ = collapse_rows(tmp_path)
+    assert len(rows) == 2
+    assert all(r["delta_mmlu"] == -0.20 for r in rows)

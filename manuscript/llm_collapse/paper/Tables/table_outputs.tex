@@ -1,33 +1,24 @@
 \begin{table*}[t]
     \centering
-    \caption{\textbf{What the Generations Look Like: Controls Continue, Compressed Models Loop.} Verbatim greedy continuations (32 tokens) of one WikiText-2 title prompt, ``= Valkyria Chronicles III ='', from each control model and each compressed arm at its labeled dose. rep3 is the fraction of repeated 3-grams in the continuation (1.0 is a pure loop); for multi-seed cells the range over seeds is shown with the seed count, and the displayed text is the first seed. Repetition is partly prompt-induced (the 1.1B control echoes the title), but compression amplifies it in a seed-dependent way: removal loops on every 7B seed, merging loops on 3 of 5 seeds at 1.1B and 2 of 5 at 3B, and the fitted surrogate is clean at 3B (5 of 5 seeds) and usually clean at 7B but loops at the single-seed 14B endpoint. These 32-token samples cannot rank arms; the metrics of \Tabref{tab:headline} carry the quality claim, and the long-form generation audit is part of the follow-up experiments.}
+    \caption{\textbf{Long-Form Greedy Generations: the Controls Already Degenerate, Compression Amplifies It.} One audit cell per row: eight WikiText-2 title prompts continued for 256 greedy tokens each by the control model and by the compressed model. rep3 is the fraction of 3-gram occurrences in a continuation that repeat an earlier 3-gram (1.0 is a pure loop); a continuation counts as looping at rep3 $\ge 0.5$, and the entries are the mean rep3 over the 8 prompts with the number of looping prompts in parentheses. Greedy decoding is deterministic, so a model's control entry is identical across its rows. The controls themselves reach rep3 $0.24$--$0.38$ at this length; every compressed arm reaches $0.68$--$0.84$ and loops on most prompts, the fitted surrogate included. The claim is scoped to greedy decoding at 256 tokens; the \ac{BI} arm was not audited.}
     \label{tab:outputs}
     \footnotesize
     \setlength{\tabcolsep}{4pt}
-    \begin{tabular}{@{}llrrp{10.6cm}@{}}
+    \begin{tabular}{@{}llrrrr@{}}
         \toprule
-        \textbf{Model} & \textbf{Arm} & \textbf{Dose} & \textbf{rep3} & \textbf{Continuation after the prompt} \\
+        \textbf{Model} & \textbf{Arm} & \textbf{Dose} & \textbf{rep3} & \textbf{rep3} & \textbf{prompts looping} \\
+         & & & control & compressed & control $\to$ compressed \\
         \midrule
-        TinyLlama-1.1B & control & --- & 0.26 (1) & <s> = Valkyria Chronicles III = Valkyria Chronicles 4 = Valkyria Chronicles 4: The Last Hope = Valkyria Chronicles 4: The \\
-         & surrogate & 10.0\% & 0.21--0.39 (5) & <s> = Valkyria Chronicles III = Valkyria Chronicles IV = Valkyria Chronicles: The Anniversary Edition = Valkyria Chronicles: The Anniversary \\
-         & drop & 12.0\% & 0.07--0.07 (5) & <s> = Valkyria Chronicles III = Valkyria Chronicles III (PS3) The game features a story mode where the player can choose to play as a male or female protagon \\
-         & merge & 12.0\% & 0.08--0.75 (5) & <s> = Valkyria Chronicles III = Valkyria Chronicles 4 = Valkyria Chronicles 4: The Final Battle = Valkyria Chronicles 4: The \\
+        TinyLlama-1.1B & merge & 12.0\% & 0.38 & 0.82 & 3/8 $\to$ 8/8 \\
         \midrule
-        Qwen2.5-3B & control & --- & 0.00 (1) & = Valkyria Chronicles III = [[Image:ValkyriaChroniclesIII.jpg|thumb|200px|Valkyria Chronicles III]] === Description === Valkyria \\
-         & surrogate & 19.9\% & 0.00--0.04 (5) & = Valkyria Chronicles III = The Valkyria Chronicles is a video game developed by Konami Computer Entertainment Studios. It is the third installment in the Valkyria Chronicles series, and is \\
-         & drop & 22.5\% & 0.08--0.08 (5) & = Valkyria Chronicles III = Valkyria Chronicles III is a 2008 video game developed by Konami. It is the third game in the series. The game is a \\
-         & merge & 17.5\% & 0.00--0.82 (5) & = Valkyria Chronicles III = [[Image:Valkyria Chronicles III]] [[Image:Valkyria Chronicles III]] [[Image:Valkyria Chronicles III]] [[Image \\
+        Qwen2.5-3B & surrogate $\rho{=}.25$ & 19.9\% & 0.36 & 0.74 & 2/8 $\to$ 7/8 \\
+         & merge & 17.5\% & 0.36 & 0.84 & 2/8 $\to$ 8/8 \\
         \midrule
-        Qwen2.5-7B & control & --- & 0.00 (1) & = Valkyria Chronicles III = == Story == The story takes place in the year 2010, in a world where the nations of the world are divided into two factions: the \\
-         & surrogate & 16.3\% & 0.00--0.80 (3) & = Valkyria Chronicles III = The Valkyria Chronicles is a tactical role-playing game developed by Sega and published by Sega. The game is set in a fictional world where the Valkyria \\
-         & drop & 18.4\% & 0.83--0.83 (3) & = Valkyria Chronicles III = == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == \\
-         & merge & 12.2\% & 0.00--0.60 (3) & = Valkyria Chronicles III = == Valkyria Chronicles == == Valkyria Chronicles == == Valkyria Chronicles == == Valkyria Chronicles == == Valkyria Chronicles == == Valk \\
+        Qwen2.5-7B & drop & 18.4\% & 0.24 & 0.84 & 1/8 $\to$ 7/8 \\
         \midrule
-        Qwen2.5-14B & control & --- & 0.03 (1) & = Valkyria Chronicles III = == Overview == Valkyria Chronicles III is a tactical role-playing game developed by Sega and published by Sega for the PlayStation Portable. It is the third game in \\
-         & surrogate & 18.5\% & 0.83 (1) & = Valkyria Chronicles III = == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == == \\
-         & drop & 22.4\% & 0.58 (1) & = Valkyria Chronicles III = = Valkyria Chronicles = = Valkyria Chronicles = = Valkyria Chronicles = = Valkyria Chronicles = = Valkyria = = Valky \\
-         & merge & 14.9\% & 0.04 (1) & = Valkyria Chronicles III = == Valkyria Chronicles III == The third game in the series, Valkyria Chronicles III, was released on the PlayStation 3 in 201 \\
-        \midrule
+        Qwen2.5-14B & surrogate $\rho{=}.25$ & 18.5\% & 0.34 & 0.81 & 1/8 $\to$ 8/8 \\
+         & drop & 22.4\% & 0.34 & 0.80 & 1/8 $\to$ 8/8 \\
+         & merge & 14.9\% & 0.34 & 0.68 & 1/8 $\to$ 6/8 \\
         \bottomrule
     \end{tabular}
 \end{table*}
