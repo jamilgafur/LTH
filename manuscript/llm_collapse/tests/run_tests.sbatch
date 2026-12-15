@@ -19,9 +19,18 @@ export OPENBLAS_NUM_THREADS=1
 $PY -m pytest tests/ -q
 $PY - <<'EOF'
 from lm_eval.tasks import TaskManager
-names = set(TaskManager().all_tasks_list())
+tm = TaskManager()
+names = set()
+for attr in ("all_tasks_list", "all_tasks", "get_all_task_names"):  # api varies by version
+    f = getattr(tm, attr, None)
+    if callable(f):
+        names |= set(f())
+        break
+if not names:
+    names = set(getattr(tm, "_get_task_and_group", lambda: {})())
 want = ["gsm8k", "hendrycks_math_algebra", "openbookqa", "lambada_openai", "asdiv"]
 missing = [w for w in want if w not in names]
-print("task-smoke:", "OK all resolve" if not missing else f"MISSING {missing}")
+print("task-smoke:", "OK all resolve" if not missing
+      else f"MISSING {missing} (probe: {sorted(a for a in dir(tm) if 'task' in a)[:8]})")
 raise SystemExit(1 if missing else 0)
 EOF
