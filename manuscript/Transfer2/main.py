@@ -522,19 +522,26 @@ def process_checkpoint(model_before_path, checkpoints, args, device, quant=False
                     print(f"       -> OOD AUROC {mname}: {analysis_metrics[f'ood_auroc_{mname}']:.4f}")
 
             corruptions_dir = getattr(args, "corruptions_dir", None)
-            if corruptions_dir:
-                if not os.path.isdir(corruptions_dir):
-                    raise FileNotFoundError(
-                        f"Corruptions directory not found: {corruptions_dir}\n"
-                        f"[HINT] Stage CIFAR-10-C / CIFAR-100-C on the login node with "
-                        f"download_corruptions.sh (compute nodes have no internet)."
+            try:
+                if corruptions_dir:
+                    if not os.path.isdir(corruptions_dir):
+                        raise FileNotFoundError(
+                            f"Corruptions directory not found: {corruptions_dir}\n"
+                            f"[HINT] Stage CIFAR-10-C / CIFAR-100-C on the login node with "
+                            f"download_corruptions.sh (compute nodes have no internet)."
+                        )
+                    mean_corrupt_acc, corruption_rows = evaluate_corruptions(
+                        models_dict, corruptions_dir, dataset_name, device, quant=quant
                     )
-                mean_corrupt_acc, corruption_rows = evaluate_corruptions(
-                    models_dict, corruptions_dir, dataset_name, device, quant=quant
-                )
-                for mname, mca in mean_corrupt_acc.items():
-                    analysis_metrics[f"corrupt_mca_{mname}"] = mca
-                    print(f"       -> Mean corruption accuracy {mname}: {mca:.4f}")
+                    for mname, mca in mean_corrupt_acc.items():
+                        analysis_metrics[f"corrupt_mca_{mname}"] = mca
+                        print(f"       -> Mean corruption accuracy {mname}: {mca:.4f}")
+            except Exception as e:
+                # Isolated: a corruption failure (e.g. tinyimagenet has no
+                # CIFAR-C) must not skip the side-CSV appends below.
+                print(f"[WARN] Corruption eval failed ({type(e).__name__}: {e}) — "
+                      f"keeping analysis rows; corruption columns left empty.")
+                traceback.print_exc()
 
             # Long-format tidy CSVs for plotting (accumulate across checkpoints)
             stem = os.path.splitext(os.path.basename(args.output))[0]

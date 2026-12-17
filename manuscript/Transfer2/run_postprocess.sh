@@ -13,10 +13,20 @@ REPS="${REPS:-10}"
 # stage-1/stage-2 rerun changes the region maps).
 FORCE="${FORCE:-0}"
 
-# Optional CIFAR-C corruption dir (stage on a login node first — see README
-# 'Corruption data staging'). Passed to every submission; empty = skipped.
-# e.g. CORRUPTIONS_DIR=$PWD/corruption_data ./run_postprocess.sh
-CORRUPTIONS_DIR="${CORRUPTIONS_DIR:-}"
+# CIFAR-C corruption dir. Empty = ./corruption_data, auto-staged on this login
+# node (compute nodes have no internet — see README 'Corruption data staging').
+# CORRUPTIONS_DIR=skip disables corruption eval entirely.
+# e.g. CORRUPTIONS_DIR=/scratch/$USER/corruptions ./run_postprocess.sh
+CORRUPTIONS_DIR="${CORRUPTIONS_DIR:-$PWD/corruption_data}"
+if [ "$CORRUPTIONS_DIR" == "skip" ]; then
+    CORRUPTIONS_DIR=""
+elif [ ! -d "$CORRUPTIONS_DIR/CIFAR-10-C" ] || [ ! -d "$CORRUPTIONS_DIR/CIFAR-100-C" ]; then
+    echo "Staging CIFAR-C in $CORRUPTIONS_DIR ..."
+    ./download_corruptions.sh "$CORRUPTIONS_DIR" || {
+        echo "[WARN] corruption staging failed — submitting without --corruptions-dir"
+        CORRUPTIONS_DIR=""
+    }
+fi
 
 # QUANT_master: set to "True" to run both fp32 and fp16 (new behavior),
 # "False" to run only fp32 (legacy behavior). Default: True to use new behavior.
@@ -50,9 +60,9 @@ for model in "${models[@]}"; do
             # x reps of fp32-only rows must not look 'done'. CPU-only rows (bad
             # node), old-schema rows, 1-byte placeholders and missing files get
             # (re)submitted.
-            if [ "$FORCE" != "1" ] && python3 - "$CSV" "$model" "$dataset" "$EPOCHS" "$PRETRAIN" "$REPS" "$QUANT_master" <<'PY'
-import csv, glob, sys
-csv_path, model, dataset, epochs, pretrain, reps_needed, quant_master = sys.argv[1:8]
+            if [ "$FORCE" != "1" ] && python3 - "$CSV" "$model" "$dataset" "$EPOCHS" "$PRETRAIN" "$REPS" "$QUANT_master" "$CORRUPTIONS_DIR" <<'PY'
+import csv, glob, os, sys
+csv_path, model, dataset, epochs, pretrain, reps_needed, quant_master, corr_dir = sys.argv[1:9]
 try:
     with open(csv_path) as f:
         rows = [r for r in csv.reader(f) if r]
@@ -84,7 +94,25 @@ try:
         f"/checkpoints/final_JF_Dynamic_Region_All_Combined_whole.pt") or glob.glob(
         f"../Tranfer/{model}_{dataset}_*epochs{epochs}_pretrain{pretrain}"
         f"/checkpoints/final_JF_Set_*_whole.pt")
-    sys.exit(0 if (done and schema_ok) or (verdict and not artifact) else 1)
+    # Corruption gate: with a staged CIFAR-C dir, CIFAR-10/100 configs are done
+    # only with a complete corruption side CSV too — 15 corruptions x 5
+    # severities = 75 pairs per required precision (the tidy CSV encodes
+    # precision in its 'quant' column: False=fp32, True=fp16). tinyimagenet has
+    # no CIFAR-C and is exempt. Verdict rows stay exempt below: a config with
+    # no collapsible regions can never write corruption rows, and must not be
+    # resubmitted forever.
+    corr_ok = True
+    if corr_dir and dataset in ("Cifar10", "Cifar100"):
+        try:
+            with open(f"corruption_{os.path.splitext(csv_path)[0]}.csv") as f:
+                crows = [r for r in csv.DictReader(f) if r]
+            corr_ok = all(
+                len({(r["corruption"], r["severity"]) for r in crows
+                     if r.get("quant", "").strip().lower() == ("true" if p == "fp16" else "false")}) >= 75
+                for p in required)
+        except Exception:
+            corr_ok = False
+    sys.exit(0 if (done and schema_ok and corr_ok) or (verdict and not artifact) else 1)
 except Exception:
     sys.exit(1)   # unreadable / no column / empty placeholder => run
 PY
