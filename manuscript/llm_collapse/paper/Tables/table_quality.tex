@@ -1,0 +1,17 @@
+\begin{table}[t]
+    \centering
+    \caption{\textbf{Text Quality Under Sampling: Near-Duplication Is the Only Metric Compression Moves.} Control $\to$ compressed continuation quality on the run's own sampled generations (temperature $0.8$, top-p $0.9$): duplicated sentences (sent-dup), markup spam, language consistency, ROUGE-L against the reference continuation, on-topic overlap, looping continuations, and rep3. Eight title prompts of 256 tokens for the 7B and 14B rows; the 3B rows add eight held-out test-split sentence prompts (sixteen continuations per decode per cell, three seeds at $19.9\%$ shown as ranges).}
+    \label{tab:quality}
+    \footnotesize
+    \setlength{\tabcolsep}{3.2pt}
+    \begin{tabular}{@{}lrrrrrrr@{}}
+        \toprule
+        \textbf{Model / dose} & \textbf{sent-dup} & \textbf{spam} & \textbf{lang} & \textbf{ROUGE-L} & \textbf{on-topic} & \textbf{loops} & \textbf{rep3} \\
+        \midrule
+        14B / $4.6\%$ & $0.06 \to 0.19$ & $0.05 \to 0.16$ & $0.88 \to 0.88$ & $0.10 \to 0.10$ & $0.07 \to 0.07$ & $0 \to 0/8$ & $0.10 \to 0.15$ \\
+        3B / $6.6\%$ & $0.17 \to 0.28$ & $0.13 \to 0.08$ & $1.00 \to 0.94$ & $0.15 \to 0.13$ & $0.07 \to 0.09$ & $1 \to 2/16$ & $0.20 \to 0.25$ \\
+        7B / $8.1\%$ & $0.14 \to 0.09$ & $0.07 \to 0.05$ & $0.88 \to 0.88$ & $0.11 \to 0.12$ & $0.08 \to 0.07$ & $0 \to 0/8$ & $0.14 \to 0.16$ \\
+        3B / $19.9\%$ & $0.13$--$0.17 \to 0.22$--$0.28$ & $0.09$--$0.13 \to 0.08$--$0.10$ & $0.94$--$1.00$ & $0.13$--$0.15$ & $0.07$--$0.09$ & $0$--$1 \to 2$--$4/16$ & $0.12$--$0.20 \to 0.26$--$0.42$ \\
+        \bottomrule
+    \end{tabular}
+\end{table}
