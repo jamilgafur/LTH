@@ -15,7 +15,9 @@ EXTRA = ["gsm8k", "hendrycks_math", "openbookqa", "lambada_openai", "asdiv"]
 
 
 def acc(z, task):
-    return ((z.get(task) or {}).get("acc") or 0) * 100
+    """Accuracy in percent; None when the eval is missing (never fake a 0)."""
+    a = (z.get(task) or {}).get("acc")
+    return None if a is None else a * 100
 
 
 def main(runs_dir="runs", out="paper_assets/tables"):
@@ -28,23 +30,41 @@ def main(runs_dir="runs", out="paper_assets/tables"):
     audit = ["run\tdecode\trep3_b\trep3_c\tloops_b\tloops_c\trep3_s\tloops_s"
              "\tdist2_s\tsdup_b\tsdup_c\tspam_b\tspam_c\tlang_b\tlang_c"
              "\trouge_b\trouge_c\tontopic_b\tontopic_c"]
+    reports = []
     for report in sorted(Path(runs_dir).glob("*/report.json")):
-        rep = json.loads(report.read_text())
+        reports.append((report, json.loads(report.read_text())))
+    # Shared baselines: some runs skip the baseline eval because the control
+    # model's benchmarks are shared across its runs; backfill from a run that
+    # has it so deltas are never computed against an empty baseline.
+    base_of = {}
+    for _, rep in reports:
+        model = (rep.get("config") or {}).get("model", "?")
+        b = (rep.get("zero_shot") or {}).get("baseline") or {}
+        if b.get("mmlu") and model not in base_of:
+            base_of[model] = b
+    for report, rep in reports:
         name = report.parent.name
         cfg = rep.get("config", {})
         zs = rep.get("zero_shot", {})
-        b, c = zs.get("baseline", {}), zs.get("collapsed", {})
-        mm = lambda z: ((z.get("mmlu") or {}).get("acc") or 0) * 100
-        zmean = lambda z: sum(acc(z, t) for t in ZS) / len(ZS)
+        b = zs.get("baseline", {}) or {}
+        if not b.get("mmlu"):
+            b = base_of.get(cfg.get("model", "?"), b)
+        c = zs.get("collapsed", {})
+        mm = lambda z: ((z.get("mmlu") or {}).get("acc")) * 100 \
+            if (z.get("mmlu") or {}).get("acc") is not None else None
+        zmean = lambda z: (lambda v: sum(v) / len(v) if v else None)(
+            [acc(z, t) for t in ZS if acc(z, t) is not None])
+        f1 = lambda v: "" if v is None else f"{v:.1f}"
+        fd = lambda c_, b_: "" if c_ is None or b_ is None else f"{c_ - b_:+.1f}"
         pb = rep.get("baseline", {}).get("perplexity", {}).get("ppl", float("nan"))
         pc = rep.get("collapsed", {}).get("perplexity", {}).get("ppl", float("nan"))
         cells.append("\t".join(str(x) for x in [
             name, cfg.get("model", "?"), f"{rep.get('param_reduction', 0):.3f}",
             f"{pb:.3f}", f"{pc:.3f}", f"{rep.get('delta_ppl', 0):.3f}",
-            f"{mm(b):.1f}", f"{mm(c):.1f}", f"{mm(c) - mm(b):+.1f}",
-            f"{zmean(b):.1f}", f"{zmean(c):.1f}", f"{zmean(c) - zmean(b):+.1f}",
-            *(f"{acc(c, t) - acc(b, t):+.1f}" for t in ZS),
-            *(f"{acc(c, t) - acc(b, t):+.1f}" for t in EXTRA)]))
+            f1(mm(b)), f1(mm(c)), fd(mm(c), mm(b)),
+            f1(zmean(b)), f1(zmean(c)), fd(zmean(c), zmean(b)),
+            *(fd(acc(c, t), acc(b, t)) for t in ZS),
+            *(fd(acc(c, t), acc(b, t)) for t in EXTRA)]))
         if re.search(r"_np\d+_gen\d+", name):
             refs = _references(cfg, ref_cache)
             for decode, key in (("greedy", "samples"), ("sampled", "samples_sampled")):
