@@ -183,7 +183,9 @@ def highlight_missing_models(ax, all_models, missing_models):
     for idx, model in enumerate(all_models):
         if model in missing_models:
             ax.axvspan(idx - 0.38, idx + 0.38, color='red', alpha=0.12, zorder=0)
-            ax.text(idx, 0, "MISSING", color='red', fontsize=figure_style.bar_label_size(), fontweight='bold',
+            # mid-axes height: y=0 collides with the rotated x-tick label
+            ax.text(idx, 0.5, "MISSING", transform=ax.get_xaxis_transform(), color='red',
+                    fontsize=figure_style.bar_label_size(), fontweight='bold',
                     ha='center', va='center', rotation=90, zorder=3)
 
     plt.draw()
@@ -229,7 +231,8 @@ def draw_uni_bars(ax, df_fp32, df_quant, all_models, columns, labels, panel_titl
         if missing_fp32 and missing_quant:
             miss_both.add(model)
             ax.axvspan(idx - half, idx + half, color='red', alpha=0.12, zorder=0)
-            ax.text(idx, 0, 'MISSING', color='red', fontsize=figure_style.bar_label_size(), fontweight='bold',
+            ax.text(idx, 0.5, 'MISSING', transform=ax.get_xaxis_transform(), color='red',
+                    fontsize=figure_style.bar_label_size(), fontweight='bold',
                     ha='center', va='center', rotation=90, zorder=3)
 
     ax.set_xticks(x)
@@ -450,7 +453,7 @@ def draw_pruning_panel(ax, df_fp32, all_models, title, legend):
     """Fraction of the original model removed per arm (removed dead Structural column).
     IMP shows its chosen ticket (deepest survivor) and its best-accuracy level."""
     cols = ['pruned_imp_best', 'pruned_imp', 'pruned_collapse']
-    labels = ['IMP (Best Level)', 'IMP (Chosen Ticket)', 'Collapsed (Storage Reduction)']
+    labels = ['Best IMP accuracy', 'Chosen deepest Ticket', 'Collapsed (Storage Reduction)']
     dr = draw_bar_panel(ax, df_fp32, all_models, cols, labels, title, legend=legend)
     pad_shared_ylim(ax)
     annotate_bars(ax, dr[cols], "{val:.1%}")
