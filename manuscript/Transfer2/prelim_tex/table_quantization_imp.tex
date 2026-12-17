@@ -1,0 +1,36 @@
+\begin{table*}[htbp]
+\centering
+\caption{\textbf{Robustness to Post-Training Quantization (FP16) of the \ac{IMP} Variants (preliminary).} The \textbf{FP32 $\Delta$A} tracks the accuracy change of the \ac{IMP} model relative to the fully trained control model at its measured lottery-ticket sparsity. The \textbf{FP16 $\Delta$A} tracks the change in accuracy incurred solely by converting that FP32 model to \ac{FP16}. Measured configurations only; missing values (-) denote incomplete runs. Percentage points.}
+\label{tab:quantization_results_imp}
+\begin{tabular}{@{}ll | cc | cc | cc@{}}
+\toprule
+\multirow{2}{*}{\textbf{Architecture}} & \multirow{2}{*}{\textbf{Pre/Fine}} & \multicolumn{2}{c|}{\textbf{CIFAR-10}} & \multicolumn{2}{c|}{\textbf{CIFAR-100}} & \multicolumn{2}{c}{\textbf{Tiny ImageNet}} \\
+\cmidrule(l){3-4} \cmidrule(l){5-6} \cmidrule(l){7-8}
+ & & \textbf{\makecell{FP32 $\Delta$A \\ (vs Control)}} & \textbf{\makecell{FP16 $\Delta$A \\ (vs FP32)}} & \textbf{\makecell{FP32 $\Delta$A \\ (vs Control)}} & \textbf{\makecell{FP16 $\Delta$A \\ (vs FP32)}} & \textbf{\makecell{FP32 $\Delta$A \\ (vs Control)}} & \textbf{\makecell{FP16 $\Delta$A \\ (vs FP32)}} \\
+\midrule
+\multirow{3}{*}{\textbf{ConvNeXt}} & 100/300 & - & - & \textbf{+4.40} & +0.01 & - & - \\
+ & 200/200 & - & - & - & - & - & - \\
+ & 300/100 & - & - & - & - & - & - \\
+\midrule
+\multirow{3}{*}{\textbf{InceptionNet}} & 100/300 & \textbf{-1.92} & +0.00 & \textbf{+12.17} & +0.06 & - & - \\
+ & 200/200 & - & - & - & - & - & - \\
+ & 300/100 & -2.37 & -0.01 & - & - & - & - \\
+\midrule
+\multirow{3}{*}{\textbf{MobileNet}} & 100/300 & - & - & \textbf{-0.80} & +0.12 & - & - \\
+ & 200/200 & - & - & - & - & - & - \\
+ & 300/100 & - & - & - & - & - & - \\
+\midrule
+\multirow{3}{*}{\textbf{RegNetX\_400MF}} & 100/300 & \textbf{-1.39} & -0.05 & - & - & - & - \\
+ & 200/200 & - & - & - & - & - & - \\
+ & 300/100 & - & - & - & - & - & - \\
+\midrule
+\multirow{3}{*}{\textbf{VGG16}} & 100/300 & \textbf{-2.06} & -0.01 & - & - & - & - \\
+ & 200/200 & - & - & - & - & - & - \\
+ & 300/100 & -2.72 & -0.02 & \textbf{+3.33} & -0.06 & - & - \\
+\midrule
+\multirow{3}{*}{\textbf{XceptionNet}} & 100/300 & \textbf{-3.74} & +0.03 & - & - & - & - \\
+ & 200/200 & - & - & - & - & - & - \\
+ & 300/100 & - & - & - & - & - & - \\
+\bottomrule
+\end{tabular}
+\end{table*}

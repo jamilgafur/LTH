@@ -280,6 +280,39 @@ def fig_reliability(df, ds, out):
     save(fig, out, name)
 
 
+def fig_calibration_diagram(d, ds, out):
+    name = f"fig_calibration_diagram_{ds}.pdf"
+    df = long_frames(d, "calibration")
+    if df is None:
+        warn(name, "no calibration_*.csv")
+        return
+    df = df[(df["dataset"] == ds) & ~df["quant"]]
+    fig, ax = plt.subplots(figsize=(3.5, 2.4))
+    ax.plot([0, 1], [0, 1], linestyle="--", color="#999999", linewidth=1, zorder=1)
+    plotted = False
+    for key, label in VARIANTS:
+        s = df[(df["model"] == key) & (df["n"] > 0)]
+        if s.empty:
+            continue
+        agg = s.groupby("bin_lo", observed=True).apply(
+            lambda x: pd.Series({
+                "conf": (x["conf"] * x["n"]).sum() / x["n"].sum(),
+                "acc": (x["acc"] * x["n"]).sum() / x["n"].sum()}))
+        ax.plot(agg["conf"], agg["acc"], marker=".", label=label, color=COLORS[label])
+        plotted = True
+    if not plotted:
+        plt.close(fig)
+        warn(name, "no per-bin calibration rows for this dataset")
+        return
+    ax.set_title(f"{DS_LABELS[ds]}: reliability diagram")
+    ax.set_xlabel("confidence")
+    ax.set_ylabel("accuracy")
+    ax.set_xlim(0, 1.02)
+    ax.set_ylim(0, 1.02)
+    ax.legend()
+    save(fig, out, name)
+
+
 def fig_ood(df, ds, out):
     name = f"fig_ood_{ds}.pdf"
     sub = df[df["dataset"] == ds]
@@ -522,6 +555,7 @@ def main():
         fig_cka(df, ds, out)
         fig_robustness_curves(args.csv_dir, ds, out)
         fig_reliability(df, ds, out)
+        fig_calibration_diagram(args.csv_dir, ds, out)
         fig_ood(df, ds, out)
         fig_corruption(args.csv_dir, ds, out)
         fig_ptq(df, ds, out)

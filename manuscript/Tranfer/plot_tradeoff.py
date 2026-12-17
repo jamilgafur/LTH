@@ -335,13 +335,13 @@ def generate_tables(df):
     hw_path = tables_dir() / "table_hardware_efficiency.tex"
     with open(hw_path, "w") as f: f.write("\n".join(latex_hw))
     
-    # 2. Transposed Quantization Table (ISOLATING INT8 PENALTY)
+    # 2. Transposed Quantization Table (ISOLATING FP16 PENALTY)
     latex_quant = [
         "\\begin{table*}[htbp]", "\\centering",
-        "\\caption{\\textbf{Robustness to Post-Training Quantization (INT8).} Comparison isolating the specific degradation introduced by applying INT8 Post-Training Quantization to the collapsed structures. The \\textbf{FP32 $\\Delta$} tracks the accuracy change of the collapsed model relative to the fully trained Control model. The \\textbf{INT8 $\\Delta$} tracks the additional penalty incurred solely by quantizing that FP32 collapsed model. Missing values (-) denote incomplete runs or empty architectural sets.}",
+        "\\caption{\\textbf{Robustness to Post-Training Quantization (FP16).} Comparison isolating the specific degradation introduced by applying FP16 Post-Training Quantization to the collapsed structures. The \\textbf{FP32 $\\Delta$} tracks the accuracy change of the collapsed model relative to the fully trained Control model. The \\textbf{FP16 $\\Delta$} tracks the additional penalty incurred solely by quantizing that FP32 collapsed model. Missing values (-) denote incomplete runs or empty architectural sets.}",
         "\\label{tab:quantization_results}", "\\begin{tabular}{@{}ll | cc | cc | cc@{}}",
         "\\toprule", "\\multirow{2}{*}{\\textbf{Architecture}} & \\multirow{2}{*}{\\textbf{Pre/Fine}} & \\multicolumn{2}{c|}{\\textbf{CIFAR-10}} & \\multicolumn{2}{c|}{\\textbf{CIFAR-100}} & \\multicolumn{2}{c}{\\textbf{Tiny ImageNet}} \\\\",
-        "\\cmidrule(l){3-4} \\cmidrule(l){5-6} \\cmidrule(l){7-8}", " & & \\textbf{\\makecell{FP32 $\\Delta$ \\\\ (vs Control)}} & \\textbf{\\makecell{INT8 $\\Delta$ \\\\ (vs FP32)}} & \\textbf{\\makecell{FP32 $\\Delta$ \\\\ (vs Control)}} & \\textbf{\\makecell{INT8 $\\Delta$ \\\\ (vs FP32)}} & \\textbf{\\makecell{FP32 $\\Delta$ \\\\ (vs Control)}} & \\textbf{\\makecell{INT8 $\\Delta$ \\\\ (vs FP32)}} \\\\", "\\midrule"
+        "\\cmidrule(l){3-4} \\cmidrule(l){5-6} \\cmidrule(l){7-8}", " & & \\textbf{\\makecell{FP32 $\\Delta$ \\\\ (vs Control)}} & \\textbf{\\makecell{FP16 $\\Delta$ \\\\ (vs FP32)}} & \\textbf{\\makecell{FP32 $\\Delta$ \\\\ (vs Control)}} & \\textbf{\\makecell{FP16 $\\Delta$ \\\\ (vs FP32)}} & \\textbf{\\makecell{FP32 $\\Delta$ \\\\ (vs Control)}} & \\textbf{\\makecell{FP16 $\\Delta$ \\\\ (vs FP32)}} \\\\", "\\midrule"
     ]
     
     for arch in architectures:
