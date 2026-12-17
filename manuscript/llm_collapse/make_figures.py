@@ -519,7 +519,7 @@ def fig6_extended(cells, out_dir):
                    for lbl, d, need, forbid in LADDER_3B],
              "3B cell (dose / recovery steps)"),
             (ax2, [(lbl, sel(f"qwen2.5-{lbl.lower()}" if lbl != "1.1B"
-                             else "tinyllama-1.1b", d, None))
+                             else "tinyllama-1.1b", d, [], []))
                    for lbl, d in USABLE_CELLS],
              "usable operating point")):
         for key, label, color, marker in XTRA_INST:
