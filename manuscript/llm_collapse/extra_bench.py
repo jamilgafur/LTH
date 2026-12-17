@@ -105,17 +105,25 @@ def main() -> None:
         lambda *a, **k: real_load("local:" + domain_file())
     for d in sys.argv[1:]:
         run_dir = Path(d)
+        # EXTRA_ONLY=boolq: repair mode -- re-run just these tasks on a fresh
+        # rebuild and merge them into the existing sidecar (e.g. for a task
+        # that OOM'd or 429'd on the first pass)
+        only = os.environ.get("EXTRA_ONLY", "")
+        tasks = only or EXTRA_TASKS
         if not (run_dir / "report.json").exists():
             print(f"[skip] {run_dir}: no report.json (incomplete run)")
             continue
-        if (run_dir / "extra_bench.json").exists():
+        if (run_dir / "extra_bench.json").exists() and not only:
             print(f"[done] {run_dir}: extra_bench.json already present")
             continue
+        if only and not (run_dir / "extra_bench.json").exists():
+            raise SystemExit(f"{run_dir}: EXTRA_ONLY repair needs an existing "
+                             f"extra_bench.json to merge into")
         stored = json.loads((run_dir / "config.json").read_text())
         stored.setdefault("fit_steps", 0)  # legacy pre-fit configs, as rerun_bench
         stored.setdefault("tail_frac", 0.0)
         cfg = RunConfig(**{**stored,
-                           "bench_tasks": EXTRA_TASKS,
+                           "bench_tasks": tasks,
                            "bench_limit": None,
                            "out_dir": SCRATCH,
                            "skip_existing": True})
@@ -126,19 +134,25 @@ def main() -> None:
 
         metrics = run_experiment.run(cfg)
 
-        out = {
-            "run": run_dir.name,
-            "tasks": EXTRA_TASKS.split(","),
-            "domain_ppl": {
-                "source": f"{DOMAIN_DATASET[1]} test (256x512 windows)",
-                "baseline": (metrics.get("baseline") or {}).get("perplexity"),
-                "collapsed": (metrics.get("collapsed") or {}).get("perplexity"),
-            },
-            "zero_shot": metrics.get("zero_shot") or {},
-        }
+        if only:  # repair: merge just the re-run tasks into the sidecar
+            out = json.loads((run_dir / "extra_bench.json").read_text())
+            for state, block in (metrics.get("zero_shot") or {}).items():
+                out.setdefault("zero_shot", {}).setdefault(state, {}).update(block)
+            print(f"[done] {run_dir.name} -> extra_bench.json (merged {only})")
+        else:
+            out = {
+                "run": run_dir.name,
+                "tasks": EXTRA_TASKS.split(","),
+                "domain_ppl": {
+                    "source": f"{DOMAIN_DATASET[1]} test (256x512 windows)",
+                    "baseline": (metrics.get("baseline") or {}).get("perplexity"),
+                    "collapsed": (metrics.get("collapsed") or {}).get("perplexity"),
+                },
+                "zero_shot": metrics.get("zero_shot") or {},
+            }
+            print(f"[done] {run_dir.name} -> extra_bench.json")
         (run_dir / "extra_bench.json").write_text(json.dumps(out, indent=2))
         shutil.rmtree(Path(SCRATCH) / run_dir.name, ignore_errors=True)
-        print(f"[done] {run_dir.name} -> extra_bench.json")
 
 
 if __name__ == "__main__":

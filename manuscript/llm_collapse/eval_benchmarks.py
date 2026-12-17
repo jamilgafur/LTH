@@ -151,7 +151,10 @@ def zero_shot(model, tokenizer, tasks: Sequence[str] = DEFAULT_TASKS,
     try:
         # batch_size="auto": lm-eval scores batch 1 by default (60k forwards
         # for the 5-task suite); auto finds the largest batch that fits
-        lm = HFLM(pretrained=model, tokenizer=tokenizer, batch_size="auto")
+        # max_batch_size: the auto-detected 64 OOMs on long-context tasks
+        # (boolq) at 7B+ while the distillation teacher is still resident
+        lm = HFLM(pretrained=model, tokenizer=tokenizer, batch_size="auto",
+                  max_batch_size=16)
     except Exception as exc:  # never kill a run over an eval
         return {"skipped": f"{type(exc).__name__}: {exc}"}
     out = {}
