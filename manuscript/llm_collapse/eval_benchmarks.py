@@ -23,6 +23,10 @@ DEFAULT_TASKS = ["hellaswag", "arc_easy", "arc_challenge", "piqa", "winogrande"]
 # scored-by-generation stems (gsm8k, MATH, asdiv, drop, ...) -- see _task_limit
 GEN_TASK_STEMS = ("gsm", "hendrycks_math", "minerva_math", "asdiv", "drop")
 GEN_LIMIT = 256
+# per-task doc caps on top of the caller's limit: BLiMP is 67 subtasks x 1k
+# docs each, far more than its aggregate delta needs (250/subtask still pools
+# ~17k judgments)
+TASK_LIMITS = {"blimp": 250}
 
 
 def _chunk_text(text: str, chunk_chars: int) -> List[str]:
@@ -119,9 +123,12 @@ def _metric(metrics: dict, name: str):
 def _task_limit(task: str, limit: Optional[int]) -> Optional[int]:
     """Generation tasks score by decoding; the full math suites would mean
     hours of generation (MATH alone is 5k problems), so those get a doc cap."""
-    if not task.startswith(GEN_TASK_STEMS):
-        return limit
-    return min(limit, GEN_LIMIT) if limit else GEN_LIMIT
+    if task.startswith(GEN_TASK_STEMS):
+        return min(limit, GEN_LIMIT) if limit else GEN_LIMIT
+    cap = TASK_LIMITS.get(task)
+    if cap is not None:
+        return min(limit, cap) if limit else cap
+    return limit
 
 
 def zero_shot(model, tokenizer, tasks: Sequence[str] = DEFAULT_TASKS,
