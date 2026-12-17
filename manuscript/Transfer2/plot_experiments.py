@@ -11,6 +11,25 @@ import figure_style
 # Canonical architectures expected in the benchmark suite
 CANONICAL_MODELS = ['ConvNeXt', 'InceptionNet', 'MobileNet', 'RegNetX_400MF', 'VGG16', 'XceptionNet']
 
+# One model -> one color in every figure; one arm -> one semantic color in every figure.
+MODEL_COLORS = dict(zip(CANONICAL_MODELS, sns.color_palette('tab10', len(CANONICAL_MODELS))))
+C_IMP_BEST, C_IMP, C_COLLAPSE = '#e8a33d', '#2f9e44', '#9aa0a6'
+_ARM_EXACT = {
+    'flops_reduction_imp_hw_pct': '#8bc34a',    # IMP variants: light/dark green
+    'flops_reduction_imp_theo_pct': '#2f9e44',
+}
+
+def arm_color(col):
+    """Semantic arm color so e.g. Collapsed looks identical in every figure."""
+    if col in _ARM_EXACT:
+        return _ARM_EXACT[col]
+    c = str(col).lower()
+    if 'collapse' in c:
+        return C_COLLAPSE
+    if 'imp' in c or 'unstructured' in c:
+        return C_IMP_BEST if 'best' in c else C_IMP
+    return '#999999'
+
 def load_and_compute_deltas():
     """Reads CSVs, skips empty files, and computes hardware-normalized deltas."""
     csv_files = glob.glob("cka_results_*.csv")
@@ -69,12 +88,22 @@ def load_and_compute_deltas():
 
     # Median over rerun reps: per-GPU median drops single polluted power samples, then median across GPUs
     g6 = ['dataset', 'quant', 'pre_epochs', 'post_epochs', 'model', 'gpu_name']
+    # per-rep derived values first, so bars can carry std-over-reps error bars
+    raw = _add_derived(df.copy())
     df = (df.groupby(g6, as_index=False).median(numeric_only=True)
             .groupby(g6[:-1], as_index=False).median(numeric_only=True))
 
     df['pre_epochs'] = df['pre_epochs'].astype(int)
     df['post_epochs'] = df['post_epochs'].astype(int)
-    
+    df = _add_derived(df)
+
+    err = raw.groupby(g6[:-1], as_index=False).std(numeric_only=True)
+    err = err.rename(columns={c: c + '_err' for c in err.columns if c not in g6[:-1]})
+    df = df.merge(err, on=g6[:-1], how='left')
+    return _finish(df)
+
+def _add_derived(df):
+    """Per-row derived metrics (computed pre-aggregation for std error bars too)."""
     # 1. Accuracy Deltas (percentage points; using TEST accuracy everywhere)
     df['delta_acc_imp'] = (df['acc_test_unstructured'] - df['acc_test_original_after']) * 100.0
     df['delta_acc_collapse'] = (df['acc_test_collapsed'] - df['acc_test_original_after']) * 100.0
@@ -135,6 +164,9 @@ def load_and_compute_deltas():
         df[f'peakmem_ratio_{m}'] = df[f'peak_mem_mb_{m}'] / df['peak_mem_mb_original'].replace(0, np.nan)
         df[f'featmap_ratio_{m}'] = df[f'feature_maps_mb_{m}'] / df['feature_maps_mb_original'].replace(0, np.nan)
 
+    return df
+
+def _finish(df):
     # IMP ticket bookkeeping from the sweep CSVs: plot_13 shows the chosen ticket
     # (and the best-accuracy level) even before that config's measurement rows land.
     sw = _imp_sweep_sparsity()
@@ -207,16 +239,18 @@ def draw_uni_bars(ax, df_fp32, df_quant, all_models, columns, labels, panel_titl
     x = np.arange(n)
     span = 0.84
     bw = span / (2 * m)
-    colors = sns.color_palette('Set2', m)
+    colors = [arm_color(c) for c in columns]
 
     for i, col in enumerate(columns):
         for u, d in enumerate([rf, rq]):
             pos = x + (2 * i + u - (2 * m - 1) / 2) * bw
+            yerr = np.nan_to_num(d[col + '_err'].values, nan=0.0) if col + '_err' in d.columns else None
+            kw = dict(yerr=yerr, capsize=1.5, error_kw=dict(lw=0.7, ecolor='#333333', zorder=3)) if yerr is not None else {}
             if u == 0:
-                ax.bar(pos, d[col].values, width=bw, color=colors[i], edgecolor='black', linewidth=0.6)
+                ax.bar(pos, d[col].values, width=bw, color=colors[i], edgecolor='black', linewidth=0.6, **kw)
             else:
                 ax.bar(pos, d[col].values, width=bw, color=colors[i], alpha=0.55,
-                       hatch='///', edgecolor='#444444', linewidth=0.4)
+                       hatch='///', edgecolor='#444444', linewidth=0.4, **kw)
 
     # Only draw a red MISSING span when BOTH fp32 and fp16 are missing for a model (e.g., MobileNet).
     # If a model has fp32 data but lacks fp16 (e.g., VGG16 before --quant rerun), do not put a red bar through it.
@@ -236,7 +270,7 @@ def draw_uni_bars(ax, df_fp32, df_quant, all_models, columns, labels, panel_titl
                     ha='center', va='center', rotation=90, zorder=3)
 
     ax.set_xticks(x)
-    ax.set_xticklabels(all_models, rotation=45, ha='right')
+    ax.set_xticklabels(all_models, rotation=0, fontsize=figure_style.bar_label_size())
     plt.draw()
     for tick, model in zip(ax.get_xticklabels(), all_models):
         if model in miss_both:
@@ -248,8 +282,11 @@ def draw_uni_bars(ax, df_fp32, df_quant, all_models, columns, labels, panel_titl
     pad_shared_ylim(ax)
 
     if df_annotations is not None:
-        # Annotate fp32 bars only: fp16 values are near-duplicates and adjacent labels collide
-        fp32_rects = [rect for i, container in enumerate(ax.containers) if i % 2 == 0
+        # Annotate fp32 bars only: fp16 values are near-duplicates and adjacent labels collide.
+        # Filter to BarContainers: yerr adds ErrorbarContainers to ax.containers too.
+        from matplotlib.container import BarContainer
+        bar_containers = [c for c in ax.containers if isinstance(c, BarContainer)]
+        fp32_rects = [rect for i, container in enumerate(bar_containers) if i % 2 == 0
                       for rect in container]
         anno_vals = pd.concat([rf[a] for a in df_annotations], axis=1).values.flatten('F')
         for p, val in zip(fp32_rects, anno_vals):
@@ -282,12 +319,22 @@ def draw_bar_panel(ax, df, all_models, columns, labels, panel_title, zero_line=F
 
     df_plot = df_reindexed[columns]
     df_plot.columns = labels
-    df_plot.plot(kind='bar', ax=ax, width=0.7, colormap='Set2', legend=legend)
+    df_plot.plot(kind='bar', ax=ax, width=0.7, color=[arm_color(c) for c in columns], legend=legend)
+
+    # std-over-reps error bars (pandas' bar plot can't draw them)
+    m = len(columns)
+    for i, col in enumerate(columns):
+        if col + '_err' not in df_reindexed.columns:
+            continue
+        xs = np.arange(len(df_reindexed)) + (i - (m - 1) / 2) * (0.7 / m)
+        ye = np.nan_to_num(df_reindexed[col + '_err'].values.astype(float), nan=0.0)
+        ax.errorbar(xs, df_reindexed[col].values.astype(float), yerr=ye, fmt='none',
+                    ecolor='#333333', capsize=2, lw=0.8, zorder=3)
 
     if zero_line:
         ax.axhline(0, color='black', linewidth=1.2, linestyle='--')
 
-    ax.set_xticklabels(ax.get_xticklabels(), rotation=45, ha='right')
+    ax.set_xticklabels(ax.get_xticklabels(), rotation=0, fontsize=figure_style.bar_label_size())
     ax.set_title(panel_title)
     ax.set_xlabel('Model')
     highlight_missing_models(ax, all_models, missing_models)
@@ -295,7 +342,9 @@ def draw_bar_panel(ax, df, all_models, columns, labels, panel_title, zero_line=F
 
 def annotate_bars(ax, df_anno, anno_fmt):
     """Writes raw values on bars; container order must match df column order."""
-    rects = [rect for container in ax.containers for rect in container]
+    from matplotlib.container import BarContainer
+    rects = [rect for container in ax.containers if isinstance(container, BarContainer)
+             for rect in container]
     anno_vals = df_anno.values.flatten('F')
     for p, val in zip(rects, anno_vals):
         height = p.get_height()
@@ -326,7 +375,7 @@ def draw_xy_panel(ax, df_fp32, df_quant, methods, panel_title, xlabel, ylabel, l
                   x100=False, diagonal=False, hzero=False, vzero=False):
     """One scatter panel: color = method; filled = fp32, open = fp16."""
     from matplotlib.lines import Line2D
-    colors = sns.color_palette('Set2', max(len(methods), 3))
+    colors = [arm_color(l) for l, _, _ in methods]
 
     for d, filled in [(df_fp32, True), (df_quant, False)]:
         for (label, xcol, ycol), color in zip(methods, colors):
@@ -390,9 +439,10 @@ def plot_budget_transfer(df, all_models, dataset, filename):
     xlabels = [f"pre{p}/post{q}" for p, q in configs]
 
     fig, ax = plt.subplots(figsize=figure_style.ieee_size(1, 3.2, draft_w_per_panel=10, draft_h=7))
-    colors = sns.color_palette('tab10', len(all_models))
+    colors = MODEL_COLORS
     handles = []
-    for model, color in zip(all_models, colors):
+    for model in all_models:
+        color = colors[model]
         plotted = False
         for dd, ls in [(d[~d['quant']], '-'), (d[d['quant']], '--')]:
             sub = dd[dd['model'] == model].set_index(['pre_epochs', 'post_epochs']).reindex(configs)
@@ -461,24 +511,22 @@ def draw_pruning_panel(ax, df_fp32, all_models, title, legend):
     if legend:
         ax.legend(title='Modification Type', bbox_to_anchor=(1.02, 1), loc='upper left')
 
-# Row order of the stacked per-dataset figures: one band per pre/post budget.
-# pre200/post200 renders as a stub band until that config is measured.
-CONFIG_ROWS = [(100, 300), (300, 100), (200, 200)]
+# Config columns of the per-dataset figures: one compact panel per pre/post budget.
+CONFIG_ROWS = [(100, 300), (300, 100)]
 
 def stacked(dataset, config_data, n_panels, draw_row, filename, title=None):
-    """One figure per (dataset, plot type): one band of n_panels axes per config row.
+    """One figure per (dataset, plot type): configs as COLUMNS (small multiples),
+    n_panels panel rows, shared y per panel row and one y-axis label per row.
 
     draw_row(axes_band, df_fp32, df_quant, pre, post, legend) draws one config's panels.
     """
     rows = CONFIG_ROWS + sorted(set(config_data) - set(CONFIG_ROWS))
-    n_total = len(rows) * n_panels
-    fig, axes = plt.subplots(n_total, 1,
-                             figsize=figure_style.ieee_size(1, 2.8 * n_total,
-                                                            draft_w_per_panel=16, draft_h=6 * n_total + 1),
-                             squeeze=False)
-    axes = [ax for (ax,) in axes]
-    for r, (pre, post) in enumerate(rows):
-        band = axes[r * n_panels:(r + 1) * n_panels]
+    fig, axes = plt.subplots(n_panels, len(rows),
+                             figsize=figure_style.ieee_size(len(rows), 2.9 * n_panels,
+                                                            draft_w_per_panel=7.8, draft_h=5.4 * n_panels),
+                             squeeze=False, sharey='row')
+    for c, (pre, post) in enumerate(rows):
+        band = [axes[r][c] for r in range(n_panels)]
         data = config_data.get((pre, post))
         if data is None:
             for ax in band:
@@ -486,8 +534,12 @@ def stacked(dataset, config_data, n_panels, draw_row, filename, title=None):
                         ha='center', va='center', transform=ax.transAxes)
                 ax.set_xticks([])
                 ax.set_yticks([])
-            continue
-        draw_row(band, data[0], data[1], pre, post, r == 0)
+        else:
+            draw_row(band, data[0], data[1], pre, post, c == 0)
+        if c > 0:  # one y-axis label per panel row (draw_row sets it on every column)
+            for ax in band:
+                ax.tick_params(labelleft=False)
+                ax.set_ylabel('')
     if title:
         figure_style.add_suptitle(fig, title, y=1.0)
     plt.tight_layout()
