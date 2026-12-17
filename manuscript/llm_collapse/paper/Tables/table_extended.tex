@@ -1,0 +1,26 @@
+\begin{table*}[t]
+    \centering
+    \caption{Likelihood-scored instruments for base models (the extended-benchmark pass): every cell gives control $\to$ collapsed accuracy, and the last column held-out perplexity on a WikiText-103 sample. \textit{MathQA} covers quantitative reasoning (AQuA-RAT is unavailable in our harness and MathQA covers the same problem family), \textit{LogIQA} logical reasoning, \textit{BoolQ} reading comprehension, \textit{TruthfulQA} MC1 factuality, and the \textit{BLiMP} suite (67 grammaticality subtasks, 250 items each) syntax. Scoring is by continuation likelihood, so no answer extraction is involved and, unlike GSM8K and MATH, every instrument scores base models directly. Chance level is $0.20$ for MathQA and $0.25$ for LogIQA and TruthfulQA MC1; rows whose control sits at chance are floor-limited and are read as such in the text. Multi-seed rows aggregate as min--max; cells marked $--$ have no completed pass yet.}
+    \label{tab:extended}
+    \footnotesize
+    \resizebox{\columnwidth}{!}{%
+    \begin{tabular}{llrrrrrr}
+        \toprule
+        \textbf{Model} & \textbf{Cell} & \textbf{MathQA} & \textbf{LogIQA} & \textbf{BoolQ} & \textbf{TQA-MC1} & \textbf{BLiMP} & \textbf{ppl (WT-103)} \\
+        \midrule
+        TinyLlama-1.1B & $10.0\%$ (usable) & $0.24 \to 0.23$ & $0.27 \to 0.26$ & $0.61 \to 0.49$ & $0.23 \to 0.25$ & $0.82 \to 0.80$ & $10.80 \to 12.84$ \\
+        \midrule
+        Qwen2.5-3B & $6.6\%$ (usable) & $0.37 \to 0.31$ & $0.33 \to 0.30$ & $0.77 \to 0.70$ & $0.32 \to 0.31$ & $0.73 \to 0.71$ & $10.67 \to 11.58$ \\
+         & $19.9\%$, 500-step & $-- \to --$ & $-- \to --$ & $-- \to --$ & $-- \to --$ & $-- \to --$ & $-- \to --$ \\
+         & $19.9\%$, 500-step $+$ on-policy \ac{KL} & $0.37 \to 0.25$ & $0.33 \to 0.26$ & $0.77 \to 0.62$ & $0.32 \to 0.23$ & $0.73 \to 0.73$ & $10.67 \to 15.46$ \\
+         & $19.9\%$, 1000-step $+$ on-policy \ac{KL} & $0.37 \to 0.25$ & $0.33 \to 0.28$ & $0.77 \to 0.59$ & $0.32 \to 0.23$ & $0.73 \to 0.73$ & $10.67 \to 15.03$ \\
+         & $19.9\%$, 2000-step $+$ on-policy \ac{KL} & $0.37 \to 0.26$ & $0.33 \to 0.28$ & $0.77 \to 0.58$ & $0.32 \to 0.24$ & $0.73 \to 0.73$ & $10.67 \to 14.65$ \\
+        \midrule
+        Qwen2.5-7B & $8.1\%$ (usable) & $0.44 \to 0.40$ & $0.36 \to 0.29$ & $0.85 \to 0.75$ & $0.39 \to 0.30$ & $0.83 \to 0.83$ & $8.97 \to 9.87$ \\
+         & $16.3\%$, 2000-step recovery & $-- \to --$ & $-- \to --$ & $-- \to --$ & $-- \to --$ & $-- \to --$ & $-- \to --$ \\
+        \midrule
+        Qwen2.5-14B & $4.6\%$ (usable) & $-- \to --$ & $-- \to --$ & $-- \to --$ & $-- \to --$ & $-- \to --$ & $-- \to --$ \\
+         & $13.9\%$ & $-- \to --$ & $-- \to --$ & $-- \to --$ & $-- \to --$ & $-- \to --$ & $-- \to --$ \\
+        \bottomrule
+    \end{tabular}}
+\end{table*}
