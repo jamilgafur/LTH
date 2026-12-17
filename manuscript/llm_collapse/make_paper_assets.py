@@ -15,6 +15,7 @@ Usage (tabulation only -- run as a job like collect_results):
     --cpus-per-task=8 --mem=32G --time=00:30:00 \
     --wrap="OPENBLAS_NUM_THREADS=1 ../../.env/bin/python -u make_paper_assets.py"
 """
+import json
 import re
 import shutil
 import statistics
