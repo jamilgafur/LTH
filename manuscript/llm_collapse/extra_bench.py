@@ -9,6 +9,10 @@
 #   * BoolQ, LogiQA     reading comprehension + logical reasoning
 #   * WikiText-103 ppl  domain robustness of the perplexity result
 #
+# MathQA and LogiQA run from the extra_tasks/ parquet overlays: the pinned
+# datasets (>=3) refuses the original loading scripts, and AQUA-RAT is not
+# in lm-eval 0.4.9 (MathQA covers the same quantitative-reasoning axis).
+#
 # Each run's collapsed model is rebuilt exactly the way rerun_bench.py
 # rebuilds it (same seed -> same spans/fit/recovery), scored on the new tasks
 # only, and written to runs/<name>/extra_bench.json. The committed
@@ -16,6 +20,7 @@
 #
 # Usage: python extra_bench.py runs/<run_dir> [...]
 import json
+import os
 import shutil
 import sys
 from pathlib import Path
@@ -23,9 +28,44 @@ from pathlib import Path
 import run_experiment
 from config import RunConfig
 
-EXTRA_TASKS = "mathqa,logiqa,boolq,truthfulqa_mc1,truthfulqa_mc2,blimp"
+EXTRA_TASKS = ("mathqa_local,logiqa_local,boolq,truthfulqa_mc1,"
+               "truthfulqa_mc2,blimp")
 SCRATCH = "scratch_extra"
 DOMAIN_DATASET = ("wikitext", "wikitext-103-raw-v1")
+# overlay task -> (hub dataset repo, config prefix of its test parquet at the
+# Hub's auto-converted refs/convert/parquet branch)
+LOCAL_TASKS = {
+    "mathqa_local": ("math_qa", "default"),
+    "logiqa_local": ("EleutherAI/logiqa", "logiqa"),
+}
+
+
+def ensure_local_tasks() -> None:
+    """Fetch each overlay task's test split as local parquet so the
+    extra_tasks/ yamls load under datasets>=3 (which refuses the original
+    loading scripts)."""
+    from huggingface_hub import HfApi, hf_hub_download
+    api = HfApi()
+    for task, (repo, config) in LOCAL_TASKS.items():
+        dest = Path("extra_tasks") / task / "data" / "test.parquet"
+        if dest.exists():
+            continue
+        files = api.list_repo_files(repo, repo_type="dataset",
+                                    revision="refs/convert/parquet")
+        hits = sorted(f for f in files
+                      if f.startswith(f"{config}/test") and f.endswith(".parquet"))
+        if not hits:  # some repos keep split files at the root
+            hits = sorted(f for f in files
+                          if f.startswith("test") and f.endswith(".parquet"))
+        if not hits:
+            raise SystemExit(f"{repo}: no test parquet at refs/convert/parquet")
+        if len(hits) > 1:
+            raise SystemExit(f"{repo}: {len(hits)} test shards, expected one -- "
+                             f"teach the yaml about shards first")
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(hf_hub_download(repo, hits[0], repo_type="dataset",
+                                    revision="refs/convert/parquet"), dest)
+        print(f"[tasks] {task}: {hits[0]} -> {dest}")
 
 
 def domain_file() -> str:
@@ -48,6 +88,21 @@ def domain_file() -> str:
 
 
 def main() -> None:
+    os.chdir(Path(__file__).resolve().parent)  # overlay data paths are relative
+    ensure_local_tasks()
+    # run() resolves both its tasks and its held-out windows through these
+    # module globals: the wrapper injects the extra_tasks/ overlay, and the
+    # rebuild scores held-out ppl on the SECOND corpus so the scratch
+    # report's ppl fields are the domain ppl (WikiText-2 ppl is already in
+    # the committed report.json). Baseline and collapsed are both covered:
+    # run() evaluates each model state on these same windows.
+    real_zs = run_experiment.zero_shot
+    real_load = run_experiment.load_heldout_texts
+    run_experiment.zero_shot = \
+        lambda m, t, tasks, limit=None: real_zs(m, t, tasks, limit,
+                                                include_path="extra_tasks")
+    run_experiment.load_heldout_texts = \
+        lambda *a, **k: real_load("local:" + domain_file())
     for d in sys.argv[1:]:
         run_dir = Path(d)
         if not (run_dir / "report.json").exists():
@@ -69,17 +124,7 @@ def main() -> None:
                              f"name (would rebuild {cfg.name()}) -- fix "
                              f"config.json first")
 
-        # The rebuild scores held-out ppl on the SECOND corpus, so the scratch
-        # report's ppl fields are the domain ppl; WikiText-2 ppl is already in
-        # the committed report.json. Baseline and collapsed are both covered:
-        # run() evaluates each model state on these same windows.
-        real_load = run_experiment.load_heldout_texts
-        run_experiment.load_heldout_texts = \
-            lambda *a, **k: real_load("local:" + domain_file())
-        try:
-            metrics = run_experiment.run(cfg)
-        finally:
-            run_experiment.load_heldout_texts = real_load
+        metrics = run_experiment.run(cfg)
 
         out = {
             "run": run_dir.name,

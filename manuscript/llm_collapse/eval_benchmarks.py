@@ -132,14 +132,20 @@ def _task_limit(task: str, limit: Optional[int]) -> Optional[int]:
 
 
 def zero_shot(model, tokenizer, tasks: Sequence[str] = DEFAULT_TASKS,
-              limit: Optional[int] = None) -> Dict:
+              limit: Optional[int] = None,
+              include_path: Optional[str] = None) -> Dict:
     """Zero-shot accuracy via lm-evaluation-harness; {"skipped": reason} when
     the package is not installed. Tasks are scored one at a time so a single
     bad task name only drops that task, and group tasks (e.g. hendrycks_math)
-    additionally store their aggregate under the group name."""
+    additionally store their aggregate under the group name. `include_path`,
+    if given, registers a local task overlay (e.g. extra_tasks/) first."""
     try:
         import lm_eval
         from lm_eval.models.huggingface import HFLM
+        task_manager = None
+        if include_path:
+            from lm_eval.tasks import TaskManager
+            task_manager = TaskManager(include_path=include_path)
     except ImportError as exc:
         return {"skipped": f"lm-eval-harness not installed ({exc})"}
     try:
@@ -153,7 +159,8 @@ def zero_shot(model, tokenizer, tasks: Sequence[str] = DEFAULT_TASKS,
         try:
             res = lm_eval.simple_evaluate(model=lm, tasks=[task],
                                           limit=_task_limit(task, limit),
-                                          num_fewshot=0)
+                                          num_fewshot=0,
+                                          task_manager=task_manager)
         except Exception as exc:  # task download failures etc.
             out[task] = {"skipped": f"{type(exc).__name__}: {exc}"}
             continue

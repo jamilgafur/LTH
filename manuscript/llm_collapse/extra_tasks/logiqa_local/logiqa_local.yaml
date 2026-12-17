@@ -1,0 +1,23 @@
+task: logiqa_local
+# Parquet overlay of lm-eval's builtin `logiqa` task (EleutherAI/logiqa):
+# the pinned datasets (>=3) refuses the original loading script, so this
+# loads the Hub's auto-converted parquet (refs/convert/parquet) instead.
+# The data file is fetched by extra_bench.py into data/test.parquet.
+dataset_path: parquet
+dataset_kwargs:
+  data_files:
+    test: extra_tasks/logiqa_local/data/test.parquet
+test_split: test
+output_type: multiple_choice
+doc_to_choice: "{{options}}"
+doc_to_text: !function utils_logiqa.doc_to_text
+doc_to_target: !function utils_logiqa.doc_to_target
+metric_list:
+  - metric: acc
+    aggregation: mean
+    higher_is_better: true
+  - metric: acc_norm
+    aggregation: mean
+    higher_is_better: true
+metadata:
+  version: 1.0
