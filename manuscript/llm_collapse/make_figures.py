@@ -472,6 +472,87 @@ def fig5_efficiency(recs, out_dir):
 
 # ------------------------------------------------------------------- tables
 
+XTRA_INST = [  # (cells.tsv column, label, color, marker) -- fig6 series
+    ("d_mmlu", "MMLU", "#555555", "x"),
+    ("d_mathqa", "MathQA", "#1f77b4", "o"),
+    ("d_boolq", "BoolQ", "#ff7f0e", "s"),
+    ("d_tqa", "TruthfulQA MC1", "#2ca02c", "^"),
+    ("d_logiqa", "LogiQA", "#9467bd", "v"),
+    ("d_blimp", "BLiMP", "#8c564b", "D"),
+]
+LADDER_3B = [  # (label, dose, required name substrings, forbidden)
+    ("6.6%", 0.066, ["_ft500_"], ["kdo"]),
+    ("19.9% / 500", 0.199, ["_ft500_"], ["kdo"]),
+    ("19.9% / 500+KL", 0.199, ["_ft500_", "kdo0.5_np8"], []),
+    ("19.9% / 1000+KL", 0.199, ["_ft1000_", "kdo0.5_np8"], []),
+    ("19.9% / 2000+KL", 0.199, ["_ft2000_", "kdo0.5_np8"], []),
+]
+USABLE_CELLS = [("1.1B", 0.100), ("3B", 0.066), ("7B", 0.081), ("14B", 0.046)]
+
+
+def fig6_extended(cells, out_dir):
+    """Delta accuracy (points) on the likelihood-scored instruments from the
+    extra_bench sidecars: the 3B recovery ladder (left) and the usable
+    operating point per scale (right). MMLU is the reference surface of fig2.
+    Rows without a sidecar carry empty d_* cells and are skipped."""
+    def sel(model, dose, need, forbid):
+        out = []
+        for r in cells:
+            if r.get("model") != model or not r.get("d_mathqa"):
+                continue
+            try:
+                if abs(float(r["dose"]) - dose) > 0.006:
+                    continue
+            except (KeyError, ValueError):
+                continue
+            if not all(s in r["run"] for s in need):
+                continue
+            if any(s in r["run"] for s in forbid):
+                continue
+            out.append(r)
+        return out
+
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(7.1, 3.1))
+    ok = False
+    for ax, points, xlabel in (
+            (ax1, [(lbl, sel("qwen2.5-3b", d, need, forbid))
+                   for lbl, d, need, forbid in LADDER_3B],
+             "3B cell (dose / recovery steps)"),
+            (ax2, [(lbl, sel(f"qwen2.5-{lbl.lower()}" if lbl != "1.1B"
+                             else "tinyllama-1.1b", d, None))
+                   for lbl, d in USABLE_CELLS],
+             "usable operating point")):
+        for key, label, color, marker in XTRA_INST:
+            xs, ys, es = [], [], []
+            for i, (lbl, g) in enumerate(points):
+                vals = [float(r[key]) for r in g if r.get(key)]
+                if not vals:
+                    continue
+                m, s = mean_std(vals)
+                xs.append(i)
+                ys.append(m)
+                es.append(s or 0.0)
+                ok = True
+            if xs:
+                ax.errorbar(xs, ys, yerr=es, fmt=marker, color=color, ms=6,
+                            capsize=3, lw=1.2, label=label)
+        ax.axhline(0, color="0.5", lw=0.8)
+        ax.set_xticks(range(len(points)))
+        ax.set_xticklabels([lbl for lbl, _ in points], fontsize=8)
+        ax.set_xlabel(xlabel, fontsize=9)
+        ax.set_ylabel("$\\Delta$ accuracy (points)", fontsize=10)
+        ax.grid(alpha=0.25, axis="y")
+    if not ok:
+        print("[make_figures] fig6_extended: no data")
+        plt.close(fig)
+        return
+    handles, labels_ = ax1.get_legend_handles_labels()
+    fig.legend(handles, labels_, loc="upper center", ncol=6, fontsize=8,
+               frameon=False, bbox_to_anchor=(0.5, 1.0))
+    fig.tight_layout(rect=(0, 0, 1, 0.88))
+    save(fig, "fig6_extended_instruments", out_dir)
+
+
 def _tex_escape(text: str) -> str:
     for ch, rep in (("\\", r"\textbackslash{}"), ("&", r"\&"), ("%", r"\%"),
                     ("_", r"\_"), ("#", r"\#"), ("±", r"$\pm$")):

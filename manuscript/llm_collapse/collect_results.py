@@ -12,6 +12,10 @@ from rep3_audit import _references, quality_summarize, summarize
 
 ZS = ["hellaswag", "arc_easy", "arc_challenge", "piqa", "winogrande"]
 EXTRA = ["gsm8k", "hendrycks_math", "openbookqa", "lambada_openai", "asdiv"]
+# extra_bench.json sidecars: likelihood-scored instruments that work on base
+# models (see extra_bench.py); mathqa_local/logiqa_local are the parquet
+# overlays, blimp is the 67-subtask group aggregate
+XTRA = ["mathqa_local", "logiqa_local", "boolq", "truthfulqa_mc1", "blimp"]
 
 
 def acc(z, task):
@@ -26,7 +30,8 @@ def main(runs_dir="runs", out="paper_assets/tables"):
     ref_cache = {}
     cells = ["run\tmodel\tdose\tppl_b\tppl_c\td_ppl\tmmlu_b\tmmlu_c\td_mmlu"
              "\tzs_b\tzs_c\td_zs\td_hs\td_arce\td_arcc\td_piqa\td_wino"
-             "\td_gsm8k\td_math\td_obqa\td_lambada\td_asdiv"]
+             "\td_gsm8k\td_math\td_obqa\td_lambada\td_asdiv"
+             "\td_mathqa\td_logiqa\td_boolq\td_tqa\td_blimp\td_dppl"]
     audit = ["run\tdecode\trep3_b\trep3_c\tloops_b\tloops_c\trep3_s\tloops_s"
              "\tdist2_s\tsdup_b\tsdup_c\tspam_b\tspam_c\tlang_b\tlang_c"
              "\trouge_b\trouge_c\tontopic_b\tontopic_c"]
@@ -58,13 +63,23 @@ def main(runs_dir="runs", out="paper_assets/tables"):
         fd = lambda c_, b_: "" if c_ is None or b_ is None else f"{c_ - b_:+.1f}"
         pb = rep.get("baseline", {}).get("perplexity", {}).get("ppl", float("nan"))
         pc = rep.get("collapsed", {}).get("perplexity", {}).get("ppl", float("nan"))
+        # extended-benchmark sidecar (extra_bench.py); missing -> empty cells
+        xside = report.parent / "extra_bench.json"
+        xb = json.loads(xside.read_text()) if xside.exists() else {}
+        xz = xb.get("zero_shot") or {}
+        x_b, x_c = xz.get("baseline") or {}, xz.get("collapsed") or {}
+        dpl = xb.get("domain_ppl") or {}
+        dpl_b = (dpl.get("baseline") or {}).get("ppl")
+        dpl_c = (dpl.get("collapsed") or {}).get("ppl")
         cells.append("\t".join(str(x) for x in [
             name, cfg.get("model", "?"), f"{rep.get('param_reduction', 0):.3f}",
             f"{pb:.3f}", f"{pc:.3f}", f"{rep.get('delta_ppl', 0):.3f}",
             f1(mm(b)), f1(mm(c)), fd(mm(c), mm(b)),
             f1(zmean(b)), f1(zmean(c)), fd(zmean(c), zmean(b)),
             *(fd(acc(c, t), acc(b, t)) for t in ZS),
-            *(fd(acc(c, t), acc(b, t)) for t in EXTRA)]))
+            *(fd(acc(c, t), acc(b, t)) for t in EXTRA),
+            *(fd(acc(x_c, t), acc(x_b, t)) for t in XTRA),
+            "" if dpl_b is None or dpl_c is None else f"{dpl_c - dpl_b:+.2f}"]))
         if re.search(r"_np\d+_gen\d+", name):
             refs = _references(cfg, ref_cache)
             for decode, key in (("greedy", "samples"), ("sampled", "samples_sampled")):

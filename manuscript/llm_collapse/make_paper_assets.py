@@ -399,6 +399,57 @@ def table_usable(cells, cmap, amap):
          "\\midrule"], rows, tabcolsep="3.5pt")
 
 
+INSTR_COLS = [("mathqa_local", "MathQA"), ("logiqa_local", "LogiQA"),
+              ("boolq", "BoolQ"), ("truthfulqa_mc1", "TQA-MC1"),
+              ("blimp", "BLiMP")]
+
+
+def _xacc(side, state, task):
+    """Sidecar accuracy for one instrument (0-1; zero_shot stores acc =
+    acc_norm preferred), None when the entry is missing or was skipped."""
+    return (((side.get("zero_shot") or {}).get(state) or {}).get(task)
+            or {}).get("acc")
+
+
+def _xppl(side, state):
+    return (((side.get("domain_ppl") or {}).get(state) or {}).get("ppl"))
+
+
+def table_extended(xtra):
+    """xtra: run -> extra_bench.json sidecar. Every cell is control ->
+    collapsed (accuracy fractions; WikiText-103 ppl in the last column);
+    multi-seed rows aggregate as min--max via _side."""
+    rows = []
+    for display, _model, cells_ in EXTENDED:
+        if rows:
+            rows.append("\\midrule")
+        for i, (label, runs) in enumerate(cells_):
+            row = [display if i == 0 else "", label]
+            for key, _ in INSTR_COLS:
+                b = [v for v in (_xacc(xtra[r], "baseline", key)
+                                 for r in runs if r in xtra) if v is not None]
+                c = [v for v in (_xacc(xtra[r], "collapsed", key)
+                                 for r in runs if r in xtra) if v is not None]
+                row.append(_pair_cell(b, c))
+            pb = [v for v in (_xppl(xtra[r], "baseline")
+                              for r in runs if r in xtra) if v is not None]
+            pc = [v for v in (_xppl(xtra[r], "collapsed")
+                              for r in runs if r in xtra) if v is not None]
+            row.append(_pair_cell(pb, pc))
+            rows.append(row)
+            missing = [r for r in runs if r not in xtra]
+            if missing:
+                print(f"[paper_assets]   extended {display} {label}: "
+                      f"{len(missing)}/{len(runs)} sidecar(s) pending")
+    assert rows, "table_extended: no rows resolved"
+    write_paper_table("table_extended", CAP_EXTENDED, "llrrrrrr",
+                      ["\\textbf{Model} & \\textbf{Cell} & \\textbf{MathQA} & "
+                       "\\textbf{LogIQA} & \\textbf{BoolQ} & "
+                       "\\textbf{TQA-MC1} & \\textbf{BLiMP} & "
+                       "\\textbf{ppl (WT-103)} \\\\", "\\midrule"],
+                      rows, star=True, resize=True)
+
+
 CAP_HEADLINE = (
     "\\textbf{The Fitted Surrogate Pays the Least Perplexity per Compression from "
     "1.1B to 14B.} $\\Delta$ppl is the held-out WikiText-2 perplexity increase over "
@@ -468,6 +519,56 @@ CAP_USABLE = (
     "the models are nearly intact and their sampled text is usable (at most $1$ of "
     "$8$ prompts loops).")
 
+EXTENDED = [  # (display, model, [(cell label, [runs feeding the cell])])
+    ("TinyLlama-1.1B", "tinyllama-1.1b", [
+        ("$10.0\\%$ (usable)",
+         ["tinyllama-1.1b_variance_tol0.25_surrogate_ft500_ev256_fit300_tail0.15_sr0.25_norm-bias_np8_gen256_g1.0-0.0-b0.15-w3"]),
+    ]),
+    ("Qwen2.5-3B", "qwen2.5-3b", [
+        ("$6.6\\%$ (usable)",
+         ["qwen2.5-3b_variance_tol0.25_surrogate_ft500_ev256_fit300_tail0.15_sr0.25_norm-bias_np8_gen256_g1.0-0.0-b0.1-w3"]),
+        ("$19.9\\%$, 500-step",
+         ["qwen2.5-3b_variance_tol0.25_surrogate_ft500_ev256_fit300_tail0.15_sr0.25_norm-bias_np8_gen256"]),
+        ("$19.9\\%$, 500-step $+$ on-policy \\ac{KL}",
+         ["qwen2.5-3b_variance_tol0.25_surrogate_ft500_ev256_fit300_tail0.15_sr0.25_norm-bias_kdo0.5_np8_gen256"]),
+        ("$19.9\\%$, 1000-step $+$ on-policy \\ac{KL}",
+         ["qwen2.5-3b_variance_tol0.25_surrogate_ft1000_ev256_fit300_tail0.15_sr0.25_norm-bias_kdo0.5_np8_gen256"]),
+        ("$19.9\\%$, 2000-step $+$ on-policy \\ac{KL}",
+         ["qwen2.5-3b_variance_tol0.25_surrogate_ft2000_ev256_fit300_tail0.15_sr0.25_norm-bias_kdo0.5_np8_gen256_pboth",
+          "qwen2.5-3b_variance_tol0.25_surrogate_ft2000_ev256_fit300_tail0.15_sr0.25_s43_norm-bias_kdo0.5_np8_gen256_pboth",
+          "qwen2.5-3b_variance_tol0.25_surrogate_ft2000_ev256_fit300_tail0.15_sr0.25_s44_norm-bias_kdo0.5_np8_gen256_pboth"]),
+    ]),
+    ("Qwen2.5-7B", "qwen2.5-7b", [
+        ("$8.1\\%$ (usable)",
+         ["qwen2.5-7b_variance_tol0.25_surrogate_ft500_ev128_fit300_tail0.15_sr0.25_norm-bias_np8_gen256_g1.0-0.0-b0.1-w3"]),
+        ("$16.3\\%$, 2000-step recovery",
+         ["qwen2.5-7b_variance_tol0.25_surrogate_ft2000_ev128_fit300_tail0.15_sr0.25_norm-bias_kdo0.5_np8_gen256"]),
+    ]),
+    ("Qwen2.5-14B", "qwen2.5-14b", [
+        ("$4.6\\%$ (usable)",
+         ["qwen2.5-14b_variance_tol0.25_surrogate_ft500_ev64_fit300_tail0.15_sr0.25_norm-bias_np8_gen256_g1.0-0.0-b0.1-w3"]),
+        ("$13.9\\%$",
+         ["qwen2.5-14b_variance_tol0.25_surrogate_ft500_ev64_fit300_tail0.15_sr0.25_norm-bias_g1.0-0.0-b0.2-w3"]),
+    ]),
+]
+
+CAP_EXTENDED = (
+    "Likelihood-scored instruments for base models (the extended-benchmark "
+    "pass): every cell gives control $\\to$ collapsed accuracy, and the last "
+    "column held-out perplexity on a WikiText-103 sample. \\textit{MathQA} "
+    "covers quantitative reasoning (AQuA-RAT is unavailable in our harness "
+    "and MathQA covers the same problem family), \\textit{LogIQA} logical "
+    "reasoning, \\textit{BoolQ} reading comprehension, \\textit{TruthfulQA} "
+    "MC1 factuality, and the \\textit{BLiMP} suite (67 grammaticality "
+    "subtasks, 250 items each) syntax. Scoring is by continuation "
+    "likelihood, so no answer extraction is involved and, unlike GSM8K and "
+    "MATH, every instrument scores base models directly. Chance level is "
+    "$0.20$ for MathQA and $0.25$ for LogIQA and TruthfulQA MC1; rows whose "
+    "control sits at chance are floor-limited and are read as such in the "
+    "text. Multi-seed rows aggregate as min--max; cells marked "
+    "$--$ have no completed pass yet."
+)
+
 HEADLINE = [
     ("1.1B", "tinyllama-1.1b", "surrogate $\\rho{=}.25$", "surrogate", 0.100),
     ("1.1B", "tinyllama-1.1b", "drop", "drop", 0.120),
@@ -505,8 +606,11 @@ def main():
     # 2. figures (make_figures) -> paper_assets/figures -> paper/Figures
     reports = [d for d in (make_figures._load(p) for p in
                            sorted((HERE / "runs").glob("*/report.json"))) if d]
+    xtra = {p.parent.name: json.loads(p.read_text())
+            for p in sorted((HERE / "runs").glob("*/extra_bench.json"))}
     recs = make_figures.collapse_records(HERE / "runs")
-    print(f"[paper_assets] {len(recs)} collapse runs, {len(reports)} reports")
+    print(f"[paper_assets] {len(recs)} collapse runs, {len(reports)} reports, "
+          f"{len(xtra)} extended sidecars")
     figs_dir = HERE / "paper_assets/figures"
     figs_dir.mkdir(parents=True, exist_ok=True)
     for fn in (make_figures.fig1_quality_compression,
@@ -515,6 +619,7 @@ def main():
                make_figures.fig4_recovery,
                make_figures.fig5_efficiency):
         fn(recs, figs_dir)
+    make_figures.fig6_extended(cells, figs_dir)
     for p in sorted(figs_dir.glob("*.pdf")):
         shutil.copy2(p, PAPER / "Figures" / p.name)
         print(f"[paper_assets] copied {p.name} -> paper/Figures")
@@ -528,14 +633,15 @@ def main():
     table_outputs(cmap, amap)
     table_quality(amap)
     table_usable(cells, cmap, amap)
+    table_extended(xtra)
 
     # self-check: every paper asset exists and carries content
     for stem in ("control_metrics", "headline", "crossarch", "outputs",
-                 "quality", "usable"):
+                 "quality", "usable", "extended"):
         p = PAPER / "Tables" / f"table_{stem}.tex"
         assert p.exists() and p.stat().st_size > 400, f"missing/empty {p}"
-    assert len(list(figs_dir.glob("*.pdf"))) >= 5, "figure suite incomplete"
-    print("[paper_assets] OK: data, figures, and 6 tables regenerated")
+    assert len(list(figs_dir.glob("*.pdf"))) >= 6, "figure suite incomplete"
+    print("[paper_assets] OK: data, figures, and 7 tables regenerated")
 
 
 if __name__ == "__main__":
