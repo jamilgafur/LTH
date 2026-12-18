@@ -340,7 +340,7 @@ def table_robustness(s):
     body = ("\n" + r"\midrule" + "\n").join(blocks)
     head = r"""\begin{table*}[htbp]
 \centering
-\caption{\textbf{Accuracy Under Attack at Matched Budgets (preliminary).} Test accuracy of the control, \ac{IMP}, and collapsed variants under \ac{FGSM} and \ac{PGD} at $\varepsilon = 0.02$ on a fixed held-out batch, per architecture, training regime, and dataset. \Figref{fig:robustness_curves_cifar10} and \Figref{fig:robustness_curves_cifar100} show the full budget sweep. Measured configurations only. Missing values (-) denote incomplete runs.}
+\caption{\textbf{Accuracy Under Attack at Matched Budgets (preliminary).} Test accuracy of the control, \ac{IMP}, and collapsed variants under \ac{FGSM} and \ac{PGD} at $\varepsilon = 0.02$ on a fixed held-out batch, per architecture, training regime, and dataset. \Figref{fig:robustness_curves} shows the full budget sweep. Measured configurations only. Missing values (-) denote incomplete runs.}
 \label{tab:robustness_preliminary}
 \begin{tabular}{@{}ll l | ccc | ccc@{}}
 \toprule
@@ -436,7 +436,7 @@ def table_corruption(s):
 
 FIG_ENV = r"""\begin{figure}%%[H]
     \centering
-    \includesvg[width=\linewidth]{Figures/%(stem)s.svg}
+    \includesvg[width=0.85\linewidth]{Figures/%(stem)s.svg}
     \caption{%(caption)s}
     \label{%(label)s}
 \end{figure}
@@ -446,49 +446,47 @@ FIG_CAPTIONS = {
     "fig_ptq": (r"\textbf{Accuracy of Each Variant Under Post-Training Quantization (preliminary).} "
                 r"Test accuracy of the control, \ac{IMP}, and collapsed variants in \ac{FP32} and after "
                 r"conversion to \ac{FP16}, with the measured energy cost per image, aggregated over the "
-                r"measured configurations of %(ds)s. Bars are medians over the measured configurations. Error bars show the interquartile range."),
+                r"measured configurations of CIFAR-10 (top) and CIFAR-100 (bottom). Bars are medians over "
+                r"the measured configurations. Error bars show the interquartile range."),
     "fig_cka": (r"\textbf{Feature Representation Similarity Against the Control (preliminary).} "
-                r"Linear \ac{CKA} of the \ac{IMP} and collapsed variants against the control on %(ds)s, "
-                r"after continued fine-tuning. Bars are medians over the measured configurations. "
-                r"Error bars show the interquartile range."),
+                r"Linear \ac{CKA} of the \ac{IMP} and collapsed variants against the control on "
+                r"CIFAR-10 (top) and CIFAR-100 (bottom), after continued fine-tuning. Bars are medians "
+                r"over the measured configurations. Error bars show the interquartile range."),
     "fig_robustness_curves": (r"\textbf{Accuracy Under Attack Across the Perturbation Sweep (preliminary).} "
-                r"Adversarial accuracy of the control, \ac{IMP}, and collapsed variants under \ac{FGSM} and "
-                r"\ac{PGD} on %(ds)s, on a fixed held-out batch. Lines are medians over the measured "
-                r"configurations. Bands show the interquartile range."),
-    "fig_reliability": (r"\textbf{Calibration of Each Variant (preliminary).} \ac{ECE} and \ac{MCE} of the "
-                r"control, \ac{IMP}, and collapsed variants on %(ds)s. Bars are medians over the measured "
-                r"configurations. Error bars show the interquartile range."),
+                r"Test accuracy of the control, \ac{IMP}, and collapsed variants under \ac{FGSM} (left) "
+                r"and \ac{PGD} (right) on a fixed held-out batch, on CIFAR-10 (top) and CIFAR-100 (bottom). "
+                r"Lines are medians over the measured configurations. Bands show the interquartile range."),
+    "fig_reliability": (r"\textbf{Calibration of Each Variant (preliminary).} \ac{ECE} (left) and \ac{MCE} "
+                r"(right) of the control, \ac{IMP}, and collapsed variants on CIFAR-10 (top) and "
+                r"CIFAR-100 (bottom). Bars are medians over the measured configurations. Error bars show "
+                r"the interquartile range."),
     "fig_calibration_diagram": (r"\textbf{Reliability Diagram (preliminary).} Observed accuracy "
                 r"against mean confidence in each of the 15 confidence bins for the control, "
-                r"\ac{IMP}, and collapsed variants on %(ds)s, pooled over the measured "
-                r"configurations. The dashed line marks perfect calibration."),
-    "fig_ood": (r"\textbf{Out-of-Distribution Detection (preliminary).} \ac{AUROC} of the control, \ac{IMP}, "
-                r"and collapsed variants on %(ds)s. Bars are medians over the measured configurations. "
-                r"Error bars show the interquartile range."),
+                r"\ac{IMP}, and collapsed variants on CIFAR-10 (top) and CIFAR-100 (bottom), pooled "
+                r"over the measured configurations. The dashed line marks perfect calibration."),
+    "fig_ood": (r"\textbf{Out-of-Distribution Detection (preliminary).} \ac{AUROC} of the control, "
+                r"\ac{IMP}, and collapsed variants on CIFAR-10 (top) and CIFAR-100 (bottom), with "
+                r"out-of-distribution samples drawn from the sibling CIFAR test split. Bars are medians "
+                r"over the measured configurations. Error bars show the interquartile range."),
     "fig_corruption": (r"\textbf{Accuracy Under Common Corruptions (preliminary).} Mean accuracy of the "
                 r"control, \ac{IMP}, and collapsed variants over the corruption types of \ac{CIFARC} at "
-                r"each severity on %(ds)s. Lines are medians over the measured configurations. "
-                r"Bands show the interquartile range."),
+                r"each severity on CIFAR-10 (top) and CIFAR-100 (bottom). Lines are medians over the "
+                r"measured configurations. Bands show the interquartile range."),
 }
 
 FIGS = {
-    "7_1": ["fig_ptq_Cifar10", "fig_ptq_Cifar100"],
-    "7_2": ["fig_cka_Cifar10", "fig_cka_Cifar100"],
-    "7_3": ["fig_robustness_curves_Cifar10", "fig_robustness_curves_Cifar100",
-            "fig_reliability_Cifar10", "fig_reliability_Cifar100",
-            "fig_calibration_diagram_Cifar10", "fig_calibration_diagram_Cifar100",
-            "fig_ood_Cifar10", "fig_ood_Cifar100",
-            "fig_corruption_Cifar10", "fig_corruption_Cifar100"],
+    "7_1": ["fig_ptq"],
+    "7_2": ["fig_cka"],
+    "7_3": ["fig_robustness_curves", "fig_reliability", "fig_calibration_diagram",
+            "fig_ood", "fig_corruption"],
 }
 
 
 def figures_tex(section, fig_dir):
     blocks = []
     for stem in FIGS[section]:
-        prefix = stem.rsplit("_", 1)[0]
-        ds = DS_LABEL.get(stem.rsplit("_", 1)[1], stem.rsplit("_", 1)[1])
         label = "fig:" + stem.replace("fig_", "").lower()
-        cap = FIG_CAPTIONS[prefix] % {"ds": ds}
+        cap = FIG_CAPTIONS[stem]
         if not os.path.exists(os.path.join(fig_dir, stem + ".svg")):
             print(f"[WARN] figure source missing, skipping env: {stem}.svg")
             continue
@@ -522,7 +520,7 @@ def para_quant(s):
         f"\\ac{{CKA}} scores move by at most ${fmt(s['drift']['cka'], 2)}$, "
         f"\\ac{{ECE}} by ${fmt(s['drift']['ece'], 3)}$, and out-of-distribution \\ac{{AUROC}} "
         f"by less than ${fmt(math.ceil(s['drift']['ood_auroc'] * 1000) / 1000, 3)}$. "
-        "\\Figref{fig:ptq_cifar10} and \\Figref{fig:ptq_cifar100} show the same result "
+        "\\Figref{fig:ptq} shows the same result "
         "per dataset. The remaining configurations are still running. "
         "We expect the quantized forms to track their unquantized counterparts, since "
         "quantization changes the numeric representation rather than the learned features. "
@@ -536,7 +534,7 @@ def para_cka(s):
         f"Our preliminary results cover the {s['n_cfgs']} completed configurations and "
         "only partly follow this expectation. "
         "\\Tabref{tab:cka_preliminary} lists every score and "
-        "\\Figref{fig:cka_cifar10} and \\Figref{fig:cka_cifar100} plot them. "
+        "\\Figref{fig:cka} plots them. "
         "The \\ac{IMP} variants change no layers, yet they range from "
         f"${fmt(min(imp), 2)}$ to ${fmt(max(imp), 2)}$ against their controls. "
         f"The collapsed variants range from ${fmt(min(coll), 2)}$ to ${fmt(max(coll), 2)}$."
@@ -582,8 +580,7 @@ def para_robustness(s):
     return (
         "Our preliminary results agree with this reading at matched budgets. "
         "\\Tabref{tab:robustness_preliminary} reports every configuration, and "
-        "\\Figref{fig:robustness_curves_cifar10} and \\Figref{fig:robustness_curves_cifar100} "
-        "show the full sweeps. Averaged over the configurations measured so far, the "
+        "\\Figref{fig:robustness_curves} shows the full sweeps. Averaged over the configurations measured so far, the "
         "collapsed variants track their controls closely under both attacks. "
         f"At $\\varepsilon = 0.02$ under \\ac{{PGD}} they average "
         f"${fmt(pgd2.get('collapsed'))}$ accuracy against the controls' "
@@ -594,7 +591,7 @@ def para_robustness(s):
         f"against ${fmt(pgd2.get('original'))}$. "
         "Calibration separates the two families further. "
         "\\Tabref{tab:reliability_preliminary} reports every configuration and "
-        "\\Figref{fig:reliability_cifar10} and \\Figref{fig:reliability_cifar100} show "
+        "\\Figref{fig:reliability} shows "
         "the pattern. "
         f"Median \\ac{{ECE}} is ${fmt(ece['unstructured'], 3)}$ for the \\ac{{IMP}} variants, "
         f"${fmt(ece['collapsed'], 3)}$ for the collapsed variants, and "
@@ -602,15 +599,13 @@ def para_robustness(s):
         f"Median \\ac{{MCE}} is ${fmt(mce['unstructured'], 3)}$, ${fmt(mce['collapsed'], 3)}$, "
         f"and ${fmt(mce['original'], 3)}$. "
         "The binned accuracies behind these numbers appear in "
-        "\\Figref{fig:calibration_diagram_cifar10} and "
-        "\\Figref{fig:calibration_diagram_cifar100}. "
+        "\\Figref{fig:calibration_diagram}. "
         f"The \\ac{{IMP}} variants are thus better calibrated than the controls in {better} "
         f"of the {n} configurations even where they lose accuracy. "
         "Out-of-distribution detection is unchanged for both families. "
         f"Median \\ac{{AUROC}} is ${fmt(ood['unstructured'])}$ for the \\ac{{IMP}} variants, "
         f"${fmt(ood['collapsed'])}$ for the collapsed variants, and "
-        f"${fmt(ood['original'])}$ for the controls, as \\Figref{{fig:ood_cifar10}} and "
-        "\\Figref{fig:ood_cifar100} show. "
+        f"${fmt(ood['original'])}$ for the controls, as \\Figref{{fig:ood}} shows. "
         "The corruption measurements are still running and will complete the study. "
         "\\Tabref{tab:corruption_preliminary} records the \\ac{mCA} per variant once "
         "they land."
