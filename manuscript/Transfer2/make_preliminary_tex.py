@@ -434,7 +434,7 @@ def table_corruption(s):
     return head + cfg_row_blocks(keys, cellfn) + foot
 
 
-FIG_ENV = r"""\begin{figure}%%[H]
+FIG_ENV = r"""\begin{figure}[H]
     \centering
     \includesvg[width=0.85\linewidth]{Figures/%(stem)s.svg}
     \caption{%(caption)s}
