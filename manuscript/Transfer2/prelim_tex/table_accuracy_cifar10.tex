@@ -1,0 +1,21 @@
+\begin{table}[H]
+\centering
+\caption{\textbf{Test Accuracy of the Four Networks on CIFAR-10 (preliminary).} Accuracy of the baseline and the four networks (\ac{IMP}, \ac{IMP} quantized, the structured replacement, and the structured replacement quantized) at each pre/post budget on CIFAR-10. Accuracy denotes the median top-1 test accuracy over the measured repetitions of one configuration, in percent. The quantized networks are evaluated in \ac{FP16} after conversion from \ac{FP32}; the remaining columns in \ac{FP32}. Missing values (-) denote incomplete runs.}
+\label{tab:accuracy_cifar10}
+\resizebox{\textwidth}{!}{
+\begin{tabular}{@{}ll | ccccc@{}}
+\toprule
+\textbf{Architecture} & \textbf{Pre/Post} & \makecell{\textbf{Baseline} \\ \textbf{Acc. (\%)}} & \makecell{\textbf{\ac{IMP}} \\ \textbf{Acc. (\%)}} & \makecell{\textbf{\ac{IMP}} \\ \textbf{quantized} \\ \textbf{Acc. (\%)}} & \makecell{\textbf{Structured} \\ \textbf{replacement} \\ \textbf{Acc. (\%)}} & \makecell{\textbf{Structured} \\ \textbf{replacement} \\ \textbf{quantized} \\ \textbf{Acc. (\%)}} \\
+\midrule
+\multirow{2}{*}{\textbf{InceptionNet}} & 100/300 & 84.62 & 82.69 & 82.75 & 86.59 & 86.59 \\
+ & 300/100 & 83.34 & 81.05 & 81.08 & 85.75 & 85.77 \\
+\midrule
+\textbf{RegNetX\_400MF} & 100/300 & 75.39 & 73.96 & 73.96 & 79.52 & 79.51 \\
+\midrule
+\multirow{2}{*}{\textbf{VGG16}} & 100/300 & 92.55 & 90.46 & 90.44 & 91.28 & 91.28 \\
+ & 300/100 & 92.27 & 89.53 & 89.52 & 90.94 & 90.92 \\
+\midrule
+\textbf{XceptionNet} & 100/300 & 88.62 & 84.86 & 84.85 & 88.39 & 88.37 \\
+\bottomrule
+\end{tabular}}
+\end{table}

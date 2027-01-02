@@ -6,8 +6,8 @@
 Post-hoc measurement pipeline: given a universe of trained artifacts, it loads the **original**
 (post-finetune control), the **collapsed** whole-model artifact, and computed-matched
 **unstructured IMP** and **structural L1** baselines, then measures accuracy, power/energy,
-FLOPs, latency/throughput, memory, storage, CKA, adversarial robustness, calibration, OOD
-detection, and corruption robustness — per checkpoint, GPU-sequentially to stay within VRAM.
+FLOPs, latency/throughput, memory, storage, CKA, adversarial robustness, and OOD
+detection — per checkpoint, GPU-sequentially to stay within VRAM.
 
 ## Table of Contents
 
@@ -39,10 +39,10 @@ Per processed `final_JF_Control.pt` ("before") checkpoint:
 | `--pre`, `--post` | `None` | Optional filters on `pretrain{M}`/`epochs{N}` tokens; **derived from checkpoint paths when omitted** |
 | `--output` | `auto` | Results CSV; auto-named from model/dataset/(derived or override) epochs when unset |
 | `--power-interval` | `1` | Power sampling interval (s, float) for the energy measurements; sub-second values down to 0.1 keep short runs well sampled (NVIDIA: `--loop-ms`) |
-| `--analysis` | `standard` | `standard` = historical behavior; `full` adds adversarial ε-sweeps, calibration, OOD, and corruptions |
-| `--corruptions-dir` | unset | CIFAR-C data root (stage via `download_corruptions.sh` on a login node); enables corruption evaluation under `--analysis full` |
+| `--analysis` | `standard` | `standard` = historical behavior; `full` adds adversarial ε-sweeps and OOD |
+| `--corruptions-dir` | unset | Retired: accepted for compatibility with old run scripts, ignored. CIFAR-C evaluation was cut from the study |
 | `--quant` | off | Analyze the fp16-quantized (PTQ) universe: loads the **same fp32 artifacts** as the default run and measures them converted to fp16 (autocast inference, fp16 storage estimate); no retraining involved. CSV outputs get a `_quant` infix so both universes coexist per directory. Legacy `*_quant.pt` artifacts (QAT-trained) are not read |
-| `--reps` | `1` | Measurement repetitions for the accuracy/power/energy eval and the efficiency benchmark (sections 6–7); the CSV gets **one row per rep** (`rep` column) so plot-side medians can reject noisy power samples (use ~10). Deterministic steps (CKA, adversarial, calibration) run once. `run_postprocess.sh` jobs default to `REPS=10` (env-overridable) and resubmit CSVs with fewer than `REPS` real-GPU rows |
+| `--reps` | `1` | Measurement repetitions for the accuracy/power/energy eval and the efficiency benchmark (sections 6–7); the CSV gets **one row per rep** (`rep` column) so plot-side medians can reject noisy power samples (use ~10). Deterministic steps (CKA, adversarial) run once. `run_postprocess.sh` jobs default to `REPS=10` (env-overridable) and resubmit CSVs with fewer than `REPS` real-GPU rows |
 | `--imp-epochs` | `150` | Retraining epochs per IMP round (independent of `--post`; per-epoch resume checkpoints, so a kill costs at most one epoch) |
 | `--imp-round-frac` | `0.20` | Fraction of the surviving weights pruned at the end of each IMP round (sparsity ladder 0.20, 0.36, 0.49, ...) |
 | `--imp-collapse-drop` | `0.05` | Test-accuracy drop (fraction, `0.05` = 5pp) below the best round that counts as IMP collapse; the deepest round above it is the lottery ticket measured downstream |
@@ -143,12 +143,9 @@ features, sequential extraction).
   points get `adv_acc_{attack}_eps{ε}_{model}` columns **and** rows in the tidy curve CSV.
 
 **Full-analysis extras** (`--analysis full` only, per variant):
-`ece_{variant}` / `mce_{variant}` (15-bin calibration on the full test set),
 `ood_auroc_{variant}` + `ood_source` (max-softmax AUROC; the OOD source is SVHN when staged on
 disk, otherwise the sibling CIFAR test split — CIFAR-10 ↔ CIFAR-100 — recorded per row in
-`ood_source`; rank-based, no sklearn)
-and, with `--corruptions-dir`: `corrupt_mca_{variant}` (mean accuracy over 15 corruptions × 5
-severities; raises a loud `FileNotFoundError` with staging instructions if the dir is missing).
+`ood_source`; rank-based, no sklearn).
 
 ## Outputs
 
@@ -162,8 +159,6 @@ never saved over real data. Marker/verdict rows are overwritten by a successful 
 once the combo's collapsed artifact exists.
 | `robustness_curves_{stem}.csv` | tidy long | `attack,epsilon,model,adv_acc` |
 | `imp_sweep_{stem}.csv` | tidy long | `model,dataset,pre_epochs,post_epochs,sparsity,acc_test,chosen` — the IMP sparsity sweep; `chosen` marks the lottery-ticket level measured as the `unstructured` variant |
-| `calibration_{stem}.csv` | tidy long | `model,bin_lo,bin_hi,n,acc,conf` (reliability diagrams) |
-| `corruption_{stem}.csv` | tidy long | `model,corruption,severity,acc` |
 
 `stem` = the results CSV's basename without extension, so per-config tidy files accumulate
 alongside the wide table.
@@ -173,30 +168,12 @@ Sibling tooling:
 | File | Purpose |
 |---|---|
 | `aggregate_results.py` | pools every `cka_results_*.csv` (any header schema, column-unioned), drops CPU rows when a GPU twin exists, adds within-row variant/original ratios + J/img, saturated-J/img ratios, window-dilution fractions (`loader_frac_*`), `energy_transfer` and the `regime` label, writes `aggregated_rows.csv` / `aggregated_median.csv` — the cross-GPU apples-to-apples tables — and flags `pairing_flag=none_token_dir` on rows whose control came from a fallback `_None_` scorer universe (the pairing audit found broken controls there; flagged, never dropped) |
-| `plot_dissertation.py` | dissertation figure layer: one IEEE vector-PDF figure per proposed-work question (CKA, FGSM/PGD curves, ECE/MCE, OOD AUROC, corruption mCA, fp32-vs-fp16 PTQ, energy transferability, hardware ratios), medians + IQR over reps, consistent Control/IMP/Collapsed palette (L1-structural retired, never plotted), `pairing_flag` rows counted not dropped, missing data skips the figure with a `[WARN]` — shared publication style from `figure_style.py` (add `--ieee` for Times 8pt + 600dpi PNG + vector PDF), writes `dissertation_figs/` |
+| `plot_dissertation.py` | dissertation figure layer: one IEEE vector-PDF figure per proposed-work question (CKA, FGSM/PGD curves, OOD AUROC, fp32-vs-fp16 PTQ, energy transferability, hardware ratios), medians + IQR over reps, consistent Control/IMP/Collapsed palette (L1-structural retired, never plotted), `pairing_flag` rows counted not dropped, missing data skips the figure with a `[WARN]` — shared publication style from `figure_style.py` (add `--ieee` for Times 8pt + 600dpi PNG + vector PDF), writes `dissertation_figs/` |
 | `diagnose_cka.py` | audits why a config's CKA is ~0: logs which layer each variant's feature extractor strips, plus drift-reference CKAs (extraction bug vs genuine divergence) |
 | `recalibration_delta.py` | measurement-foundation exhibit: measures each artifact (pre-continuation control, continued control, collapsed, IMP) BEFORE and AFTER BN running-stats recalibration with the main grid's evaluator, appends one row per artifact to `recalibration_delta.csv` (file-locked, safe for concurrent jobs) — the standing recalibration-delta table (`d_train_pp` / `d_test_pp` are the deltas). Runs automatically as a post-hook of every `submit_postprocess.pbs` submission; also runnable standalone |
 | `run_postprocess.sh` | submits the config grid but **skips configs whose CSV already has ≥ REPS GPU (non-CPU) measurement rows in the current schema** (saturated-energy / loader-floor columns present — old-schema rows resubmit), or a `no_collapsed_regions` verdict row while the collapsed artifact is still untrained; CPU-only, marker-with-artifact-now-trained, old-schema and missing configs (re)run |
 
-### Corruption data staging
-
-Compute nodes have no internet; stage once on a login node:
-
-```bash
-./download_corruptions.sh ./corruption_data   # CIFAR-10-C + CIFAR-100-C (Zenodo)
-python main.py --model InceptionNet --dataset Cifar100 \
-    --analysis full --corruptions-dir ./corruption_data
-```
-
-For the grid, export the dir and every submission gets `--corruptions-dir`:
-
-```bash
-CORRUPTIONS_DIR=$PWD/corruption_data ./run_postprocess.sh
-```
-
-Unset (the default), corruption rows are simply absent and the CSV schema is
-unchanged. Corruption mCA lands in `corruption_<stem>.csv` (long format) and
-`corrupt_mca_<variant>` in the main CSV.
+CIFAR-C corruption evaluation is retired; `--corruptions-dir` is ignored.
 
 ## Where to go next
 

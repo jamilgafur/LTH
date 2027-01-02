@@ -1,0 +1,29 @@
+\begin{table}[H]
+\centering
+\caption{\textbf{Robustness to Post-Training Quantization in \ac{FP16} on CIFAR-10 (preliminary).} $\Delta$A of the four networks (\ac{IMP}, \ac{IMP} quantized, the structured replacement, and the structured replacement quantized) at each pre/post budget on CIFAR-10. The accuracy change ($\Delta$A) denotes the absolute percentage-point difference in top-1 test accuracy between each network and its reference: the fully trained baseline model for the \ac{FP32} networks, and the network's own \ac{FP32} form for the quantized networks. Bold values indicate the optimal predictive-recovery configuration for each architecture. Missing values (-) denote incomplete runs.}
+\label{tab:quantization_results_cifar10}
+\resizebox{\textwidth}{!}{
+\begin{tabular}{@{}ll | cccc@{}}
+\toprule
+\textbf{Architecture} & \textbf{Pre/Post} & \makecell{\textbf{\ac{IMP}} \\ $\Delta$A(\%)} & \makecell{\textbf{\ac{IMP}} \\ \textbf{quantized} \\ $\Delta$A(\%)} & \makecell{\textbf{Structured} \\ \textbf{replacement} \\ $\Delta$A(\%)} & \makecell{\textbf{Structured} \\ \textbf{replacement} \\ \textbf{quantized} \\ $\Delta$A(\%)} \\
+\midrule
+\multirow{2}{*}{\textbf{ConvNeXt}} & 100/300 & - & - & - & - \\
+ & 300/100 & - & - & - & - \\
+\midrule
+\multirow{2}{*}{\textbf{InceptionNet}} & 100/300 & \textbf{-1.94} & +0.07 & +1.96 & +0.00 \\
+ & 300/100 & -2.30 & +0.03 & \textbf{+2.41} & +0.02 \\
+\midrule
+\multirow{2}{*}{\textbf{MobileNet}} & 100/300 & - & - & - & - \\
+ & 300/100 & - & - & - & - \\
+\midrule
+\multirow{2}{*}{\textbf{RegNetX\_400MF}} & 100/300 & \textbf{-1.42} & +0.00 & \textbf{+4.13} & -0.01 \\
+ & 300/100 & - & - & - & - \\
+\midrule
+\multirow{2}{*}{\textbf{VGG16}} & 100/300 & \textbf{-2.10} & -0.01 & \textbf{-1.27} & +0.00 \\
+ & 300/100 & -2.73 & -0.01 & -1.32 & -0.01 \\
+\midrule
+\multirow{2}{*}{\textbf{XceptionNet}} & 100/300 & \textbf{-3.77} & +0.00 & \textbf{-0.23} & -0.02 \\
+ & 300/100 & - & - & - & - \\
+\bottomrule
+\end{tabular}}
+\end{table}

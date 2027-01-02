@@ -1,0 +1,29 @@
+\begin{table}[H]
+\centering
+\caption{\textbf{Feature Representation Similarity of the Four Networks on CIFAR-10 (preliminary).} Linear \ac{CKA} of the four networks against the fully trained baseline model at each pre/post budget on CIFAR-10. \ac{CKA} denotes the similarity of each network's learned feature representations to those of the fully trained baseline model, measured after post-replacement training; higher values indicate more similar features and $1$ denotes identical features. The quantized networks are evaluated in \ac{FP16} after conversion from \ac{FP32}. Missing values (-) denote incomplete runs.}
+\label{tab:cka_cifar10}
+\resizebox{\textwidth}{!}{
+\begin{tabular}{@{}ll | cccc@{}}
+\toprule
+\textbf{Architecture} & \textbf{Pre/Post} & \makecell{\textbf{\ac{IMP}} \\ \textbf{\ac{CKA}}} & \makecell{\textbf{\ac{IMP}} \\ \textbf{quantized} \\ \textbf{\ac{CKA}}} & \makecell{\textbf{Structured} \\ \textbf{replacement} \\ \textbf{\ac{CKA}}} & \makecell{\textbf{Structured} \\ \textbf{replacement} \\ \textbf{quantized} \\ \textbf{\ac{CKA}}} \\
+\midrule
+\multirow{2}{*}{\textbf{ConvNeXt}} & 100/300 & - & - & - & - \\
+ & 300/100 & - & - & - & - \\
+\midrule
+\multirow{2}{*}{\textbf{InceptionNet}} & 100/300 & 0.740 & 0.740 & 0.788 & 0.787 \\
+ & 300/100 & 0.710 & 0.709 & 0.821 & 0.820 \\
+\midrule
+\multirow{2}{*}{\textbf{MobileNet}} & 100/300 & - & - & - & - \\
+ & 300/100 & - & - & - & - \\
+\midrule
+\multirow{2}{*}{\textbf{RegNetX\_400MF}} & 100/300 & 0.029 & 0.025 & 0.001 & 0.001 \\
+ & 300/100 & - & - & - & - \\
+\midrule
+\multirow{2}{*}{\textbf{VGG16}} & 100/300 & 0.093 & 0.094 & 0.530 & 0.530 \\
+ & 300/100 & 0.160 & 0.156 & 0.678 & 0.679 \\
+\midrule
+\multirow{2}{*}{\textbf{XceptionNet}} & 100/300 & 0.692 & 0.692 & 0.174 & 0.175 \\
+ & 300/100 & - & - & - & - \\
+\bottomrule
+\end{tabular}}
+\end{table}

@@ -1,41 +1,34 @@
-\begin{figure}%[H]
+\begin{figure}[H]
     \centering
-    \includesvg[width=\linewidth]{Figures/fig_robustness_curves_Cifar10.svg}
-    \caption{\textbf{Accuracy Under Attack Across the Perturbation Sweep (preliminary).} Adversarial accuracy of the control, \ac{IMP}, and collapsed variants under \ac{FGSM} and \ac{PGD} on CIFAR-10, on a fixed held-out batch. Lines are medians over the measured configurations; bands the interquartile range.}
-    \label{fig:robustness_curves_cifar10}
+    \includesvg[width=\linewidth]{Figures/fig_robustness_curves.svg}
+    \caption{\textbf{Accuracy Under Attack Across the Perturbation Sweep (preliminary).} Test accuracy of the control, \ac{IMP}, and collapsed networks under \ac{FGSM} (left) and \ac{PGD} (right) on a fixed held-out batch, on CIFAR-10, CIFAR-100, and Tiny ImageNet, one row per dataset at the recommended pre 100/post 300 training regime. Lines are medians over the measured configurations. Bands show the interquartile range. The dotted line marks $\varepsilon = 0.02$, the matched budget in \Tabref{tab:robustness_preliminary}. Open square markers mark the quantized (\ac{FP16}) arms. All attacks are white box: each network is attacked with its own gradients, never with transferred perturbations. The \ac{IMP} networks are the least accurate of the three under attack.}
+    \label{fig:robustness_curves}
 \end{figure}
 
-\begin{figure}%[H]
+\begin{figure}[H]
     \centering
-    \includesvg[width=\linewidth]{Figures/fig_robustness_curves_Cifar100.svg}
-    \caption{\textbf{Accuracy Under Attack Across the Perturbation Sweep (preliminary).} Adversarial accuracy of the control, \ac{IMP}, and collapsed variants under \ac{FGSM} and \ac{PGD} on CIFAR-100, on a fixed held-out batch. Lines are medians over the measured configurations; bands the interquartile range.}
-    \label{fig:robustness_curves_cifar100}
+    \includesvg[width=\linewidth]{Figures/fig_reliability.svg}
+    \caption{\textbf{Calibration of Each Network (preliminary).} \ac{ECE} (left) and \ac{MCE} (right) of the control, \ac{IMP}, and collapsed networks, broken down by architecture (\ac{FP32} arms only), one row per dataset at the recommended pre 100/post 300 training regime. Each bar is the median over the measured repetitions of one configuration and matches \Tabref{tab:reliability_preliminary} exactly; architectures without calibration measurements yet are marked. Lower is better and $0$ is perfect: a calibrated network answers correctly $90\%$ of the questions it assigns $90\%$ confidence. The \ac{IMP} networks are the best calibrated of the three even where they lose accuracy.}
+    \label{fig:reliability}
 \end{figure}
 
-\begin{figure}%[H]
+\begin{figure}[H]
     \centering
-    \includesvg[width=\linewidth]{Figures/fig_reliability_Cifar10.svg}
-    \caption{\textbf{Calibration of Each Variant (preliminary).} \ac{ECE} and \ac{MCE} of the control, \ac{IMP}, and collapsed variants on CIFAR-10. Bars are medians over the measured configurations; error bars the interquartile range.}
-    \label{fig:reliability_cifar10}
+    \includesvg[width=\linewidth]{Figures/fig_calibration_diagram.svg}
+    \caption{\textbf{Reliability Diagram (preliminary).} Observed accuracy against mean confidence in each of the 15 confidence bins for the control, \ac{IMP}, and collapsed networks (\ac{FP32} arms only), pooled over the measured configurations of each dataset at the recommended pre 100/post 300 training regime. The dashed line marks perfect calibration; closer to the diagonal is better. The \ac{ECE} and \ac{MCE} bars in \Figref{fig:reliability} summarize the gaps shown here.}
+    \label{fig:calibration_diagram}
 \end{figure}
 
-\begin{figure}%[H]
+\begin{figure}[H]
     \centering
-    \includesvg[width=\linewidth]{Figures/fig_reliability_Cifar100.svg}
-    \caption{\textbf{Calibration of Each Variant (preliminary).} \ac{ECE} and \ac{MCE} of the control, \ac{IMP}, and collapsed variants on CIFAR-100. Bars are medians over the measured configurations; error bars the interquartile range.}
-    \label{fig:reliability_cifar100}
+    \includesvg[width=\linewidth]{Figures/fig_ood.svg}
+    \caption{\textbf{Out-of-Distribution Detection (preliminary).} \ac{AUROC} of the control, \ac{IMP}, and collapsed networks on CIFAR-10 and CIFAR-100, one row per dataset at the recommended pre 100/post 300 training regime, with out-of-distribution samples drawn from the sibling CIFAR test split. Bars are medians over the measured configurations. Error bars show the interquartile range. The black dashes across the bars mark the quantized (\ac{FP16}) arms. The dashed line marks chance.}
+    \label{fig:ood}
 \end{figure}
 
-\begin{figure}%[H]
+\begin{figure}[H]
     \centering
-    \includesvg[width=\linewidth]{Figures/fig_ood_Cifar10.svg}
-    \caption{\textbf{Out-of-Distribution Detection (preliminary).} \ac{AUROC} of the control, \ac{IMP}, and collapsed variants on CIFAR-10. Bars are medians over the measured configurations; error bars the interquartile range.}
-    \label{fig:ood_cifar10}
-\end{figure}
-
-\begin{figure}%[H]
-    \centering
-    \includesvg[width=\linewidth]{Figures/fig_ood_Cifar100.svg}
-    \caption{\textbf{Out-of-Distribution Detection (preliminary).} \ac{AUROC} of the control, \ac{IMP}, and collapsed variants on CIFAR-100. Bars are medians over the measured configurations; error bars the interquartile range.}
-    \label{fig:ood_cifar100}
+    \includesvg[width=\linewidth]{Figures/fig_corruption.svg}
+    \caption{\textbf{Accuracy Under Common Corruptions (preliminary).} Mean test accuracy of the control, \ac{IMP}, and collapsed networks over the 15 corruption types of \ac{CIFARC} at each severity level, one row per dataset at the recommended pre 100/post 300 training regime. Lines are medians over the measured configurations; bands show the interquartile range. Open squares mark the quantized (\ac{FP16}) arms. Higher is better. The corruption runs still cover part of the configurations.}
+    \label{fig:corruption}
 \end{figure}

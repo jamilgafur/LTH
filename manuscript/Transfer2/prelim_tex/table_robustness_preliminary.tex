@@ -1,29 +1,54 @@
-\begin{table*}[htbp]
+\begin{table}[H]
 \centering
-\caption{\textbf{Accuracy Under Attack at Matched Budgets (preliminary).} Test accuracy of the control, \ac{IMP}, and collapsed variants under \ac{FGSM} and \ac{PGD} at $\varepsilon = 0.02$ on a fixed held-out batch, per architecture, training regime, and dataset. \Figref{fig:robustness_curves_cifar10} and \Figref{fig:robustness_curves_cifar100} show the full budget sweep. Measured configurations only; missing values (-) denote incomplete runs.}
+\caption{\textbf{Accuracy Under Attack at Matched Budgets (preliminary).} Accuracy of the baseline and the four networks under \ac{FGSM} and \ac{PGD} at $\varepsilon = 0.02$ on a fixed held-out batch at each pre/post budget and dataset. Accuracy denotes the median top-1 test accuracy under attack over the measured repetitions of one configuration, in percent. The attacks are white box: each network is attacked with its own gradients. \Figref{fig:robustness_curves} shows the full budget sweep. Missing values (-) denote incomplete runs.}
 \label{tab:robustness_preliminary}
-\begin{tabular}{@{}ll l | ccc | ccc@{}}
+\resizebox{\textwidth}{!}{
+\begin{tabular}{@{}ll l | ccccc | ccccc@{}}
 \toprule
-\multirow{2}{*}{\textbf{Architecture}} & \multirow{2}{*}{\textbf{Pre/Fine}} & \multirow{2}{*}{\textbf{Dataset}} & \multicolumn{3}{c|}{\textbf{\makecell{FGSM \\ $\varepsilon = 0.02$}}} & \multicolumn{3}{c}{\textbf{\makecell{PGD \\ $\varepsilon = 0.02$}}} \\
- & & & \textbf{Control} & \textbf{\ac{IMP}} & \textbf{Collapsed} & \textbf{Control} & \textbf{\ac{IMP}} & \textbf{Collapsed} \\
+\multirow{2}{*}{\textbf{Architecture}} & \multirow{2}{*}{\textbf{Pre/Post}} & \multirow{2}{*}{\textbf{Dataset}} & \multicolumn{5}{c|}{\textbf{\makecell{FGSM \\ $\varepsilon = 0.02$}}} & \multicolumn{5}{c}{\textbf{\makecell{PGD \\ $\varepsilon = 0.02$}}} \\
+ & & & \makecell{\textbf{Baseline} \\ \textbf{Acc. (\%)}} & \makecell{\textbf{\ac{IMP}} \\ \textbf{Acc. (\%)}} & \makecell{\textbf{\ac{IMP}} \\ \textbf{quantized} \\ \textbf{Acc. (\%)}} & \makecell{\textbf{Structured} \\ \textbf{replacement} \\ \textbf{Acc. (\%)}} & \makecell{\textbf{Structured} \\ \textbf{replacement} \\ \textbf{quantized} \\ \textbf{Acc. (\%)}} & \makecell{\textbf{Baseline} \\ \textbf{Acc. (\%)}} & \makecell{\textbf{\ac{IMP}} \\ \textbf{Acc. (\%)}} & \makecell{\textbf{\ac{IMP}} \\ \textbf{quantized} \\ \textbf{Acc. (\%)}} & \makecell{\textbf{Structured} \\ \textbf{replacement} \\ \textbf{Acc. (\%)}} & \makecell{\textbf{Structured} \\ \textbf{replacement} \\ \textbf{quantized} \\ \textbf{Acc. (\%)}} \\
 \midrule
-\multirow{2}{*}{\textbf{ConvNeXt}} & 100/300 & CIFAR-100 & 0.19 & 0.08 & 0.21 & 0.17 & 0.05 & 0.20 \\
- & 300/100 & CIFAR-10 & 0.36 & 0.19 & 0.29 & 0.33 & 0.15 & 0.26 \\
+\multirow{6}{*}{\textbf{ConvNeXt}} & 100/300 & CIFAR-10 & - & - & - & - & - & - & - & - & - & - \\
+ & 100/300 & CIFAR-100 & 19.34 & 7.62 & 7.62 & 20.51 & 25.78 & 16.99 & 5.47 & 5.47 & 19.73 & 23.63 \\
+ & 100/300 & Tiny ImageNet & 29.69 & 18.75 & 18.75 & 28.12 & 40.62 & 21.88 & 14.06 & 14.06 & 17.19 & 39.06 \\
+ & 300/100 & CIFAR-10 & 35.55 & 19.34 & 20.31 & 29.49 & 34.57 & 32.62 & 14.84 & 14.84 & 25.59 & 28.91 \\
+ & 300/100 & CIFAR-100 & - & - & - & - & - & - & - & - & - & - \\
+ & 300/100 & Tiny ImageNet & 26.56 & 14.06 & 14.06 & 26.56 & 31.25 & 17.19 & 12.50 & 12.50 & 18.75 & 21.88 \\
 \midrule
-\multirow{3}{*}{\textbf{InceptionNet}} & 100/300 & CIFAR-10 & 0.52 & 0.38 & 0.59 & 0.41 & 0.24 & 0.50 \\
- & 100/300 & CIFAR-100 & 0.16 & 0.18 & 0.31 & 0.10 & 0.07 & 0.24 \\
- & 300/100 & CIFAR-10 & 0.51 & 0.32 & 0.50 & 0.42 & 0.14 & 0.43 \\
+\multirow{6}{*}{\textbf{InceptionNet}} & 100/300 & CIFAR-10 & 51.90 & 37.40 & 37.26 & 59.33 & 77.83 & 41.21 & 23.44 & 23.97 & 50.59 & 77.83 \\
+ & 100/300 & CIFAR-100 & 15.53 & 17.87 & 17.58 & 30.86 & 35.25 & 9.67 & 6.69 & 7.03 & 24.27 & 32.52 \\
+ & 100/300 & Tiny ImageNet & 28.91 & 32.81 & 32.81 & 32.81 & 46.88 & 20.31 & 18.75 & 18.75 & 23.44 & 42.19 \\
+ & 300/100 & CIFAR-10 & 51.09 & 31.84 & 31.98 & 49.73 & 65.38 & 42.11 & 14.06 & 14.21 & 43.05 & 65.23 \\
+ & 300/100 & CIFAR-100 & 16.50 & 16.41 & - & 26.37 & - & 9.67 & 5.37 & - & 18.75 & - \\
+ & 300/100 & Tiny ImageNet & - & - & - & - & - & - & - & - & - & - \\
 \midrule
-\textbf{MobileNet} & 100/300 & CIFAR-100 & 0.22 & 0.13 & 0.21 & 0.17 & 0.04 & 0.12 \\
+\multirow{6}{*}{\textbf{MobileNet}} & 100/300 & CIFAR-10 & - & - & - & - & - & - & - & - & - & - \\
+ & 100/300 & CIFAR-100 & 21.88 & 13.15 & 12.99 & 21.61 & 24.32 & 16.60 & 3.52 & 3.61 & 11.91 & 16.80 \\
+ & 100/300 & Tiny ImageNet & - & - & - & - & - & - & - & - & - & - \\
+ & 300/100 & CIFAR-10 & - & - & - & - & - & - & - & - & - & - \\
+ & 300/100 & CIFAR-100 & 15.53 & 13.09 & 12.79 & 16.60 & 17.38 & 9.67 & 5.08 & 4.88 & 7.71 & 8.79 \\
+ & 300/100 & Tiny ImageNet & - & - & - & - & - & - & - & - & - & - \\
 \midrule
-\textbf{RegNetX\_400MF} & 100/300 & CIFAR-10 & 0.40 & 0.25 & 0.40 & 0.30 & 0.11 & 0.25 \\
+\multirow{6}{*}{\textbf{RegNetX\_400MF}} & 100/300 & CIFAR-10 & 39.94 & 24.90 & 24.41 & 40.04 & 51.86 & 30.18 & 11.43 & 11.33 & 24.61 & 47.46 \\
+ & 100/300 & CIFAR-100 & 16.80 & 14.26 & 14.26 & 18.16 & 18.36 & 13.09 & 7.42 & 7.03 & 14.06 & 14.65 \\
+ & 100/300 & Tiny ImageNet & - & - & - & - & - & - & - & - & - & - \\
+ & 300/100 & CIFAR-10 & 27.54 & 35.35 & 35.35 & 26.76 & 27.34 & 17.77 & 21.48 & 22.46 & 15.43 & 15.82 \\
+ & 300/100 & CIFAR-100 & - & - & - & - & - & - & - & - & - & - \\
+ & 300/100 & Tiny ImageNet & - & - & - & - & - & - & - & - & - & - \\
 \midrule
-\multirow{4}{*}{\textbf{VGG16}} & 100/300 & CIFAR-10 & 0.51 & 0.50 & 0.40 & 0.32 & 0.26 & 0.18 \\
- & 100/300 & CIFAR-100 & 0.24 & 0.14 & 0.28 & 0.10 & 0.03 & 0.11 \\
- & 300/100 & CIFAR-10 & 0.52 & 0.38 & 0.36 & 0.32 & 0.11 & 0.17 \\
- & 300/100 & CIFAR-100 & 0.16 & 0.21 & 0.23 & 0.06 & 0.04 & 0.08 \\
+\multirow{6}{*}{\textbf{VGG16}} & 100/300 & CIFAR-10 & 51.13 & 49.92 & 66.88 & 39.88 & 86.17 & 32.38 & 26.02 & 56.84 & 18.16 & 86.13 \\
+ & 100/300 & CIFAR-100 & 24.02 & 14.36 & 15.04 & 28.32 & 53.71 & 9.86 & 3.03 & 3.12 & 11.23 & 53.71 \\
+ & 100/300 & Tiny ImageNet & - & - & - & - & - & - & - & - & - & - \\
+ & 300/100 & CIFAR-10 & 51.50 & 38.35 & 51.76 & 36.59 & 80.96 & 31.71 & 10.94 & 35.84 & 16.99 & 80.96 \\
+ & 300/100 & CIFAR-100 & 16.21 & 21.29 & 21.48 & 23.18 & 47.27 & 5.86 & 3.91 & 3.81 & 8.27 & 46.68 \\
+ & 300/100 & Tiny ImageNet & - & - & - & - & - & - & - & - & - & - \\
 \midrule
-\textbf{XceptionNet} & 100/300 & CIFAR-10 & 0.51 & 0.38 & 0.54 & 0.40 & 0.22 & 0.44 \\
+\multirow{6}{*}{\textbf{XceptionNet}} & 100/300 & CIFAR-10 & 51.12 & 38.04 & 42.92 & 54.44 & 75.54 & 40.43 & 21.68 & 29.30 & 43.80 & 74.66 \\
+ & 100/300 & CIFAR-100 & 16.08 & 14.71 & 14.84 & 27.67 & 36.52 & 11.33 & 6.58 & 6.64 & 20.51 & 33.40 \\
+ & 100/300 & Tiny ImageNet & - & - & - & - & - & - & - & - & - & - \\
+ & 300/100 & CIFAR-10 & - & - & - & - & - & - & - & - & - & - \\
+ & 300/100 & CIFAR-100 & - & - & - & - & - & - & - & - & - & - \\
+ & 300/100 & Tiny ImageNet & - & - & - & - & - & - & - & - & - & - \\
 \bottomrule
-\end{tabular}
-\end{table*}
+\end{tabular}}
+\end{table}

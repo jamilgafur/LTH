@@ -6,6 +6,7 @@ import json
 import time
 import traceback
 import argparse
+import math
 from copy import deepcopy
 
 import torch
@@ -21,6 +22,7 @@ from pyPrune.models.InceptionNet import InceptionNet
 from pyPrune.models.XceptionNet import XceptionNet
 from pyPrune.models.MobileNet import MobileNet
 from utils import *
+import sweep_guard
 
 from attacks import fgsm_attack, pgd_attack
 from pyPrune.power import PowerTracker
@@ -122,6 +124,43 @@ def _load_region_map_keys(args, model_before_path):
             except Exception:
                 return None  # unreadable map; behave as if absent
     return None
+
+
+def _decided_ticket(sweep_csv, checkpoint_dir, ckpt_stem, imp_epochs, round_frac,
+                    model_before, train_loader, device):
+    """Load the chosen round's saved ticket so a decided ladder skips training
+    and goes straight to measurement. Returns (model, sparsity) or None when the
+    recorded choice or its artifact is missing/mismatched -- the sweep then runs
+    exactly as before."""
+    row = sweep_guard.chosen_row(sweep_guard.read_round_rows(sweep_csv))
+    if row is None:
+        return None
+    try:
+        sparsity = float(row["sparsity"])
+        k = round(math.log(1.0 - sparsity) / math.log(1.0 - float(round_frac)))
+    except (KeyError, TypeError, ValueError, ZeroDivisionError):
+        return None
+    save_path = os.path.join(
+        checkpoint_dir, f"{ckpt_stem}_r{k:02d}_ep{int(imp_epochs)}.pt")
+    if not os.path.exists(save_path):
+        print(f"[WARN] decided ladder but ticket artifact missing ({save_path}) — "
+              "re-running the sweep")
+        return None
+    ckpt = torch.load(save_path, map_location=device, weights_only=False)
+    meta = ckpt.get("meta") or {}
+    if abs(float(meta.get("sparsity", -1)) - sparsity) > 1e-3:
+        print(f"[WARN] {save_path} metadata sparsity {meta.get('sparsity')} != "
+              f"chosen {sparsity} — re-running the sweep")
+        return None
+    model = deepcopy(model_before)
+    model.load_state_dict(ckpt["model_state_dict"])
+    model.to(device)
+    # same BN treatment every measured arm gets: saved stats are pre-recal
+    recalibrate_bn(model, train_loader, device)
+    model.eval()
+    print(f"[INFO] Ladder already decided — skipping IMP training, measuring the "
+          f"chosen ticket (sparsity {sparsity:.4f}) from {os.path.basename(save_path)}")
+    return model, round(sparsity, 4)
 
 
 def no_collapsed_artifact_planned(args, model_before_path):
@@ -256,12 +295,11 @@ def process_checkpoint(model_before_path, checkpoints, args, device, quant=False
                               and r["sparsity"] == eq_key), **r} for r in sweep_rows]
         # Write the current sweep only (no merge): a re-run replays every round
         # from its artifacts, while merging would resurrect stale rows (e.g.
-        # pre-cap rounds) carrying stale chosen/best flags.
-        with open(f"imp_sweep_{sweep_stem}.csv", "w", newline="") as f:
-            w = csv.DictWriter(f, fieldnames=sweep_fields, extrasaction="ignore")
-            w.writeheader()
-            w.writerows(rows_out)
-        print(f"[INFO] Wrote {len(rows_out)} rows to imp_sweep_{sweep_stem}.csv")
+        # pre-cap rounds) carrying stale chosen/best flags. The guard keeps a
+        # run killed mid-sweep from shrinking the recorded ladder.
+        sweep_csv = f"imp_sweep_{sweep_stem}.csv"
+        if sweep_guard.write_sweep_rows_no_shrink(sweep_csv, rows_out, sweep_fields):
+            print(f"[INFO] Wrote {len(rows_out)} rows to {sweep_csv}")
 
     # True IMP sweep, independent of the collapse: each round rewinds to
     # model_before, retrains --imp-epochs epochs with the current nested mask,
@@ -273,21 +311,33 @@ def process_checkpoint(model_before_path, checkpoints, args, device, quant=False
     _legacy = [p for p in glob.glob(os.path.join(checkpoint_dir, "final_JF_Unstructured_IMP*.pt"))
                if not os.path.basename(p).startswith(os.path.basename(ckpt_stem))
                and "resume_ckpt" not in p and not p.endswith(".tmp")]
-    unstructured_pruning_model, unstructured_sparsity, _ = run_imp_lottery(
-        model_before=model_before,
-        train_loader=train_loader,
-        test_loader=test_loader,
-        device=device,
-        epochs=args.imp_epochs,
-        checkpoint_dir=checkpoint_dir,
-        ckpt_stem=ckpt_stem,
-        round_frac=args.imp_round_frac,
-        power_interval=args.power_interval,
-        collapse_drop=args.imp_collapse_drop,
-        on_rows=_record_sweep_rows if not quant else None,
-        legacy_artifacts=_legacy,
-        max_rounds=args.imp_max_rounds,
-    )
+    # Train-once: a decided ladder (round cap reached or collapse recorded)
+    # skips the sweep entirely and measures the chosen round's saved ticket.
+    # Only in-flight or fresh ladders re-run; replay + extend is how they finish.
+    ticket = None
+    if sweep_guard.ladder_decided(f"imp_sweep_{sweep_stem}.csv",
+                                  args.imp_max_rounds, args.imp_collapse_drop):
+        ticket = _decided_ticket(f"imp_sweep_{sweep_stem}.csv", checkpoint_dir,
+                                 ckpt_stem, args.imp_epochs, args.imp_round_frac,
+                                 model_before, train_loader, device)
+    if ticket is not None:
+        unstructured_pruning_model, unstructured_sparsity = ticket
+    else:
+        unstructured_pruning_model, unstructured_sparsity, _ = run_imp_lottery(
+            model_before=model_before,
+            train_loader=train_loader,
+            test_loader=test_loader,
+            device=device,
+            epochs=args.imp_epochs,
+            checkpoint_dir=checkpoint_dir,
+            ckpt_stem=ckpt_stem,
+            round_frac=args.imp_round_frac,
+            power_interval=args.power_interval,
+            collapse_drop=args.imp_collapse_drop,
+            on_rows=_record_sweep_rows if not quant else None,
+            legacy_artifacts=_legacy,
+            max_rounds=args.imp_max_rounds,
+        )
     unstructured_pruning_model.to("cpu")
     torch.cuda.empty_cache()
 
@@ -430,8 +480,6 @@ def process_checkpoint(model_before_path, checkpoints, args, device, quant=False
     adv_metrics = {}
     analysis_metrics = {}
     curve_rows = []
-    calibration_rows = []
-    corruption_rows = []
     data_batch = None
     models_dict = {}
     try:
@@ -501,19 +549,8 @@ def process_checkpoint(model_before_path, checkpoints, args, device, quant=False
         )
 
         analysis_metrics = {}
-        calibration_rows = []
-        corruption_rows = []
         if full_analysis:
-            print("\n[INFO] Full analysis: calibration (ECE/MCE), OOD AUROC, corruptions...")
-            for mname, m in models_dict.items():
-                ece, mce, bin_rows = evaluate_calibration(m, test_loader, device, quant=quant)
-                analysis_metrics[f"ece_{mname}"] = ece
-                analysis_metrics[f"mce_{mname}"] = mce
-                for b in bin_rows:
-                    b["model"] = mname
-                    b["quant"] = quant
-                    calibration_rows.append(b)
-
+            print("\n[INFO] Full analysis: OOD AUROC...")
             ood_loader, ood_source = load_ood_test_loader(dataset_name)
             if ood_loader is not None:
                 analysis_metrics["ood_source"] = ood_source
@@ -521,43 +558,15 @@ def process_checkpoint(model_before_path, checkpoints, args, device, quant=False
                     analysis_metrics[f"ood_auroc_{mname}"] = evaluate_ood(m, test_loader, ood_loader, device, quant=quant)
                     print(f"       -> OOD AUROC {mname}: {analysis_metrics[f'ood_auroc_{mname}']:.4f}")
 
-            corruptions_dir = getattr(args, "corruptions_dir", None)
-            try:
-                if corruptions_dir:
-                    if not os.path.isdir(corruptions_dir):
-                        raise FileNotFoundError(
-                            f"Corruptions directory not found: {corruptions_dir}\n"
-                            f"[HINT] Stage CIFAR-10-C / CIFAR-100-C on the login node with "
-                            f"download_corruptions.sh (compute nodes have no internet)."
-                        )
-                    mean_corrupt_acc, corruption_rows = evaluate_corruptions(
-                        models_dict, corruptions_dir, dataset_name, device, quant=quant
-                    )
-                    for mname, mca in mean_corrupt_acc.items():
-                        analysis_metrics[f"corrupt_mca_{mname}"] = mca
-                        print(f"       -> Mean corruption accuracy {mname}: {mca:.4f}")
-            except Exception as e:
-                # Isolated: a corruption failure (e.g. tinyimagenet has no
-                # CIFAR-C) must not skip the side-CSV appends below.
-                print(f"[WARN] Corruption eval failed ({type(e).__name__}: {e}) — "
-                      f"keeping analysis rows; corruption columns left empty.")
-                traceback.print_exc()
-
             # Long-format tidy CSVs for plotting (accumulate across checkpoints)
             stem = os.path.splitext(os.path.basename(args.output))[0]
             if curve_rows:
                 _append_long_csv(f"robustness_curves_{stem}.csv", curve_rows,
                                  ["attack", "epsilon", "model", "adv_acc", "quant"])
-            if calibration_rows:
-                _append_long_csv(f"calibration_{stem}.csv", calibration_rows,
-                                 ["model", "bin_lo", "bin_hi", "n", "acc", "conf", "quant"])
-            if corruption_rows:
-                _append_long_csv(f"corruption_{stem}.csv", corruption_rows,
-                                 ["model", "corruption", "severity", "acc", "quant"])
 
     except Exception as e:
         print(f"[WARN] Analysis failed for this pass ({type(e).__name__}: {e}) — keeping "
-              f"the measurement rows; CKA/robustness/calibration columns left empty.")
+              f"the measurement rows; CKA/robustness columns left empty.")
         traceback.print_exc()
 
     # Final cleanup to prevent cross-experiment bleed
@@ -714,8 +723,8 @@ def main():
     parser.add_argument("--output", default="auto", help="Output CSV filename (set to 'auto' to avoid collisions)")
     parser.add_argument("--power-interval", type=float, default=1, help="Query interval in seconds for power monitoring (default: 1; sub-second values down to 0.1 supported on NVIDIA)")
     parser.add_argument("--analysis", choices=["standard", "full"], default="standard",
-                        help="'full' adds adversarial epsilon sweeps, calibration (ECE/MCE), OOD AUROC, "
-                             "and corruption robustness (with --corruptions-dir). Default 'standard' keeps "
+                        help="'full' adds adversarial epsilon sweeps and OOD AUROC. "
+                             "Default 'standard' keeps "
                              "the historical runtime and CSV columns.")
     parser.add_argument("--corruptions-dir", default=None,
                         help="Directory containing CIFAR-10-C / CIFAR-100-C (see download_corruptions.sh). "
@@ -725,8 +734,8 @@ def main():
     parser.add_argument("--reps", type=int, default=1,
                         help="Measurement repetitions for the accuracy/power/energy eval and the "
                              "efficiency benchmark (sections 6-7). The CSV gets one row per rep "
-                             "(see the 'rep' column); deterministic steps (CKA, adversarial, "
-                             "calibration) run once. Use ~10 so plot-side medians can reject "
+                             "(see the 'rep' column); deterministic steps (CKA, adversarial) "
+                             "run once. Use ~10 so plot-side medians can reject "
                              "noisy power samples. Default 1 keeps historical behavior.")
     parser.add_argument("--imp-epochs", type=int, default=150,
                         help="Retraining epochs per IMP round (default: 150). Independent of "

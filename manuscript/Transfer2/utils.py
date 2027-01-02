@@ -90,8 +90,6 @@ def find_matching_checkpoint(before_path: str, candidate_paths: list) -> str:
 import re
 
 
-
-
 def load_weights(model: nn.Module, filepath: str, device: torch.device):
     """Loads a PyTorch model checkpoint state_dict into the instantiated model with extreme logging."""
     print(f"[INFO] Loading weights: {filepath}")
@@ -241,7 +239,6 @@ def recalibrate_bn(model: nn.Module, train_loader, device, num_batches: int = 10
     print(f"[INFO] BN running stats recalibrated over {num_batches} batches "
           f"({len(bn_layers)} BN layers).")
     return model
-
 
 
 def apply_unstructured_pruning(model: nn.Module, amount: float = 0.2) -> nn.Module:
@@ -890,7 +887,6 @@ def find_experiment_checkpoints(model_name, dataset_name, pre_epochs=None, post_
     }
 
 
-
 def extract_features(
     model: nn.Module, dataloader, device: torch.device, max_batches: int = 10, quant=False
 ):
@@ -1070,7 +1066,6 @@ def plot_experiment_heuristics(model_name, dataset_name, stats_csv_path):
     plt.tight_layout()
     plt.savefig(f"runs/plots/{model_name}_heuristic_target_summary.png", dpi=300)
     print(f"Saved runs/plots/{model_name}_heuristic_target_summary.png")
-
 
 
 # -------------------------
@@ -1675,7 +1670,6 @@ def layer_stats(model):
             # print(f"{name}: {zeros}/{total} zeros ({100 * zeros/total:.2f}%)")
 
 
-
 # ===============================
 # Cloning Utility
 # ===============================
@@ -1685,7 +1679,6 @@ def clone_model(model, model_class):
     new_model = model_class()
     new_model.load_state_dict(model.state_dict())
     return new_model
-
 
 
 # =========================================================
@@ -1904,33 +1897,6 @@ def collect_confidences(model, dataloader, device, max_batches=None, quant=False
     return torch.cat(confs), torch.cat(corrects).float()
 
 
-def evaluate_calibration(model, dataloader, device, n_bins: int = 15, quant=False):
-    """Expected/Maximum Calibration Error over max-softmax confidences.
-    
-    Returns (ece, mce, bin_rows) where bin_rows carry per-bin
-    {bin_lo, bin_hi, n, acc, conf} for reliability diagrams.
-    """
-    confs, corrects = collect_confidences(model, dataloader, device, quant=quant)
-    edges = torch.linspace(0.0, 1.0, n_bins + 1)
-    ece, mce, rows = 0.0, 0.0, []
-    n_total = confs.numel()
-    for i in range(n_bins):
-        lo, hi = edges[i].item(), edges[i + 1].item()
-        mask = (confs >= lo) & (confs <= hi) if i == 0 else (confs > lo) & (confs <= hi)
-        n = int(mask.sum().item())
-        if n == 0:
-            rows.append({"bin_lo": lo, "bin_hi": hi, "n": 0,
-                         "acc": float("nan"), "conf": float("nan")})
-            continue
-        acc = corrects[mask].mean().item()
-        conf = confs[mask].mean().item()
-        gap = abs(acc - conf)
-        ece += (n / n_total) * gap
-        mce = max(mce, gap)
-        rows.append({"bin_lo": lo, "bin_hi": hi, "n": n, "acc": acc, "conf": conf})
-    return ece, mce, rows
-
-
 def auroc(pos_scores, neg_scores):
     """Rank-based AUROC (Mann-Whitney U): P(pos > neg) + 0.5 * P(pos == neg).
 
@@ -2000,35 +1966,6 @@ def evaluate_ood(model, in_loader, ood_loader, device, quant=False):
     return auroc(confs_in.numpy(), confs_ood.numpy())
 
 
-def load_cifar_c(corruptions_dir, dataset_name, corruption, severity,
-                 batch_size: int = 512, num_workers: int = 2):
-    """One (corruption, severity) slice of CIFAR-10-C / CIFAR-100-C as a DataLoader.
-
-    Expects <corruptions_dir>/CIFAR-{10,100}-C/<corruption>.npy and labels.npy,
-    each holding 5 severities x 10k samples. severity is 1-based (1..5).
-    """
-    key = dataset_name.lower()
-    if key not in DATASET_NORMS:
-        raise ValueError(f"Corruptions not supported for dataset '{dataset_name}' "
-                         f"(supported: {sorted(DATASET_NORMS)})")
-    if not (1 <= int(severity) <= 5):
-        raise ValueError(f"severity must be in 1..5, got {severity}")
-    subdir = "CIFAR-10-C" if key == "cifar10" else "CIFAR-100-C"
-    base = os.path.join(corruptions_dir, subdir)
-    data = np.load(os.path.join(base, f"{corruption}.npy"))
-    labels = np.load(os.path.join(base, "labels.npy"))
-    s = int(severity) - 1
-    data = data[s * 10000:(s + 1) * 10000]
-    labels = labels[s * 10000:(s + 1) * 10000]
-    mean, std = DATASET_NORMS[key]
-    x = torch.from_numpy(data).permute(0, 3, 1, 2).float() / 255.0
-    x = transforms.functional.normalize(
-        x, torch.tensor(mean).view(3, 1, 1), torch.tensor(std).view(3, 1, 1))
-    ds = torch.utils.data.TensorDataset(x, torch.from_numpy(labels).long())
-    return DataLoader(ds, batch_size=batch_size, shuffle=False, num_workers=num_workers,
-                      pin_memory=True, persistent_workers=(num_workers > 0))
-
-
 @torch.no_grad()
 def _accuracy_only(model, dataloader, device, quant=False):
     """Top-1 accuracy without power/energy tracking."""
@@ -2052,28 +1989,3 @@ def _accuracy_only(model, dataloader, device, quant=False):
         torch.cuda.empty_cache()
     return correct / total if total > 0 else float("nan")
 
-
-def evaluate_corruptions(models_dict, corruptions_dir, dataset_name, device,
-                         severities=(1, 2, 3, 4, 5), quant=False):
-    """Evaluate every model over all corruptions x severities.
-
-    Returns (mean_corruption_acc_by_model, rows) where rows are long-format
-    {model, corruption, severity, acc} dicts for tidy CSV output.
-    """
-    rows = []
-    n_total = len(CIFAR_C_CORRUPTIONS) * len(severities)
-    done = 0
-    for corruption in CIFAR_C_CORRUPTIONS:
-        for sev in severities:
-            loader = load_cifar_c(corruptions_dir, dataset_name, corruption, sev)
-            for model_name, model in models_dict.items():
-                acc = _accuracy_only(model, loader, device, quant=quant)
-                rows.append({"model": model_name, "corruption": corruption,
-                             "severity": sev, "acc": acc, "quant": quant})
-            done += 1
-            print(f"[INFO] Corruptions: {done}/{n_total} ({corruption} s{sev})")
-    mean_by_model = {}
-    for model_name in models_dict:
-        accs = [r["acc"] for r in rows if r["model"] == model_name]
-        mean_by_model[model_name] = sum(accs) / len(accs) if accs else float("nan")
-    return mean_by_model, rows
